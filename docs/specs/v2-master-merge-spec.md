@@ -220,6 +220,7 @@ SM-9 の後に、B1〜B5・N1 で h1〜h6 の行の数と割れる位置を mast
 
 - **root の `images/` は追跡していない**（master の `.git/info/exclude` の `/images/`。作業ツリーごとの手元の写し）。master が雛形の画像（`lib/project_scaffold/images/`）を足しても、`v2` の root の `images/` には入らない。そのまま `copy_to_scaffold.rb` を走らせると、マージで入った雛形の画像が消える（SM-3 で spot の 2 枚が消え、22 章が「No Image」で組まれた）。**マージの後、`copy_to_scaffold.rb` の前に、その回で master が変えた雛形の画像を root の `images/` へ写す。** 該当するのは SM-3 の 2 枚（`22-extensions/spot-*.webp`）と SM-6 の `23-figures/haruka.webp` だけ（`git diff --name-only d273911d 915bcaa4 -- lib/project_scaffold/images`）。
 - 後ろで `rake test` を走らせている間は git の操作をしない（テストが走らせる git と `index.lock` でぶつかった）。
+- Kindle の比べは `scripts/kindle_box_probe.rb`（master と `v2` の `kindle-record/` の、囲み・包み・ラベル・吹き出しの計算値だけを比べる）。master と `v2` は Kindle の作りがもともと違い、`kindle_record_diff.rb` の全体の比べは差が多すぎて写し損ないが見えないため。写すものが増えたら、道具の `XPATH` と `PROPERTIES` に足す（SM-7 の `mark` など）。
 
 ### 8.1 SM-1（2026-11-28・`61fba7c9`）
 
