@@ -112,6 +112,28 @@ class MermaidTransformerTest < Minitest::Test
     end
   end
 
+  # 図の寸法を viewBox にそろえる（改善案 #190）。mmdc の sequenceDiagram は width が 100% で、
+  # useMaxWidth:false でも height が viewBox より低く出る。どちらでも実寸と縦横の比が正しくなる
+  def test_should_size_svg_to_its_view_box
+    stretched = '<svg id="my-svg" width="100%" xmlns="http://www.w3.org/2000/svg" ' \
+                'style="max-width: 896px; background-color: transparent;" viewBox="-50 -10 896 349">' \
+                '<rect width="10" height="10"/></svg>'
+    squashed = '<svg id="my-svg" width="896" height="319" viewBox="-50 -10 896 349"></svg>'
+    fitted = '<svg id="my-svg" width="360" height="59" viewBox="4 4 360 59"></svg>'
+
+    [stretched, squashed, fitted].each do |svg|
+      in_project do
+        transform(diagram, renderer: FakeRenderer.new(svg:))
+        tag = File.read(Dir.glob(File.join(mermaid_dir, '*.svg')).first)[/<svg\b[^>]*>/]
+        view_box = tag[/viewBox="[^"]*"/].split.last(2).map(&:to_f)
+
+        assert_equal view_box, [tag[/\swidth="([^"]*)"/, 1], tag[/\sheight="([^"]*)"/, 1]].map(&:to_f), tag
+        refute_match(/max-width/, tag)
+      end
+    end
+    assert_includes T.send(:size_to_view_box, stretched), '<rect width="10" height="10"/>', '中の要素の寸法は変えない'
+  end
+
   # 両方の生成物が既にあれば再生成しない（--no-clean で効く）。
   def test_should_not_regenerate_when_both_assets_exist
     in_project do
