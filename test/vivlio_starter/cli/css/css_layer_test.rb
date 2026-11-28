@@ -78,11 +78,11 @@ module VivlioStarter
             reason: '節見出しの子は番号と題の span で、コードの図（figure > pre > code）や段落にならない' },
           { upper: /\Abody\.vs-header-(?:simple|image) /, lower: /\A#toc(?:-title::before| li\.)/,
             reason: '目次のページの body には vs-header-* が付かない（BodyClassInjector は章と付録にだけ付ける）' },
-          # 以下は master の改善案 #157（小さな挿絵 .spot-*）を取り込んで挙がるようになった組（v2-master-merge-spec.md の SM-3）
+          # 以下は master の改善案 #157（小さな挿絵 .spot-*）と #168（.spot-center）を取り込んで挙がるようになった組（v2-master-merge-spec.md の SM-3・SM-8）
           { upper: /\Abody\.vs-kindle \.(?:img-text\d?|text\d?-img|sideimage(?:-left|-right)?) > figure\z/,
-            lower: /\A\.spot-(?:left|right) > figure:not\(/,
+            lower: /\A\.spot-(?:left|right|center) > figure:not\(/,
             reason: '小さな挿絵（.spot-*）と横並べ（.img-text・.sideimage など）は同じ箱に付けない' },
-          { upper: /\A\.text-(?:left|right|center) p\z/, lower: /\A\.spot-(?:left|right) > p:first-child\z/,
+          { upper: /\A\.text-(?:left|right|center) p\z/, lower: /\A\.spot-(?:left|right|center) > p:first-child\z/,
             reason: '小さな挿絵を .text-* の囲いの中に置く形。PDF は .text-* が勝ち、EPUB と Kindle は 1.x と同じく' \
                     '吹き出しの字を行頭にそろえる' }
         ].freeze

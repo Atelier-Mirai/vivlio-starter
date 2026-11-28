@@ -53,7 +53,7 @@ module VivlioStarter
         # @param doc [Nokogiri::HTML5::Document] 1 ページの HTML（破壊的に書き換える）
         # @param ctx [Transforms::Context]
         def call(doc, ctx)
-          boxes = doc.css('div.spot-right, div.spot-left')
+          boxes = doc.css('div.spot-right, div.spot-left, div.spot-center')
           return if boxes.empty?
 
           root = ctx.remember(:spot_balloon_root_variables) { root_variables }

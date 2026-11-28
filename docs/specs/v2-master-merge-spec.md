@@ -277,3 +277,16 @@ SM-9 の後に、B1〜B5・N1 で h1〜h6 の行の数と割れる位置を mast
 - 仕様書の書き換え（§7）: `v2-migration-plan.md` §6.3（1.x の基準を公開の後の保守に当てる・色の記法の 11/17 の決定を改めた）・`novel-vertical-spec.md` の S8-2 の決めたことの 2・`v2-architecture-spec.md` §7.1・`theme-contract-spec.md` §2.4・§2.5。契約 HTML（`HtmlContract`）に `vs-color`・`vs-text-theme` と色の 13 個を足した（§5 の 5。`split`・`keep`・`spot-*` は SM-3・SM-6 で足し済み）。`inline-color-mark-spec.md` は §12.1 に取り込みの記録を足して `docs/archives/` へ送った。
 - 雛形の画像の変更は無かった。
 - 確かめ: `rake test` 4701 件緑（SM-6 から +17 は、master から来たテストの定義の差と一致）。本書の全体を master（`b2f904f6`）と v2 で組み、PDF は 287 ページのうち違うのが SM-4 からある 2 ページ（p4 の前書きの章リード・p220 の 46 章の表。22 章が 3 ページ増えて p217 からずれた）だけ。22 章の色と蛍光ペンの例は master と画素で一致。Kindle の囲み・吹き出し・蛍光ペン・色の字の 839 要素の計算値も master と全部一致（SM-6 の 804 から蛍光ペンと色の字の 35 が増えた）。ビルドの 🔴・🟡 は両方とも 0。
+
+### 8.8 SM-8（2026-11-29）
+
+- 衝突 11 ファイル（消したファイル 3・中身 8）。`.spot-center`（#168）は `parts/spot.css` に、Kindle の規則（左右の `auto`・`clear`・吹き出しの字の中央寄せ）は `targets/kindle.css` の `parts/spot.css` の節に写した。master の Kindle の規則は `:is()` の規則を KFX が捨てるので `clear` を自前で持つ。v2 は LiteralResolver が `:is()` を開くので要らないが、値を master と同じに保つため残した。`Transforms::Kindle::LiteralizeSpotBalloons` と `HtmlContract`（`spot-center`）・`theme-contract-spec.md` §2.4 の表にも足した。`BookSettingsCss` とそのテストは v2 の版のまま（§3.3）。
+- `css_layer_test.rb` の `ALLOWED_INVERSIONS` の spot の 2 行（SM-3）を `.spot-center` にも広げた（理由は同じ）。
+- `container_class_check.rb`（#169）は master の選択子の読み方に、v2 の `css_paths`（選ばれたテーマの CSS も読む）を合わせた。テストは両方を残した。
+- **計画と変えたこと: 索引・用語集の custom.css の link（#174）は入れなかった。** v2 の索引と用語集のページは入口の CSS（`EntryWriter`）を 1 つ読み、入口がどのページでも custom.css を層の外の最後に読む。master のテストは、ページが入口の CSS だけを読み、入口の最後の `@import` が custom.css であることを確かめる形に直した。
+- `lint.rb`（#170・§3.5）: master の `own_rule_args`（`--rulesdir` で同梱の規則を読む）を受けた。`disabled_rules` は v2 では規則の組の切る規則を含むので、小説の組では読み込まない。上流の規則は実行時の textlintrc から、どの組でも外す。v2 のテスト 2 件（組が切る規則・小説の組）は、`spellcheck-tech-word` を `false` にする形から、外して `own_rule_args` が決める形に直した。master のテストに小説の組の場合を足した。`textlint_rules/package.json`（`{"type":"commonjs"}`）はマージで入った。
+- 用語集の 2 段（#173）とふりがなの `ruby-align`（#175）は、自動で `pages/glossary.css` に入った。Kindle は 1 段のまま（master と同じく `@media print` の中）。
+- 原稿: 33 章の「`stylesheets/glossary.css` で調整でき」を `v2-migration-plan.md` §4.5 の 6 として S11b へ送った。
+- 比べの道具 `kindle_box_probe.rb` に、小さな挿絵の箱（`.spot-*`）・中央の絵の吹き出しと、`margin-left`・`margin-right`・`text-align`・`clear`・`float` を足した。
+- 雛形の画像の変更は無かった。
+- 確かめ: `rake test` 4730 件緑（SM-7 から +29 は、master から来たテストの定義の差と一致）。本書の全体を master（`83ad2319`）と v2 で組み、PDF は 284 ページ（用語集が 2 段になり 3 ページ減）のうち違うのが既知の 2 ページ（p4 の前書きの章リード・p221 の 46 章の表）だけ。用語集と 22 章の中央の絵は master と画素で一致。Kindle の 847 要素の計算値も master と全部一致（中央の絵は左右の余白が等しく、吹き出しの字は中央）。ビルドの 🔴・🟡 は両方とも 0。`vs lint` は、本書の全章で両方とも指摘 0、綴りの誤りを書いた試しの章で両方とも同じ指摘（同梱の `spellcheck-tech-word` が働き、`ruby.wasm` は指摘しない）。`scaffolds/novel/` の写しの `vs lint` で `spellcheck-tech-word` の指摘は 0。

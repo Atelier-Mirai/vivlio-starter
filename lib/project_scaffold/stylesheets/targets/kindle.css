@@ -130,8 +130,21 @@ body.vs-kindle .spot-right {
 body.vs-kindle .spot-left {
   margin: 0 1em 0.5em 0;
 }
+/* KFX は margin-inline: auto を 0 に解く（絵が左へ寄る）ので、左右を別に書く。clear は
+   parts/spot.css の .spot-center と同じ（1.x は KFX が :is() の規則を捨てるので自前で書いた。
+   v2 は LiteralResolver が :is() を開くが、値は 1.x と同じに保つ） */
+body.vs-kindle .spot-center {
+  clear: both;
+  width: 40%;
+  margin-top: 0.5em;
+  margin-bottom: 0.5em;
+  margin-left: auto;
+  margin-right: auto;
+  page-break-inside: avoid;
+}
 body.vs-kindle .spot-right > p:first-child,
-body.vs-kindle .spot-left > p:first-child {
+body.vs-kindle .spot-left > p:first-child,
+body.vs-kindle .spot-center > p:first-child {
   display: block;
   margin-bottom: 0.5em;
   padding: 0.3em 0.6em;
@@ -141,9 +154,16 @@ body.vs-kindle .spot-left > p:first-child {
 }
 body.vs-kindle .spot-right > p:first-child::before,
 body.vs-kindle .spot-left > p:first-child::before,
+body.vs-kindle .spot-center > p:first-child::before,
 body.vs-kindle .spot-right > p:first-child::after,
-body.vs-kindle .spot-left > p:first-child::after {
+body.vs-kindle .spot-left > p:first-child::after,
+body.vs-kindle .spot-center > p:first-child::after {
   content: none;
+}
+/* Kindle の吹き出しは箱の幅いっぱいの帯になる（display: block）。中央の絵の箱は端の絵より
+   広いので、字を帯の中央にそろえる */
+body.vs-kindle .spot-center > p:first-child {
+  text-align: center;
 }
 
 /* --- parts/book-card.css --- */

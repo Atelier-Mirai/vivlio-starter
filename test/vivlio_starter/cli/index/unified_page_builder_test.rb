@@ -68,6 +68,22 @@ module VivlioStarter
           assert_includes File.read(INDEX_OUTPUT_FILE), '<html lang="en-US">'
         end
 
+        # 索引・用語集も章と同じく、custom.css を最後に読み込む（改善案 #174）。
+        # 「ここに書いたスタイルが最優先」と案内する custom.css が、この 2 ページだけ効かなかった。
+        # v2 はページが入口の CSS を 1 つだけ読み、入口が custom.css を層の外の最後に読む
+        def test_generated_pages_load_custom_css_last
+          create_index_cache({ 'CSS' => [{ 'yomi' => 'CSS', 'link' => '01.html#1' }] })
+          @builder.build_index!
+          @builder.build_glossary!([{ 'term' => 'CSS', 'yomi' => 'CSS', 'definition' => 'スタイルシート言語', 'flags' => 'g' }])
+
+          [[INDEX_OUTPUT_FILE, 'index'], [GLOSSARY_OUTPUT_FILE, 'glossary']].each do |path, kind|
+            hrefs = File.read(path).scan(/<link rel="stylesheet" href="([^"]+)">/).flatten.map { File.basename(it) }
+            assert_equal ["entry-#{kind}.css"], hrefs, path
+            imports = Css::EntryWriter.render(kind, theme: nil).scan(/@import url\("([^"]+)"\)/).flatten
+            assert_equal 'custom.css', File.basename(imports.last), kind
+          end
+        end
+
         def test_build_index_groups_by_kana_row
           create_index_cache(
             {
@@ -450,6 +466,21 @@ module VivlioStarter
           html = File.read(GLOSSARY_OUTPUT_FILE)
           assert_includes html, 'スタイルシート言語'
           assert_includes html, 'CSS'
+        end
+
+        # ふりがなは字の種類ごとに振る（改善案 #175）。漢字は読みから割り出し、英字は確かめた読みだけ、
+        # かなには振らない。以前は「ローカルストレージ」の上に「ろーかるすとれーじ」が付いていた
+        def test_glossary_heading_should_ruby_each_part_by_its_kind
+          terms = [{ 'term' => 'ローカルストレージ', 'yomi' => 'ろーかるすとれーじ', 'definition' => '説明', 'flags' => 'g' },
+                   { 'term' => 'インスタンス変数', 'yomi' => 'いんすたんすへんすう', 'definition' => '説明', 'flags' => 'g' },
+                   { 'term' => 'JIS 配列', 'yomi' => 'JIS はいれつ', 'definition' => '説明', 'flags' => 'g', 'furigana' => 'ジス' }]
+
+          @builder.build_glossary!(terms)
+
+          headings = File.read(GLOSSARY_OUTPUT_FILE).scan(%r{<dt [^>]*>\s*(.*?)\s*</dt>}m).flatten.map { it.gsub(%r{<rp>[()]</rp>}, '') }
+          assert_includes headings, 'ローカルストレージ'
+          assert_includes headings, 'インスタンス<ruby>変数<rt>へんすう</rt></ruby>'
+          assert_includes headings, '<ruby>JIS<rt>ジス</rt></ruby> <ruby>配列<rt>はいれつ</rt></ruby>'
         end
 
         # 読みが語と同じなら、同じ字をルビに重ねない。読みが違う語のルビは残す

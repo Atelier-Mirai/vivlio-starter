@@ -16,7 +16,7 @@
 #
 # 比べるもの:
 #   囲み（.tip・.column・.note・.output・.terminal）・包み（.vs-adm-head）・中身の箱（.vs-adm-body）・
-#   ラベル（.vs-adm-label）・小さな挿絵の吹き出し（.spot-right・.spot-left の一つ目の段落）の
+#   ラベル（.vs-adm-label）・小さな挿絵の箱と吹き出し（.spot-* とその一つ目の段落）の
 #   computedstyle のうち、PROPERTIES の値。要素は出現の順に突き合わせる（数が違うファイルはその旨を出す）。
 #   写すものが増えたら、XPATH と PROPERTIES に足す。
 # ================================================================
@@ -26,7 +26,8 @@ require 'nokogiri'
 # 比べる computedstyle のプロパティ
 PROPERTIES = %w[border-top-width border-top-style border-top-color border-left-color border-left-width
                 padding-top padding-left padding-right padding-bottom margin-top margin-bottom
-                background-color page-break-inside text-indent border-bottom-left-radius display width color].freeze
+                background-color page-break-inside text-indent border-bottom-left-radius display width color
+                margin-left margin-right text-align clear float].freeze
 
 # クラスを持つ要素（class の語の境目で判定する）
 def class_test(name) = %(contains(concat(" ", @class, " "), " #{name} "))
@@ -35,7 +36,9 @@ def class_test(name) = %(contains(concat(" ", @class, " "), " #{name} "))
 XPATH = [
   *%w[vs-adm-head vs-adm-body vs-adm-label tip column note output terminal].map { "//*[#{class_test(it)}]" },
   '//p[not(preceding-sibling::*)][../@class[contains(concat(" ", ., " "), " spot-right ") or ' \
-  'contains(concat(" ", ., " "), " spot-left ")]]',
+  'contains(concat(" ", ., " "), " spot-left ") or contains(concat(" ", ., " "), " spot-center ")]]',
+  # 小さな挿絵の箱（SM-8 で中央の絵 .spot-center を足した）
+  *%w[spot-right spot-left spot-center].map { "//div[#{class_test(it)}]" },
   # 色の記法（SM-7）: 蛍光ペンと、色を付けた字
   '//mark',
   *%w[vs-color vs-text-theme red blue green theme].map { "//span[#{class_test(it)}]" }
@@ -51,7 +54,7 @@ def probe(record)
     doc.remove_namespaces!
     rows = doc.xpath(XPATH).map do |element|
       computed = element['computedstyle'].to_s.split(';').to_h { it.split(':', 2).map(&:strip) }
-      balloon = element.parent['class'].to_s.match?(/\bspot-(?:right|left)\b/) ? '（吹き出し）' : ''
+      balloon = element.parent['class'].to_s.match?(/\bspot-(?:right|left|center)\b/) ? '（吹き出し）' : ''
       ["#{element.name}.#{element['class'].to_s.split.join('.')}#{balloon}", computed.slice(*PROPERTIES)]
     end
     [File.basename(path).sub(HASH_PREFIX, ''), rows]

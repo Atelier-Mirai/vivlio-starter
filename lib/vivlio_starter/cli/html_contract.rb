@@ -87,7 +87,7 @@ module VivlioStarter
          %w[side-by-side img-text img-text2 img-text3 text-img text2-img text3-img img-text-body pictures image-group
             sideimage sideimage-left sideimage-right sideimage-body text-table text-table-body text-table-table
             table-text table-text-body table-text-table rotate-table text-2dan gap-s gap-m gap-l clear-both
-            clear-inline spot-right spot-left]],
+            clear-inline spot-right spot-left spot-center]],
         [:spacing, :guaranteed, :contract,
          %w[align-left align-center align-right align-top align-bottom text-left text-center text-right aki aki2
             vs-hspace pagebreak vs-break-page vs-break-recto vs-break-verso vs-break-merged split keep]],
