@@ -251,3 +251,7 @@ SM-9 の後に、B1〜B5・N1 で h1〜h6 の行の数と割れる位置を mast
 - `lint.rb`（#159）: master は `trim_long_vowel_dictionaries!` を `trim_dictionaries!`（長音の辞書と `--fix` の `fix: false` の項目）に替えた。`v2` の `drop_ruleset_dictionaries!`（小説の組が外す辞書）は残し、その後に `trim_dictionaries!` を呼ぶ。
 - master のテスト 3 件が `EpubBuilder` と 1.x の CSS を読んでいたので、確かめる中身は変えずに `v2` の写した先（変換の段・`targets/kindle.css`・`--book-spot-balloon-*`）を読むように直した。`output_target_test.rb` の Kindle の段の数を 27 → 28。
 - 確かめ（SM-3 の Kindle を含む）: 本書の全体を master（`82ddeea3`）と `v2` で組んだ（PDF・EPUB・Kindle・変換の記録）。PDF は 286 ページのうち違うのが 2 ページで、どちらも取り込みの前からある `v2` の差（p4 は前書きの章リード（§5.4）で r4 の B1 と画素が一致、p217 は `v2` で直した 46 章の変数の表）。Kindle は作りの違い（S3-4 など）で全体の差が大きいので、写したものに絞って比べた。囲み 5 種・端末・表示例・包み・中身の箱・ラベル・吹き出しの 807 要素の計算値（線・色・余白・改ページ・字下げ・幅）が master と全部一致。22 章の金色の吹き出しは、Kindle 用の EPUB に master と同じ `border-color: #c9a24a; background: #fefbf9;` で書き込まれた。`rake test` 緑。
+
+### 8.5 SM-5（2026-11-28）
+
+原稿だけ（14・20・41・51・90・95 章を詰める直し）。衝突なし。`copy_to_scaffold.rb` で差は出なかった。`rake test` 4659 件緑。紙面の比べは SM-10 の後の全体の比べに含める（原稿の差は master と同じ字面なので、master と `v2` の PDF の比べでは差にならない）。
