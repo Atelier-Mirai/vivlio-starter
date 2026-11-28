@@ -49,6 +49,7 @@
 require 'date'
 require 'fileutils'
 require 'yaml'
+require 'json'
 
 require_relative 'css/legacy_tokens'
 require_relative 'scaffold_lock'
@@ -928,8 +929,39 @@ module VivlioStarter
           label, note = STATUS_LABELS.fetch(item.status)
           row = note ? format('   %s   %-42s（%s）', label, item.relative, note) : "   #{label}   #{item.relative}"
           Common.log_always(row)
-          details.fetch(item.relative, []).each { Common.log_always("#{PLAN_DETAIL_INDENT}#{it}") }
+          lines = details.fetch(item.relative, []) + package_version_changes(item.relative)
+          lines.each { Common.log_always("#{PLAN_DETAIL_INDENT}#{it}") }
         end
+      end
+
+      # package.json の行の下に並べる、ツールの版の変化（「Vivliostyle CLI 11.3.3 → 11.6.0」）。
+      # 著者も依存を書き足すことがあるファイルなので、計画には載せたうえで、何が変わるかを示す。
+      # 行の幅に収まるよう、整理の詳細と同じく行の下に出す。
+      # 見るのは devDependencies（著者が使うツール）だけ。dependencies と
+      # overrides は脆弱性への対策で版を固定しているもので、著者が選ぶものではない
+      PACKAGE_JSON = 'package.json'
+      PACKAGE_LABELS = { '@vivliostyle/cli' => 'Vivliostyle CLI', '@vivliostyle/vfm' => 'VFM' }.freeze
+
+      # @return [Array<String>] 版が変わらない・読めないときは空
+      def package_version_changes(relative)
+        return [] unless relative == PACKAGE_JSON
+
+        mine, theirs = [relative, File.join(scaffold_source, relative)].map { dev_dependencies(it) }
+        return [] if mine.nil? || theirs.nil?
+
+        theirs.filter_map do |name, version|
+          next if mine[name].nil? || mine[name] == version
+
+          "#{PACKAGE_LABELS.fetch(name, name)} #{mine[name]} → #{version}"
+        end
+      end
+
+      def dev_dependencies(path)
+        return nil unless File.file?(path)
+
+        JSON.parse(File.read(path, encoding: 'utf-8')).fetch('devDependencies', {})
+      rescue JSON::ParserError
+        nil
       end
 
       def finish_dry_run(actionable)

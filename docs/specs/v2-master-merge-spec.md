@@ -265,3 +265,15 @@ SM-9 の後に、B1〜B5・N1 で h1〜h6 の行の数と割れる位置を mast
 - 雛形の画像: master が足した `23-figures/haruka.webp`（反転の例）を root の `images/` へ写してから `copy_to_scaffold.rb`（§8.0）。
 - Vivliostyle CLI 11.6.0 の `package.json` は `v2` が先に上げていたので差は無かった。
 - 確かめ: `rake test` 4684 件緑。本書の全体を master（`38db555e`）と `v2` で組み、PDF は 283 ページのうち違うのが SM-4 と同じ 2 ページ（取り込みの前からある p4・p217）だけ。コラムの分割・画像の反転（23 章）・表の見出しは master と画素で一致。Kindle の囲みと吹き出しの 804 要素の計算値も master と一致。
+
+### 8.7 SM-7（2026-11-29）
+
+- 衝突 17 ファイル。`inline_span_transformer.rb` とテストは master の版を受けた（master は v2 の版を写して足したので、v2 の傍点・縦中横・索引語の入れ子を含む）。説明の 1.x のファイル名だけを直した。master のテスト 1 件が前処理の `run` の本体を読んでいたので、v2 の `STEPS` の並びを読む形に直した（確かめる中身は同じ）。
+- `container_class_check.rb` は master の版を受け、v2 の `css_paths`（選ばれたテーマの CSS も読む）は衝突の外で残った。`index_markup.rb` は master の `INLINE_ATTRIBUTE_AHEAD`（`{color=`・`{background=` も見る）に置き換え、v2 の古い定義を消した。テストは両方の主張を残した。`markdown_preprocessor.rb` は v2 の `STEPS` と小説の投稿サイトの段を残し、`normalize_html_block_boundaries!` の `</span>` の直し（master）は自動で入った。`upgrade.rb` は `require` の両方を残した。
+- `BookSettingsCss` とそのテストは v2 の版のまま（§3.3）。master の `kindle_inline_color_rules`・`MARK_*` とその 6 件のテストは入れなかった。
+- CSS: 文字の色と蛍光ペンは `parts/inline.css`。Kindle の規則は `targets/kindle.css` の `parts/inline.css` の節に、master と同じ選択子（`span.red`・`mark.red`）で、色を `var()`・`color-mix()` のまま書いた。蛍光ペンの style 属性の色は `Transforms::Kindle::LiteralizeMarkColors`（`LiteralizeSpotBalloons` の後。Kindle の段は 28 → 29）。`kindle_box_probe.rb` に `mark` と色の字を足した。
+- **計画と変えたこと: `--_mark-color` を `Css::Bundle::LITERALIZED_IN_HTML` に足さなかった**（§8.4 の見込み）。この変数は CSS の `mark` と色のクラスの上で定義するので、LiteralResolver は style 属性に関わらず要素ごとの変数として扱い、それを読む宣言（線形のグラデーション）は Kindle でいつも落ちる。Kindle の塗りは値で書いた規則だけで決まり、足しても変わらない。落ちる宣言は `css_layer_test.rb` の `ALLOWED_KINDLE_DROPS` に理由つきで 1 行足した。
+- 縦書きの蛍光ペン（§7）: `base/vertical.css` でなく `parts/vertical.css` に置いた（base 層は parts 層の `mark` に負ける）。横組みの箱の中の mark は横書きの向きに戻す。`scaffolds/novel/` の写しに例を足して組み、縦の行は字の左半分、コラムの中は字の下半分が塗られ、`==12日==` の 12 は塗りの中で縦中横になることを見た。
+- 仕様書の書き換え（§7）: `v2-migration-plan.md` §6.3（1.x の基準を公開の後の保守に当てる・色の記法の 11/17 の決定を改めた）・`novel-vertical-spec.md` の S8-2 の決めたことの 2・`v2-architecture-spec.md` §7.1・`theme-contract-spec.md` §2.4・§2.5。契約 HTML（`HtmlContract`）に `vs-color`・`vs-text-theme` と色の 13 個を足した（§5 の 5。`split`・`keep`・`spot-*` は SM-3・SM-6 で足し済み）。`inline-color-mark-spec.md` は §12.1 に取り込みの記録を足して `docs/archives/` へ送った。
+- 雛形の画像の変更は無かった。
+- 確かめ: `rake test` 4701 件緑（SM-6 から +17 は、master から来たテストの定義の差と一致）。本書の全体を master（`b2f904f6`）と v2 で組み、PDF は 287 ページのうち違うのが SM-4 からある 2 ページ（p4 の前書きの章リード・p220 の 46 章の表。22 章が 3 ページ増えて p217 からずれた）だけ。22 章の色と蛍光ペンの例は master と画素で一致。Kindle の囲み・吹き出し・蛍光ペン・色の字の 839 要素の計算値も master と全部一致（SM-6 の 804 から蛍光ペンと色の字の 35 が増えた）。ビルドの 🔴・🟡 は両方とも 0。

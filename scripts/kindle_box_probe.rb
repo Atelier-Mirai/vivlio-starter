@@ -26,7 +26,7 @@ require 'nokogiri'
 # 比べる computedstyle のプロパティ
 PROPERTIES = %w[border-top-width border-top-style border-top-color border-left-color border-left-width
                 padding-top padding-left padding-right padding-bottom margin-top margin-bottom
-                background-color page-break-inside text-indent border-bottom-left-radius display width].freeze
+                background-color page-break-inside text-indent border-bottom-left-radius display width color].freeze
 
 # クラスを持つ要素（class の語の境目で判定する）
 def class_test(name) = %(contains(concat(" ", @class, " "), " #{name} "))
@@ -35,7 +35,10 @@ def class_test(name) = %(contains(concat(" ", @class, " "), " #{name} "))
 XPATH = [
   *%w[vs-adm-head vs-adm-body vs-adm-label tip column note output terminal].map { "//*[#{class_test(it)}]" },
   '//p[not(preceding-sibling::*)][../@class[contains(concat(" ", ., " "), " spot-right ") or ' \
-  'contains(concat(" ", ., " "), " spot-left ")]]'
+  'contains(concat(" ", ., " "), " spot-left ")]]',
+  # 色の記法（SM-7）: 蛍光ペンと、色を付けた字
+  '//mark',
+  *%w[vs-color vs-text-theme red blue green theme].map { "//span[#{class_test(it)}]" }
 ].join(' | ').freeze
 
 # 変換ごとに付くファイル名の頭（0_1_<16 進>_<16 進>-）

@@ -190,6 +190,48 @@ body.vs-kindle .rotate-table {
   text-align: center;
 }
 
+/* --- parts/inline.css --- */
+
+/* 文字の色（inline-color-mark-spec.md §5.2）。parts/inline.css の色の規則は :not(mark) を使うが、
+   KFX の :not() は確かめていないので、span に絞った選択子で同じ色を書く。中の太字とコードにも
+   同じ色を書く（parts/prose.css の body.vs-kindle strong より詳細度を上げる） */
+body.vs-kindle span.yellow,  body.vs-kindle span.yellow strong,  body.vs-kindle span.yellow code  { color: var(--book-accent-yellow); }
+body.vs-kindle span.orange,  body.vs-kindle span.orange strong,  body.vs-kindle span.orange code  { color: var(--book-accent-orange); }
+body.vs-kindle span.red,     body.vs-kindle span.red strong,     body.vs-kindle span.red code     { color: var(--book-accent-red); }
+body.vs-kindle span.magenta, body.vs-kindle span.magenta strong, body.vs-kindle span.magenta code { color: var(--book-accent-magenta); }
+body.vs-kindle span.purple,  body.vs-kindle span.purple strong,  body.vs-kindle span.purple code  { color: var(--book-accent-purple); }
+body.vs-kindle span.indigo,  body.vs-kindle span.indigo strong,  body.vs-kindle span.indigo code  { color: var(--book-accent-indigo); }
+body.vs-kindle span.navy,    body.vs-kindle span.navy strong,    body.vs-kindle span.navy code    { color: var(--book-accent-navy); }
+body.vs-kindle span.blue,    body.vs-kindle span.blue strong,    body.vs-kindle span.blue code    { color: var(--book-accent-blue); }
+body.vs-kindle span.cyan,    body.vs-kindle span.cyan strong,    body.vs-kindle span.cyan code    { color: var(--book-accent-cyan); }
+body.vs-kindle span.teal,    body.vs-kindle span.teal strong,    body.vs-kindle span.teal code    { color: var(--book-accent-teal); }
+body.vs-kindle span.green,   body.vs-kindle span.green strong,   body.vs-kindle span.green code   { color: var(--book-accent-green); }
+body.vs-kindle span.lime,    body.vs-kindle span.lime strong,    body.vs-kindle span.lime code    { color: var(--book-accent-lime); }
+body.vs-kindle span.theme, body.vs-kindle .vs-text-theme,
+body.vs-kindle span.theme strong, body.vs-kindle span.theme code,
+body.vs-kindle .vs-text-theme strong, body.vs-kindle .vs-text-theme code { color: var(--book-color-accent); }
+body.vs-kindle .vs-color strong, body.vs-kindle .vs-color code { color: inherit; }
+
+/* 蛍光ペン。KFX は linear-gradient() を描かないので、背の全体を塗る。parts/inline.css の
+   --_mark-color は mark の上で定義した変数で、LiteralResolver が解かない（それを読む宣言は落ちる）ので、
+   色ごとに値で書く。style 属性の ==字=={background=…} は Transforms::Kindle::LiteralizeMarkColors が
+   background-color へ書き換える。custom.css にテーマ色を色の名前（crimson など）で書くと
+   color-mix() が解けず、その色のペンは既定の黄色で塗られる */
+body.vs-kindle mark { color: inherit; background: #feed69; }
+body.vs-kindle mark.yellow  { background: #feed69; }
+body.vs-kindle mark.orange  { background: color-mix(in srgb, var(--book-accent-orange) 35%, white); }
+body.vs-kindle mark.red     { background: color-mix(in srgb, var(--book-accent-red) 35%, white); }
+body.vs-kindle mark.magenta { background: color-mix(in srgb, var(--book-accent-magenta) 35%, white); }
+body.vs-kindle mark.purple  { background: color-mix(in srgb, var(--book-accent-purple) 35%, white); }
+body.vs-kindle mark.indigo  { background: color-mix(in srgb, var(--book-accent-indigo) 35%, white); }
+body.vs-kindle mark.navy    { background: color-mix(in srgb, var(--book-accent-navy) 35%, white); }
+body.vs-kindle mark.blue    { background: color-mix(in srgb, var(--book-accent-blue) 35%, white); }
+body.vs-kindle mark.cyan    { background: color-mix(in srgb, var(--book-accent-cyan) 35%, white); }
+body.vs-kindle mark.teal    { background: color-mix(in srgb, var(--book-accent-teal) 35%, white); }
+body.vs-kindle mark.green   { background: color-mix(in srgb, var(--book-accent-green) 35%, white); }
+body.vs-kindle mark.lime    { background: color-mix(in srgb, var(--book-accent-lime) 35%, white); }
+body.vs-kindle mark.theme   { background: color-mix(in srgb, var(--book-color-accent) 35%, white); }
+
 /* --- parts/prose.css --- */
 
 /* Kindle には書体を埋め込まないので、キーの図の書体の後は総称の monospace にする */

@@ -124,7 +124,7 @@ S1 で、保証するクラスの全数の表を `lib/vivlio_starter/cli/html_co
 | :--- | :--- | :--- |
 | 囲み | `div.memo`・`div.tip`・`div.note`・`div.column`・`div.output` など、`:::{.class}` で著者が書くクラス | 前処理のコンテナ変換 |
 | 並べ方 | `div.side-by-side`・`div.img-text`・`div.text-table`・`div.pictures`・`sideimage-left`・`rotate-table`・`div.spot-right`・`div.spot-left`（2026-11-28・master の #157） | 前処理と後処理 |
-| 位置と余白 | `align-*`・`text-*`・`aki` など | 前処理 |
+| 位置と余白 | `align-*`・`text-*`・`aki`・囲みの分割の `split`・`keep`（2026-11-28・master の #162）など | 前処理 |
 | 図と表 | `figure`・`figcaption`・`p.table-caption`・`.code-caption`・`figure.vs-foo`（生成資産の型）・`img.vs-emoji` | 後処理 |
 | コード | `pre.line-numbers`・`code.language-*`・Prism のトークン（`span.token.*`） | VFM と後処理 |
 | 脚注 | `a[role=doc-noteref]`・`aside[role=doc-footnote]` と、後処理が付ける脚注のクラス | VFM と後処理 |
@@ -147,7 +147,8 @@ S1 で、保証するクラスの全数の表を `lib/vivlio_starter/cli/html_co
 | ルビ | `<ruby>漢字<rt>かんじ</rt></ruby>`（今と同じ・VFM の出力） | |
 | 動画 | `<figure class="vs-video"><video …></video><figcaption>…</figcaption></figure>` | `v2-architecture-spec.md` §4.5 |
 | 行内の属性 | `<span class="…">…</span>`（`[文字]{.class}`） | `v2-architecture-spec.md` §7.1 の D 型 |
-| 括弧で始まる段落の印 | `<p class="vs-open-bracket">「…</p>` | 付く条件: 縦書き（`traits.vertical?`）。テーマが字下げを 0 にする（`novel-vertical-spec.md` §6.1）。横書きの本にも要ると分かったら、条件を外す（足すだけの変更） |
+| 文字の色 | `<span class="red">…</span>`（テーマ色の 12 色と `theme`）・`<span class="vs-color" style="color: …">…</span>`（`{color=…}`）・`<span class="vs-text-theme">…</span>`（`{color=theme}`） | `inline-color-mark-spec.md` §3。1.1.0 で master に作り、段階 SM の SM-7 で取り込んだ |
+| 蛍光ペン | `<mark>…</mark>`（`==文字==`）。色のクラスはペンの色（`<mark class="red">`）、`{background=…}` は `style="--_mark-color: …"`。字の色と重ねると `<mark …><span class="red">…</span></mark>` | 同上。`--_mark-color` は内部の変数（§5.1）で、テーマは読み書きしない || 括弧で始まる段落の印 | `<p class="vs-open-bracket">「…</p>` | 付く条件: 縦書き（`traits.vertical?`）。テーマが字下げを 0 にする（`novel-vertical-spec.md` §6.1）。横書きの本にも要ると分かったら、条件を外す（足すだけの変更） |
 | 全面の挿絵 | `<figure class="vs-full-page"><img …></figure>`（`![題](x.png){.full-page}`。figcaption は付けない） | どのテーマ・どの組方向でも働く vs の部品（`parts/figure.css`）。クラス名は S8-2 で、今のクラスと衝突しないことを確かめて `vs-full-page` にした（著者が書くのは `{.full-page}`。了承待ち。`novel-vertical-spec.md` §5.2） |
 
 `tcy` と `sesame` は `vs-` を付けない。公式テーマと、電書協の様式で書かれた既存の CSS が、そのまま当たるようにするためである。

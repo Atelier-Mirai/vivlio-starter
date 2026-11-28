@@ -530,10 +530,12 @@ module VivlioStarter
           context.content = WebNovelMarkTransformer.transform(context.content)
         end
 
-        # 行内の属性 `[文字]{.class}` を span にする（v2-architecture-spec.md §7.1 の D 型）。
-        # 中の Markdown を Kramdown で HTML にする段（会話・寄せ・fancy list・book-card）より前に置く。
-        # Kramdown は `{.class}` を知らず、文字のまま紙面に出すため。行末の、段落に付けるクラス
-        # （`…{.text-right}`）は読まないので、transform_text_right_inlines! より前でよい
+        # 行内の属性 `[文字]{.class}`・`[文字]{color=…}` を span に、蛍光ペン `==文字==` を mark にする
+        # （v2-architecture-spec.md §7.1 の D 型・inline-color-mark-spec.md §2）。
+        # 中の Markdown を Kramdown で HTML にする段（会話・寄せ・fancy list・book-card・表）より前に置く。
+        # Kramdown は `{.class}` も `==` も知らず、文字のまま紙面に出すため。行末の、段落に付けるクラス
+        # （`…{.text-right}`）は読まないので、transform_text_right_inlines! より前でよい。
+        # 数式（`$…$`）はこの段では字のままなので、変換器が自分で退避する
         def transform_inline_spans!
           context.content = InlineSpanTransformer.transform(context.content)
         end
@@ -712,10 +714,15 @@ module VivlioStarter
         #
         # また、</small> の後に空白のみの行がある場合も真の空行に置換する
         # コードブロック・インラインコードは extract_code_spans で退避して除外する
+        #
+        # `</span>` は、行全体が HTML の行（`<` で始まる行）のときだけ対象にする。行内の色の記法
+        # `**[注意]{.red}**`（inline-color-mark-spec.md）は文の途中に `</span>**` を作り、ここで割ると
+        # 段落が二つに分かれて `**` が字のまま組まれていた
         def normalize_html_block_boundaries!
-          html_closing_tags = %w[small div span p blockquote pre table ul ol li dl dt dd
+          html_closing_tags = %w[small div p blockquote pre table ul ol li dl dt dd
                                  figure figcaption aside article section header footer nav main]
           closing_tag_pattern = %r{</\s*(#{html_closing_tags.join('|')})\s*>}
+          span_closing_pattern = %r{</\s*span\s*>}
 
           protected_text, spans = MarkdownUtils.extract_code_spans(context.content)
 
@@ -740,15 +747,17 @@ module VivlioStarter
 
             # HTML 閉じタグの直後に Markdown 見出し(#)や段落が続く場合、空行を挿入
             # 例: </small>## 見出し → </small>\n\n## 見出し
-            if line.match?(/#{closing_tag_pattern}\s*(#|\*|-)/)
-              modified = line.gsub(/(#{closing_tag_pattern})\s*(#|\*|-)/) do
-                "#{::Regexp.last_match(1)}\n\n#{::Regexp.last_match(3)}"
+            html_line = line.lstrip.start_with?('<')
+            line_closing_pattern = html_line ? /#{closing_tag_pattern}|(#{span_closing_pattern})/ : closing_tag_pattern
+            if line.match?(/#{line_closing_pattern}\s*(#|\*|-)/)
+              modified = line.gsub(/(#{line_closing_pattern})\s*(#|\*|-)/) do
+                "#{::Regexp.last_match(1)}\n\n#{::Regexp.last_match[-1]}"
               end
               out << modified
               prev_was_html_closing = false
             else
               out << line
-              prev_was_html_closing = line.strip.match?(closing_tag_pattern)
+              prev_was_html_closing = line.strip.match?(line_closing_pattern)
             end
           end
 

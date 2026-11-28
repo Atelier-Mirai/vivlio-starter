@@ -65,3 +65,15 @@ div:has(> :is(.table-caption, .code-caption)),
 .side-by-side > * {
   margin-block: 3mm;
 }
+
+/* 蛍光ペン（parts/inline.css の mark）。縦の行では、横書きの「字の下半分」に当たるのは字の左半分
+   （under の側。傍点とルビは右に付くので重ならない）。linear-gradient() の向きは物理の向きなので、
+   縦の行では左へ向けて塗る（inline-color-mark-spec.md §8.2）。横組みの箱の中は横書きと同じ向きに戻す */
+mark {
+  background: linear-gradient(to left, transparent 55%, var(--_mark-color) 55%);
+}
+
+:is(figure, pre, table, .long-table, div:has(> :is(.table-caption, .code-caption)),
+    .memo, .tip, .note, .notice, .column, .output, .terminal, .diagram, .side-by-side) mark {
+  background: linear-gradient(transparent 55%, var(--_mark-color) 55%);
+}

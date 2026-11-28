@@ -41,19 +41,25 @@ module VivlioStarter
       #
       #   (?!\()   リンク・画像記法 `[text](url)` … `]` の直後が `(`
       #   (?<!\^)  インライン脚注 `^[本文]`       … `[` の直前が `^`
-      #   INLINE_ATTRIBUTE_AHEAD  行内の属性 `[文字]{.class}` … `]` の直後が `{.`
+      #   INLINE_ATTRIBUTE_AHEAD  行内の属性 `[文字]{.red}`・`[文字]{color=…}`・`[文字]{background=…}`
+      #            … `]` の直後が `{.`・`{color=`・`{background=`
       #            （PreProcessCommands::InlineSpanTransformer。行末の `[用語]{.text-right}`・`[用語]{.aki}` など
       #            は段落に付けるクラスの記法なので、索引語のまま読む。クラスの並びは PARAGRAPH_CLASSES）
       #
       # 参照脚注 `[^id]` は「ブラケットの中身」で見分けるのでパターンでは弾かず、
       # skip_term? が落とす。ブラケットの外と中で担当が分かれている。
 
-      # 行内の属性の `{.`（行末の、段落に付けるクラスを除く）。下の 3 つのパターンが `]` の直後で見る
-      INLINE_ATTRIBUTE_AHEAD =
-        /\{\.(?!(?:#{PreProcessCommands::InlineSpanTransformer::PARAGRAPH_CLASSES.join('|')})\}[ \t]*$)/
+      # 行内の属性の `{.`・`{color=`・`{background=`（行末の、段落に付けるクラスを除く）。
+      # 下の 3 つのパターンが `]` の直後で見る。色の記法（inline-color-mark-spec.md §6）のキーの形も
+      # 見ないと、`[緑]{color=#3a9d5d}` の「緑」が索引語になる
+      INLINE_ATTRIBUTE_AHEAD = /
+        \{(?:\.(?!(?:#{PreProcessCommands::InlineSpanTransformer::PARAGRAPH_CLASSES.join('|')})\}[ \t]*$)
+            |(?:#{PreProcessCommands::InlineSpanTransformer::KEYS.join('|')})=)
+      /x
 
       # 索引マークアップ全体（`[用語]` と `[用語|読み]` の双方に一致し、
       # 読みの分離は利用側が行う）。前処理・索引スキャナが使う。
+
       TERM_PATTERN = /(?<!\^)\[([^\[\]\n]+)\](?!\(|#{INLINE_ATTRIBUTE_AHEAD})/
 
       # 読み付き `[用語|読み]`。辞書登録が読みを取り出すために使う。

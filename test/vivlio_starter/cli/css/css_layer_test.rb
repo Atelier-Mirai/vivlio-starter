@@ -115,6 +115,9 @@ module VivlioStarter
             rule: /\Ah[23] \{ (?:background: linear-gradient|border-block-end: 1px solid color-mix\(in oklab)/,
             why: '前書きの見出しの地のぼかしと下線（oklab の混色は解かない）。Kindle の前書きの見出しの線は ' \
                  'themes/standard/kindle.css が決める' },
+          { reason: :variable, file: 'stylesheets/parts/inline.css', rule: /\Amark \{ background: linear-gradient\(/,
+            why: '蛍光ペンの塗る色は mark とその色のクラスの上で定義する（要素ごとに値が違う）。KFX は線形の ' \
+                 'グラデーションも描かないので、Kindle は targets/kindle.css が背の全体を色ごとの値で塗る' },
           { reason: :has, file: 'stylesheets/parts/code.css', rule: /\Ah6:has\(\+ pre\)\z/,
             why: 'コードの題（h6）の幅をコードに合わせる。Kindle では題が全幅になる' },
           { reason: :has, file: 'stylesheets/parts/heading.css', rule: /\Asection:has\(hr:last-child\) \+ section > h3:first-child\z/,

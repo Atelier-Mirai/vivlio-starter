@@ -20,3 +20,65 @@
   -epub-text-emphasis-style: filled sesame;
   text-emphasis-style: filled sesame;
 }
+
+/* -------------------------------------------------------------
+   文字の色と蛍光ペン（inline-color-mark-spec.md §4）
+   -------------------------------------------------------------
+   [文字]{.red} はテーマ色の字、[文字]{color=…} は style 属性で色を書いた span.vs-color、
+   [文字]{color=theme} は span.vs-text-theme、==文字== は mark（前処理の InlineSpanTransformer）。
+   色のクラスは mark には当てない。mark の色のクラスは「ペンの色」（下の --_mark-color）。
+   Kindle は線形のグラデーションを描かず、要素ごとに定義した変数も解けない（Css::LiteralResolver）ので、
+   背の全体を塗る規則を targets/kindle.css に書く。 */
+.yellow:not(mark)  { color: var(--book-accent-yellow); }
+.orange:not(mark)  { color: var(--book-accent-orange); }
+.red:not(mark)     { color: var(--book-accent-red); }
+.magenta:not(mark) { color: var(--book-accent-magenta); }
+.purple:not(mark)  { color: var(--book-accent-purple); }
+.indigo:not(mark)  { color: var(--book-accent-indigo); }
+.navy:not(mark)    { color: var(--book-accent-navy); }
+.blue:not(mark)    { color: var(--book-accent-blue); }
+.cyan:not(mark)    { color: var(--book-accent-cyan); }
+.teal:not(mark)    { color: var(--book-accent-teal); }
+.green:not(mark)   { color: var(--book-accent-green); }
+.lime:not(mark)    { color: var(--book-accent-lime); }
+.theme:not(mark),
+.vs-text-theme     { color: var(--book-color-accent); }
+
+/* 中のコードと太字にも同じ色を。太字はテーマ色（--book-color-strong）、コードは parts/code.css の色を持つ */
+:is(.yellow, .orange, .red, .magenta, .purple, .indigo, .navy, .blue, .cyan, .teal, .green, .lime, .theme):not(mark)
+  :is(code, strong),
+:is(.vs-color, .vs-text-theme) :is(code, strong) {
+  color: inherit;
+}
+
+/* 蛍光ペン。字の背の下を塗る（手で引いた線に近い形）。塗る色は --_mark-color で、
+   ==文字=={background=…} は style 属性でこの変数を書き換える。
+   --_ で始まる名前は vs の内部の変数（著者の custom.css が読み書きするものではない。theme-contract-spec.md §5.1）。
+   background の宣言に calc() と var() を混ぜない（Vivliostyle が宣言ごと捨てる。
+   vivliostyle-css-pitfalls-notes.md）ので、塗る位置は素の % で書く。
+
+   既定の黄色 #feed69 は oklch(0.935 0.152 102)。白からの色の差（OKLab の ΔE 0.165）を、
+   テーマ色を 35% に混ぜた赤（0.189）・青（0.163）・緑（0.175）とそろえた。黄色は明るさを
+   下げると黄土色になるので、明るさを保ったまま彩度で濃さを合わせている。
+   黄色のペン（==文字=={.yellow}）も既定の黄色で塗る。テーマ色の黄 --book-accent-yellow（#f0a000）は
+   橙寄りで、35% に混ぜると淡い橙になり、ほかの色より淡くも見えた（2026-11-26 ユーザー決定） */
+mark {
+  --_mark-color: #feed69;
+  color: inherit;
+  background: linear-gradient(transparent 55%, var(--_mark-color) 55%);
+  box-decoration-break: clone;
+}
+
+mark.yellow  { --_mark-color: #feed69; }
+mark.orange  { --_mark-color: color-mix(in srgb, var(--book-accent-orange) 35%, white); }
+mark.red     { --_mark-color: color-mix(in srgb, var(--book-accent-red) 35%, white); }
+mark.magenta { --_mark-color: color-mix(in srgb, var(--book-accent-magenta) 35%, white); }
+mark.purple  { --_mark-color: color-mix(in srgb, var(--book-accent-purple) 35%, white); }
+mark.indigo  { --_mark-color: color-mix(in srgb, var(--book-accent-indigo) 35%, white); }
+mark.navy    { --_mark-color: color-mix(in srgb, var(--book-accent-navy) 35%, white); }
+mark.blue    { --_mark-color: color-mix(in srgb, var(--book-accent-blue) 35%, white); }
+mark.cyan    { --_mark-color: color-mix(in srgb, var(--book-accent-cyan) 35%, white); }
+mark.teal    { --_mark-color: color-mix(in srgb, var(--book-accent-teal) 35%, white); }
+mark.green   { --_mark-color: color-mix(in srgb, var(--book-accent-green) 35%, white); }
+mark.lime    { --_mark-color: color-mix(in srgb, var(--book-accent-lime) 35%, white); }
+mark.theme   { --_mark-color: color-mix(in srgb, var(--book-color-accent) 35%, white); }
