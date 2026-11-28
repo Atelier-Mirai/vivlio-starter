@@ -26,7 +26,7 @@
 | 12 | 入稿用 PDF | 組み直し。絵は塗り足しまで拡大して流用する（表紙の `cover_bleed: scale` と同じ）。本文の画像の CMYK 化は 2.0 では行わない | §5.3 |
 | 13 | 表紙 | 今の `covers/` の仕組みのまま。ページの並びに表紙を入れない | §5.4 |
 | 14 | テーマ | 名前は `picture-book`。位置と寸法は vs の CSS、見た目だけをテーマが書く。オプションは最初は置かない | §7 |
-| 15 | 確かめ | 機械で見る条件 9 つと、目で見る 8 か所。絵本の基準 P1 を S9 の完了で作る（r5） | §9.3・§9.4 |
+| 15 | 確かめ | 機械で見る条件 9 つと、目で見る 8 か所。絵本の基準 P1 を S9 の完了で作る（r6） | §9.3・§9.4 |
 | 16 | 動画 | どの種類の本でも使える。仕様は `video-spec.md`（S10） | `video-spec.md` |
 | 17 | 読み上げ・音声・色の管理・絵本の分冊 | 2.0 の後へ回す。固定レイアウトの分冊は 🔴 で止める | §1.3 |
 
@@ -297,7 +297,7 @@ KDP が受け付けるかは Kindle の出力だけの危険で、クリーン E
 | S9-4 クリーン EPUB | `build/epub/fixed_package.rb`（§5.2）・書体の同梱・`nav`・`epub` について 🔴 を外す | EPUBCheck が致命・エラー・警告とも 0。OPF の `rendition:*`・`page-spread-*`・`viewport`。Apple Books で §9.3 の 8 か所 |
 | S9-5 Kindle（画像のページ） | 閲覧用 PDF のページを画像にして梱包する（`:fixed_epub_images`）・`<名前>-kindle.epub`・`kindle` について 🔴 を外す | EPUBCheck。Kindle Previewer で開いて 8 か所（変換の記録は Success・エラー 0。Enhanced Typesetting は Not Supported が正しい） |
 | S9-6 テーマ `picture-book` と、縦書きの絵本 | `themes/picture-book/`（§7）・`vs theme:check`。`page.writing_mode: vertical` の固定レイアウト（文字の箱の `writing-mode`・右綴じでの見開きの左右） | `vs theme:check picture-book` が 🟡 0。縦書きの材料の本で、ページが右から左へ進み、見開きの左右が合う。プリセットの値と `picture-book` の紙面を、ユーザーが見て了承する |
-| S9-7 雛形と完了の確かめ | `scaffolds/picture_book/`（§8）・`vs new --type picture_book`・`vs lint` と `vs preflight` の扱い（§6）・`book_profile_test.rb` の (2) | §9.3 の機械の条件と目で見る 8 か所。**全部の比べ**（B1〜B5・N1）。`rake test`・`rake test:layout`・`rake test:standard`・`rake test:release`。ユーザーが、雛形の Kindle 用の EPUB を KDP のプレビューで見る。その後、基準を r5 に上げて P1 を足す |
+| S9-7 雛形と完了の確かめ | `scaffolds/picture_book/`（§8）・`vs new --type picture_book`・`vs lint` と `vs preflight` の扱い（§6）・`book_profile_test.rb` の (2) | §9.3 の機械の条件と目で見る 8 か所。**全部の比べ**（B1〜B5・N1）。`rake test`・`rake test:layout`・`rake test:standard`・`rake test:release`。ユーザーが、雛形の Kindle 用の EPUB を KDP のプレビューで見る。その後、基準を r6 に上げて P1 を足す |
 
 S9 の中の決まり:
 
@@ -326,7 +326,7 @@ S9 の中の決まり:
 
 ### 9.4 絵本の基準
 
-S9-7 の完了のコミットで、基準を r5 に上げ、`P1`（`scaffolds/picture_book/` の本の四つの出力先・画面）を足す。決まり（`v2-migration-plan.md` §3.2）のとおり B1〜B5 と N1 も組み直す。S10 以降は、P1 を PDF の画素と `epub_diff.rb` で守る（Kindle の中間生成物の比べは、固定レイアウトでは使わない。Kindle 用の EPUB を `epub_diff.rb` で比べる）。
+S9-7 の完了のコミットで、基準を r6 に上げ、`P1`（`scaffolds/picture_book/` の本の四つの出力先・画面）を足す。決まり（`v2-migration-plan.md` §3.2）のとおり B1〜B5 と N1 も組み直す。S10 以降は、P1 を PDF の画素と `epub_diff.rb` で守る（Kindle の中間生成物の比べは、固定レイアウトでは使わない。Kindle 用の EPUB を `epub_diff.rb` で比べる）。
 
 ---
 

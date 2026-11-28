@@ -1,0 +1,219 @@
+# master（1.1.0・改善案 #146〜#185）を v2 へ取り込む計画
+
+> 出自: master のセッション（vivlio-starter-3b）からの提案（2026-11-28）。S8 の完了（基準 r4）の後、S7b・S9 に着手する前の区切りで、master の改善をまとめて `v2` へ取り込む。あわせて、#185 の見出しの折り返しを、作りごとの打ち消しでなく base で一度だけ決める（著者の要望）。取り込みの決まりは `v2-migration-plan.md` §6.2、判断の扱いは同 §4.1。
+>
+> 状態: 計画済み・着手（2026-11-28）。§5 の 1〜3 と 4 はユーザーが了承した（2026-11-28）。
+
+---
+
+## 0. 決定の一覧
+
+| 項目 | 決めたこと | 節 |
+| :--- | :--- | :--- |
+| 範囲 | master の `d273911d`（v1.0.2・前回の取り込みの合流点）から `915bcaa4` までの 90 コミット（計画を書いた後に #186・#187 の 3 件が加わった） | §1 |
+| 進め方 | master の途中のコミットを 10 回に分けてマージする（SM-1〜SM-10）。1 回のマージで 90 件を入れない | §2 |
+| 手で写すもの | 1.x の CSS 8 ファイルと `epub_builder.rb` の差分は、`v2` の対応するファイルへ手で写す | §3 |
+| 見出しの折り返し | `base/elements.css` の見出しの規則で一度だけ決める。作りごとの打ち消しは写さず、`v2` に今ある打ち消しも外す。本文の章の h3〜h6 も文節で折り返す（2026-11-28 ユーザー了承） | §4 |
+| 1.x に入れる修正の基準 | 2.0 の公開までは、master にも新しい記法と見た目の改善を入れてよい。基準は公開の後の 1.x の保守に当てる（2026-11-28 ユーザー了承。書き換えは SM-7） | §5 の 2・§7 |
+| 段階の順 | SM を S7b・S9 より先に行う（2026-11-28 ユーザー了承） | §5 の 3 |
+| 吹き出しの色の変数 | `--book-spot-balloon-border`・`--book-spot-balloon-bg`。1.x の名前は別名（2026-11-28 ユーザー了承。公式テーマの `--vs-*` を避けて内部を `--_*` にしたのと同じ、名前の決まりに沿わせる形） | §5 の 4 |
+| 基準 | 取り込みの後に **r5** を作る。S9 以降の版の番号を一つずつ後ろへずらした（S9 → r6・S10 → r7・S11b → r8） | §6.3 |
+
+---
+
+## 1. 範囲
+
+`git merge-base master v2` は `d273911d`（v1.0.2）である。そこから master に 90 コミットあり（計画を書いた時点では `97728000` までの 87 件）、中身は次のとおり。
+
+| 分類 | 改善案 | 主なファイル |
+| :--- | :--- | :--- |
+| スペルチェックと lint | #146〜#148・#152〜#154・#158・#159・#170・#171・#179〜#184 | `lint/tokenizer.rb`・`lint/spell_checker.rb`・`lint/prose_checker.rb`・`lint.rb`・同梱の辞書（SCOWL size 40 に差し替え）・`spellcheck-tech-word.js`（同梱の規則に差し替え） |
+| `vs upgrade` | #149・#150・#165、package.json の版の変化の表示（`50f6ba63`・`b2f904f6`） | `upgrade.rb`・`scaffold_lock.rb`・`doctor/tool_upgrader.rb` |
+| 新しい記法 | #157・#168（spot）・#162（`.split`・`.keep`）・#163（`flip=`）・1.1.0 の色の記法（`inline-color-mark-spec.md`） | `spot_transformer.rb`（新規）・`inline_span_transformer.rb`・`image_trimmer.rb`・`layout-utils.css`・`chapter-common.css` |
+| 紙面の直し | #155・#156・#160・#161・#172〜#176・#178・#185、囲みの字下げ（`30240ce9`）、Kindle の囲みの見出し（`536e78e4`） | `table.css`・`glossary.css`・`simple-header.css`・`preface.css`・`epub_builder.rb`・`post_process.rb`・`index/*` |
+| 索引と用語集 | #172〜#175（用語集の 2 段・ふりがな） | `index/furigana.rb`（新規）・`index/data/`（SudachiDict 由来の読みの辞書 3.4MB・新規） |
+| 道具 | #164（Vivliostyle CLI 11.6.0。`v2` は 11/26 に同じ版へ上げ済み）・#166（カナリア） | `package.json`・`canary_test.rb` |
+| 原稿 | 14・20・22・23・31・33・41・43・46・51・90・95 章（ページを詰める直しと、新しい記法の説明） | `contents/` |
+| その他 | #151・#167・#177・#178 | `cover/svg_cover.rb`・`masking.rb`・`chapter_names.rb`・`cross_reference_processor.rb` |
+| 分冊と `vs upgrade`（計画の後に追加） | #186（巻ごとに扉絵と装飾画像を変える）・#187（`vs upgrade` が book.yml の誤ったコメントを直す） | `build/volumes.rb`・`guards/volume_definition_check.rb`・`book_comment_fixer.rb`（新規）・`upgrade.rb`・45 章・51 章 |
+
+版は master で 1.1.0 に上がった（`81f910e5`）。`v2` の `version.rb` は 1.0.2 のままで衝突しないので、マージで 1.1.0 になる。2.0 の版は S11d で付ける。
+
+取り込みの注意は、master のセッションが記憶に残した 2 件（色の記法の 10 点・#168〜#176）と、`inline-color-mark-spec.md` §8 にある。本書の §3 は、それらを `v2` の今のファイルに当てはめたものである。
+
+---
+
+## 2. 進め方
+
+### 2.1 途中のコミットで分けてマージする
+
+試しのマージ（作業用の別の作業ツリーで `git merge --no-commit master`）では、衝突は 36 か所あった。内訳は、中身の衝突が 27、`v2` で消したファイルへの master の変更が 9（1.x の CSS 8・`epub_builder.rb`）である。そのうえ、衝突しないファイルにも手で写すべき差分がある（`BookSettingsCss` の Kindle の規則など。§3.3）。全部を 1 回で入れると、どの差がどの改善案から来たかを、確かめの段で切り分けられない。
+
+そこで、master の途中のコミットを古い順に 10 回マージする（計画の時点では 9 回。#186・#187 を SM-10 として足した）。どの回も master の先頭からの連続した範囲なので、流れは master → `v2` の一方向のまま変わらない（`v2-migration-plan.md` §6.1）。回ごとに、マージのコミットの説明に「どの修正をどこへ写したか」を書く（同 §6.2）。
+
+| 回 | マージする master のコミット | 中身 | 手で写すもの | 技術書の出力 |
+| :--- | :--- | :--- | :--- | :--- |
+| SM-1 | `659c5e90` まで（9 件） | #146〜#151。スペルチェックの辞書・綴りの候補・`vs upgrade` の整理と同梱物・表紙の SVG の色の印 | `svg_cover.rb`・`upgrade.rb` の衝突 | 変わらない |
+| SM-2 | `4c9c03a7` まで（2 件） | #152〜#156。lint の誤検出・端末の枠の `@hp`・並んだ絵文字の Type 3 | — | 変わらない（本書に該当する絵文字は無い。SM-10 の後の比べで確かめる） |
+| SM-3 | `e390f680` まで（6 件） | #157・#158。spot 記法 `:::{.spot-right}`・`:::{.spot-left}` と 22 章 | `layout-utils.css` の spot → `parts/layout.css`、吹き出しの色の変数 → `tokens.css`・`tokens-legacy.css`・`pages/appendix.css`、`literalize_spot_balloon_colors_for_kindle!` → `transforms/kindle/` | **変わる**（22 章） |
+| SM-4 | `82ddeea3` まで（11 件） | 囲みの中の段落の字下げ・Kindle の囲みの見出しの割れ・#159〜#161・23 章 | `chapter-common.css` の囲み → `parts/box.css`・`targets/kindle.css`、`frame_admonition_for_kindle!` → `transforms/kindle/decorate_admonitions.rb`、`table.css` → `parts/table.css`、`post_process.rb` の表の中のコード | **変わる** |
+| SM-5 | `5c11b1be` まで（8 件） | 14・20・90・95 章を詰める（原稿だけ） | — | **変わる**（原稿） |
+| SM-6 | `38db555e` まで（11 件） | #162〜#167。`.split`・`.keep`・Vivliostyle 11.6.0・`flip=`・〘`〙 のキー | `chapter-common.css` の分割の規則 → `parts/box.css`・`utilities/pagebreak.css` | **変わる**（コラムが割れる） |
+| SM-7 | `b2f904f6` まで（10 件） | 1.1.0 の色の記法・`vs upgrade` の package.json の版の表示 | `inline_span_transformer.rb`（`v2` の版を土台にする）、色と蛍光ペンの CSS → `parts/inline.css`、`literalize_mark_colors_for_kindle!` → `transforms/kindle/`、`v2` の仕様書の書き換え（§7） | **変わる**（原稿に色の例が入る） |
+| SM-8 | `83ad2319` まで（9 件） | #168〜#176。`.spot-center`・未知のクラス・`spellcheck-tech-word` の差し替え・ファイル名の綴り・索引のキー・custom.css・用語集の 2 段とふりがな・URL のうしろの索引の印 | `layout-utils.css` の `.spot-center` → `parts/layout.css`、`glossary.css` → `pages/glossary.css`・`targets/kindle-glossary.css`、`lint.rb` の `--rulesdir`（§3.5） | **変わる**（用語集が 2 段） |
+| SM-9 | `97728000` まで（21 件） | #177〜#185 | `simple-header.css`・`preface.css`・`image-header.css` の打ち消しは写さない。§4 の形で `base/elements.css` を直す | **変わる**（§4） |
+| SM-10 | `915bcaa4` まで（3 件） | #186・#187 | `upgrade.rb` は `v2` の 1.x からの移行（S11a）と両方を残す。`BookCommentFixer` の古い文言が `v2` の雛形の book.yml にも当てはまるか（`v2` で直した・消したコメントか）を確かめる。`theme.frontispiece.*` の巻ごとの上書きは、`v2` のテーマの組み込みの機能（`theme-contract-spec.md` §3.4）で効くかを B4 で確かめる | B1 は変わらない。B4（分冊）は巻ごとの指定が無いので変わらない |
+
+- 切れ目は、改善案のまとまりと、雛形の同期のコミットの直後に置いた。同期のコミットの前で切ると、雛形が原稿より古い状態のマージができる。
+- 回ごとに `lib/project_scaffold/` の衝突は、どちらの側でもよいので解いてから `ruby scripts/copy_to_scaffold.rb` で作り直す（`v2-migration-plan.md` §6.2）。`scaffolds/novel/` の共有部分は根への相対リンクなので、根の変更がそのまま届く。
+- 原稿の変更（SM-3・SM-5・SM-7 など）は、§4.5 の「段階の中では原稿を直さない」に当たらない。master から来る原稿の取り込みは r4 でも行った（`v2-migration-plan.md` §3.2 の r4 の行）。ただし、取り込んだ原稿のうち 1.x の CSS のファイル名や変数の名前を書いた箇所は、`v2-migration-plan.md` §4.5 の表に足して S11b で直す（22 章の `--spot-balloon-*`・`layout-utils.css` など）。
+
+### 2.2 回ごとに確かめること
+
+1. `rake test` が緑。master から来たテストを含め、**定義したテストの数と実行された数が一致する**（クラスの外に落ちたテストを見逃さない）。
+2. master から来たテストが 1.x のファイル（`stylesheets/chapter-common.css`・`EpubBuilder` のメソッド）を読んでいたら、`v2` の写した先を読むように直す。テストの主張（何を確かめるか）は変えない。
+3. 出力が変わる回（表の「変わる」）は、その改善案が確かめた箇所を `v2` の `bin/vs` で組み、master の同じコミットで組んだものと比べる（PDF は該当ページの画素、Kindle は中間生成物の計算値）。差があれば、写し損ないか `v2` の作りの差かを切り分けて記録する。
+4. コミットは回ごとに 1 つ（マージのコミット）。直しが要れば、マージの後に別のコミットにする。
+
+---
+
+## 3. 手で写すもの
+
+### 3.1 1.x の CSS（`v2` では消したファイル）
+
+| master のファイル | 変更 | `v2` の写す先 |
+| :--- | :--- | :--- |
+| `chapter-common.css` | h2・`.section-topic` の `clear: both`（spot の回り込みを解く） | `parts/heading.css` |
+| 同 | 囲みの分割の既定（コラムは分割してよい）・`.split`・`.keep`・太字の題の `break-after` | `parts/box.css`（`.split`・`.keep` は `utilities/pagebreak.css` が候補。層の順で囲みの既定に勝つ側に置く） |
+| 同 | `.tip p`・`.note p`・`.notice p` の `text-indent: 0` を外す | `parts/box.css` の 81・121・136 行 |
+| 同 | `.output::after` の回り込みの解除 | `parts/box.css` |
+| 同 | 文字の色と蛍光ペン | `parts/inline.css`（`--theme-accent` → `--book-color-accent`、`--accent-*` → `--book-accent-*`） |
+| 同 | Kindle の囲みの枠（`body.vs-kindle .vs-adm-head` ほか） | `targets/kindle.css`（`var()` は `Css::LiteralResolver` が解くので、master で値を直書きした宣言は `v2` の変数のままでよいかを、中間生成物の比べで確かめる） |
+| `layout-utils.css` | spot（#157・#168）・`.text-img` の幅（#160）・`.img-text3`・`.text3-img` の余白 | `parts/layout.css`（400 行の目安を超えるなら `parts/spot.css` に分ける） |
+| `table.css` | 表の中のコードの折り返し（#161） | `parts/table.css`（自動のマージで衝突 1 か所） |
+| `glossary.css` | 用語集の 2 段（`@media print`）・ふりがなの `ruby-align` | `pages/glossary.css`（自動でマージされた。中身を確かめる）・`targets/kindle-glossary.css` |
+| `theme.css`・`appendix.css` | 吹き出しの色の変数 `--spot-balloon-border`・`--spot-balloon-bg` | `tokens.css`・`pages/appendix.css`（名前は §5 の 4） |
+| `simple-header.css`・`preface.css` | #185 の打ち消し | 写さない（§4） |
+
+### 3.2 `epub_builder.rb`（`v2` では分割済み）
+
+| master のメソッド | `v2` の写す先 |
+| :--- | :--- |
+| `frame_admonition_for_kindle!`・`admonition_body`（囲みを「見出しの包み＋残り」に組み直す） | `transforms/kindle/decorate_admonitions.rb` |
+| `literalize_spot_balloon_colors_for_kindle!`・`literalize_spot_balloon!`（style 属性の吹き出しの色を値にする） | `transforms/kindle/literalize_spot_balloons.rb`（新規） |
+| `literalize_mark_colors_for_kindle!`（蛍光ペンの style 属性の変数を `background-color` にする） | `transforms/kindle/literalize_mark_colors.rb`（新規） |
+
+後の 2 つは、`Css::LiteralResolver` では代わりにならない。LiteralResolver は CSS の `var()` を解くが、原稿の HTML の style 属性に書いた変数は解かないためである（色の記法の注意の 7）。
+
+### 3.3 衝突しないが写し方を変えるもの
+
+- **`BookSettingsCss` の Kindle 用の規則**（`kindle_inline_color_rules`・`MARK_*`・吹き出しの選択子）。`v2` では LiteralResolver が `var()`・`color-mix()`・`:is()` を値に解くので、入れない。代わりに、SM-3・SM-7 の確かめで、Kindle の中間生成物の計算値が master と同じになることを確かめる。Kindle が `:is()` の規則を丸ごと捨てる件（`.spot-center` の `clear: both`）は、LiteralResolver が `:is()` を開くので要らなくなるはずだが、同じく計算値で確かめる。
+- **`ImageTrimmer::HINT_EXCLUDED_CONTAINERS`**・**`IndexMarkup::INLINE_ATTRIBUTE_AHEAD`**・**`prism_lines.rb` の `ALERT_COMMENT_PATTERN`**・**`Metrics::Analyzer#strip_markdown`** は master の版をそのまま受ける（色の記法の注意の 3・8・9）。
+
+### 3.4 中身の衝突（Ruby）
+
+| ファイル | 衝突 | 解き方 |
+| :--- | :--- | :--- |
+| `pre_process/inline_span_transformer.rb`（両方で新規） | 8 | `v2` の版を土台に、master で足した `KEYS`（`color`・`background`）・`MARK_PATTERN`・色の名前の表・`parse_attributes`・`render`・`Span` の `pairs`・`attributes` を写す。`PATTERN` の組の名前は `classes` → `attributes`。傍点・縦中横のクラス（`v2`）はそのまま残す |
+| `guards/container_class_check.rb` | 5 | master の版（読めない色・知らないキー・重ね書き・コードの `[!]{…}`・#169 の選択子）を受け、`v2` の `css_paths`（選ばれたテーマの CSS も読む。`8ef04aef`）を残す |
+| `pre_process/markdown_preprocessor.rb` | 3 | `normalize_html_block_boundaries!` の `</span>` の直し（master）を受ける。`v2` の行内の属性の段の位置は保つ |
+| `lint.rb` | 3 | §3.5 |
+| `pre_process/book_settings_css.rb` | 2 | §3.3 のとおり master の Kindle 用の規則は入れない |
+| `upgrade.rb` | 2 | 両方を残す（master の同梱物の扱いと版の表示、`v2` の 1.x からの移行）。`upgrade_commands_test.rb` で食い違いを見る |
+| `index_markup.rb`・`index/unified_page_builder.rb` | 各 2 | 両方を残す。`unified_page_builder.rb` の custom.css の読み込み（#174）は、`v2` の入口の CSS（`EntryWriter`）の形に合わせる |
+| `post_process.rb`・`lint/notation_guard.rb`・`cover/svg_cover.rb` | 各 1 | 両方を残す |
+
+### 3.5 `spellcheck-tech-word` と小説の lint
+
+master は #170 で `spellcheck-tech-word` を同梱の JS の規則（`lint/textlint_rules/`）に替え、`--rulesdir` で読み込むようにした。master の記録では、**`--rulesdir` で読んだ規則は設定の `false` で切れない**。一方 `v2` の小説の組（`Lint::Rulesets` の `novel`）は、この規則を切っている（S8-6・ユーザー判断）。取り込みでは、`novel` の組のときは `--rulesdir` を渡さない形にし、小説の本で `spellcheck-tech-word` の指摘が 0 件のままであることを、`scaffolds/novel/` の `vs lint` で確かめる。規則のフォルダの `{"type":"commonjs"}` の package.json も一緒に入れる（本体の package.json が `type: module` のため）。
+
+### 3.6 そのほか
+
+- `Gemfile.lock`: 版は 1.1.0、`v2` で足した依存（crass など）は残す。
+- `docs/specs/STATUS.md`・`PLANNED.md`・`改善案.md`: 両方の行を残す。master の `inline-color-mark-spec.md` は、SM-7 で入る。`v2` では §7 の書き換えを済ませたら、実装済みとして `docs/archives/` へ送る。
+- 同梱の辞書が大きくなる（英語の辞書 0.5MB・読みの辞書 3.4MB）。gem の大きさを SM-10 の後に測る（r4 の時点で 57.2MB、上限は 1.0.2 の 2 倍）。
+- `THIRD-PARTY-LICENSES.md` に SCOWL・SudachiDict（Apache-2.0）が入る。gem のファイルは `git ls-files -z bin lib` で集めるので、`index/data/` と `textlint_rules/` はマージのコミットで gem に入る。`gem build` の後、`gem contents` の一覧で確かめる。
+
+---
+
+## 4. 見出しの折り返し（#185 を base で一度だけ決める）
+
+### 4.1 今の形
+
+`base/elements.css` の h1〜h6 は `text-wrap: balance`・`line-break: strict`・`word-break: keep-all` を持つ。`keep-all` は和文の字と字のあいだの改行を禁じるので、句読点も空白も無い日本語の題は、版面の幅を超えても 1 行のまま組まれる。master では #185 で、作りごとに打ち消しを足して直した。
+
+| 打ち消しの場所 | master | `v2` の今 |
+| :--- | :--- | :--- |
+| 扉絵の見出しの章題・節題 | `image-header.css`（#185 の前からある） | `themes/standard/image-header.css` 94〜99 行・225〜234 行（同じもの） |
+| simple の見出しの章題・節題 | `simple-header.css`（flex・grid のアイテムなので `min-inline-size: 0` も） | 無し |
+| 前書き・後書きの h1〜h6 | `preface.css` | 無し |
+| 本文の章の h3〜h6 | 無し（`keep-all` のまま） | 無し（`keep-all` のまま） |
+
+### 4.2 直す形
+
+- `base/elements.css` の見出しの規則で、`word-break: keep-all` を `word-break: normal; word-break: auto-phrase;` の 2 段に替える。`auto-phrase` は日本語を文節で割る（Chromium 119 以上）。読めない環境は前の `normal` を使う。`text-wrap: balance` と `line-break: strict` は残す。
+- `themes/standard/image-header.css` の `word-break` の打ち消し（2 か所）を外す。`min-inline-size: 0` は残す。
+- simple の見出しの章題（flex のアイテム）・節題（grid のアイテム）には、`themes/standard/simple-header.css` で `min-inline-size: 0` だけを足す。文節より長い英字の語（URL や長い識別子）があると、アイテムが中身の幅より縮まず版面を突き抜けるためである。これは折り返しの決まりでなく箱の大きさの決まりなので、作りの側に置く。
+- 前書き・後書きの打ち消しは、base が決めるので要らない。
+- 縦書きの本（`base/vertical.css` を読む本）も同じ規則を受ける。`auto-phrase` は縦書きでも文節で割る。N1 の章題・節題で確かめる。
+
+### 4.3 出力への影響
+
+master の #185 と比べ、`v2` では本文の章の h3〜h6 も文節で折り返すようになる。版面の幅を超える h3〜h6 がある本だけが変わる。今は 1 行のまま版面の外で切れているので、変わるのは「はみ出していた見出しが収まる」方向である。ただし、`keep-all` のもとで空白の位置で 2 行に割れていた見出しは、割れる位置が変わりうる。
+
+SM-9 の後に、B1〜B5・N1 で h1〜h6 の行の数と割れる位置を master の 915bcaa4 と比べ、変わった見出しを全部挙げる。変わった見出しは `v2-migration-plan.md` §5.4 の「2.0 で見た目が変わる箇所」に 1 行足す（1.x と 2.0 で紙面が変わるため）。
+
+---
+
+## 5. 決めること
+
+`v2-migration-plan.md` §4.1 の判断の線で分けた。
+
+| # | 決めること | 扱い | Opus の勧め |
+| :--- | :--- | :--- | :--- |
+| 1 | §4 の形で、本文の章の h3〜h6 も文節で折り返す（1.x の紙面と変わりうる） | **止めて選んでもらう**（本書の出力が変わる）→ 2026-11-28 了承 | §4 の形にする。著者の要望（一度だけ決める）に合い、変わるのは、はみ出しが無くなる方向だけである。SM-9 の後に、変わった見出しの前後の画面を見せる |
+| 2 | `v2-migration-plan.md` §6.3 の「1.x に入れる修正の基準」（入れないのは見た目の改善・新しい記法・新しいキー）と、実際の master（spot・`flip=`・`.split`/`.keep`・色の記法が入った）が食い違っている | **止めて選んでもらう**（計画の決定を書き換える）→ 2026-11-28 了承 | 「2.0 の公開までは、master にも新しい記法と見た目の改善を入れてよい。`v2` へ取り込む」に書き換える。色の記法は 11/26 のユーザー決定で例外にした（`inline-color-mark-spec.md` §8.3）。ほかの 3 つも同じ扱いだったと記録する。基準は 2.0 の公開の後の 1.x の保守に当てる |
+| 3 | 取り込みを S7b・S9 より先に行う。段階の名前を SM とし、`v2-migration-plan.md` §2.1 の表の S8 の後に 1 行足す | **止めて選んでもらう**（段階の順を変える）→ 2026-11-28 了承 | 先に行う（11/28 にユーザーが計画づくりを指示）。S7b・S9 の間は master との差が開く一方で、S9 の絵本は囲み・画像の部品を使う |
+| 4 | 吹き出しの色の変数の名前。master の `--spot-balloon-border`・`--spot-balloon-bg` を `v2` では `--book-spot-balloon-border`・`--book-spot-balloon-bg` にし、1.x の名前を `tokens-legacy.css` の別名と `vs upgrade` の名前の置き換えの表（`css-layer-restructure-spec.md` §7.2）に載せる | 決めて進め、了承は後で得る（著者に見える名前）→ 2026-11-28 了承 | 左のとおり。公開する変数は `--book-*`（`theme-contract-spec.md` §5.1）。1.1.0 は RubyGems に出していない。ただし、原稿の HTML の style 属性に 1.x の名前を書いた本（22 章の例の形）は、別名では効かない（部品は新しい名前を読む）。`vs upgrade` で原稿の style 属性も置き換えるか、`transforms` で読み替えるかは SM-3 で決めて記録する |
+| 5 | `.split`・`.keep`・`.spot-*`・`vs-color`・`vs-text-theme`・`mark` を契約 HTML の保証するクラス（`theme-contract-spec.md` §2.5）に足す | 決めて進め、了承は後で得る | 足す（`inline-color-mark-spec.md` §8.3 の指示のとおり） |
+| 6 | 基準の番号。取り込みの後の基準を r5 にし、S9 の後を r6、S10 の後を r7、S11b の後を r8 にずらす | 決めて記録する（著者に見えない） | 左のとおり。`v2-migration-plan.md` §2.1・§3.2 と `picture-book-spec.md` の r5（§0 の表・S9-7 の行・§9.4）を直す |
+| 7 | 手で写す先のファイル名（`literalize_spot_balloons.rb`・`literalize_mark_colors.rb`・`parts/spot.css` を分けるか） | 決めて記録する | §3 のとおり |
+| 8 | 用語集のふりがな（#175 の `Index::Furigana` と読みの辞書）と、S8c の `vs furigana`（`furigana-spec.md`）の関係 | 決めて記録する | 取り込みでは #175 をそのまま受ける。S8c の最初に、読みの辞書を `vs furigana` でも使えるかを `furigana-spec.md` に書く |
+
+---
+
+## 6. 確かめ方
+
+### 6.1 回ごと
+
+§2.2 のとおり。
+
+### 6.2 SM-10 の後（全体）
+
+1. `rake test`・`rake test:standard`・`rake test:layout` が緑。
+2. `scaffolds/novel/` の本で `vs lint`・`vs build`（§3.5 の小説の lint・§4.2 の縦書きの見出し）。
+3. **master の 915bcaa4 と `v2` の比べ。** master を別の作業ツリーで取り出し、B1 を組む。取り込んだ `v2` で組んだ B1 と比べ、PDF の画素の差が `v2-migration-plan.md` §5.4 の「2.0 で見た目が変わる箇所」の表の行（前書きの章リードなど）と §4.3 の見出しだけであることを確かめる。Kindle は中間生成物の計算値を比べ、§3.3 で値の書き方を変えた箇所（spot・囲みの枠・色）が master と同じ値であることを確かめる。手で写したものが写し損ないなく働くことを、この比べで見る。
+4. `scripts/v1_rehearsal.rb` の 1.x の側を master の 915bcaa4 にして通す（手を入れていない雛形の本に 2.0 の `vs upgrade` を掛け、1.x で組んだものと全ページを比べる）。
+5. `gem build` の大きさ（§3.6）。
+6. `rake test:release` の 7 段。
+
+### 6.3 基準 r5
+
+6.2 が済んだら r5 を作る（B1〜B5・N1・B1 の二度組み・画面）。`VERSIONS.md` の「r4 から変わったもの」に、SM-3〜SM-10 の「変わる」の回の中身と §4.3 の見出しを書く。r4 との差は、全部この一覧で説明がつくことを確かめる。
+
+---
+
+## 7. 仕様書の書き換え（SM-7 で行う）
+
+`inline-color-mark-spec.md` §8.3 の指示による。
+
+- `v2-migration-plan.md` §6.3: 11/17 の「文字の色を変えるインライン記法は、1.1.0 を出さず、S8-2 で `v2` に作って 2.0 で出す」の箇条を、「文字の色・コメントの `[!]` の色・蛍光ペンの記法は 1.1.0 で master に作った（2026-11-26 ユーザー決定で 11/17 の決定を改めた）。master は `v2` の `inline_span_transformer.rb` の形を写して作り、取り込みでは `v2` の版を土台に master で足した分を写した」の趣旨へ。「`v2` の変更を master へ戻さない」はコミットの流れの決まりとして残す。§5 の 2 の答えもここに書く。
+- `novel-vertical-spec.md` §5.1・`v2-architecture-spec.md` §7.1: 「`{…}` はクラスだけ」を「クラスと `color=`・`background=`」へ。`==…==` を D 型の記法として足す。
+- `theme-contract-spec.md` §2.5: §5 の 5 のクラスを足す。
+- `base/vertical.css`: 縦書きの蛍光ペンを字の左半分にする `linear-gradient` の向きの上書き（`inline-color-mark-spec.md` §8.2）。N1 に蛍光ペンの例は無いので、確かめの本は scratchpad で作る。
+
+---
+
+## 8. 実装記録
+
+（SM-1 から書く）
