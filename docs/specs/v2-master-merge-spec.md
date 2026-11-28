@@ -216,4 +216,26 @@ SM-9 の後に、B1〜B5・N1 で h1〜h6 の行の数と割れる位置を mast
 
 ## 8. 実装記録
 
-（SM-1 から書く）
+### 8.0 回をまたぐ決まり（実装中に分かったこと）
+
+- **root の `images/` は追跡していない**（master の `.git/info/exclude` の `/images/`。作業ツリーごとの手元の写し）。master が雛形の画像（`lib/project_scaffold/images/`）を足しても、`v2` の root の `images/` には入らない。そのまま `copy_to_scaffold.rb` を走らせると、マージで入った雛形の画像が消える（SM-3 で spot の 2 枚が消え、22 章が「No Image」で組まれた）。**マージの後、`copy_to_scaffold.rb` の前に、その回で master が変えた雛形の画像を root の `images/` へ写す。** 該当するのは SM-3 の 2 枚（`22-extensions/spot-*.webp`）と SM-6 の `23-figures/haruka.webp` だけ（`git diff --name-only d273911d 915bcaa4 -- lib/project_scaffold/images`）。
+- 後ろで `rake test` を走らせている間は git の操作をしない（テストが走らせる git と `index.lock` でぶつかった）。
+
+### 8.1 SM-1（2026-11-28・`61fba7c9`）
+
+衝突 2 か所（`svg_cover.rb`・`upgrade.rb`）。`v2` の `:remove`（テーマのファイル）と master の整理（#149・辞書のファイル）は対象が重ならない。`rake test` 4624 件緑。
+
+### 8.2 SM-2（2026-11-28）
+
+衝突なし。`rake test` 4635 件緑。
+
+### 8.3 SM-3（2026-11-28）
+
+- spot の CSS は `parts/spot.css` に分けた（`parts/layout.css` に入れると 432 行で 400 行の目安を超える）。`EntryWriter::BODY_PARTS` の `parts/side-by-side.css` の後（1.x の `layout-utils.css` と同じ位置）。h2・`.section-topic` の `clear` は `parts/heading.css`、`.output::after` は `parts/box.css`。Kindle の規則は `targets/kindle.css` の `parts/spot.css` の節に、色を `var()` のまま書いた（`LiteralResolver` が本の色・付録の色に解く）。
+- master の `BookSettingsCss` の吹き出しの Kindle 用の規則（`spot_balloon_selector`・`SPOT_BALLOON_MIX`）とそのテストは入れなかった（`book_settings_css.rb` とテストは `v2` の版のまま）。
+- 変数は `--book-spot-balloon-border`・`--book-spot-balloon-bg`（`tokens.css`・`pages/appendix.css`）。`LegacyTokens::MAP` に 1.x の名前を足し、`tokens-legacy.css` を書き出し直した。
+- **仕様に無かったので決めたこと: 原稿の style 属性の読み替え。** 22 章の例は `<div class="spot-right" style="--spot-balloon-border: #c9a24a">` と要素の上で 1.x の名前に値を入れる。`:root` の別名は要素の上の値を受け取れない（`var()` は別名を定義した `:root` で解かれる）。前処理に `rename_legacy_style_tokens!`（端末の枠をフェンスにした後・コードは退避）を足し、`Css::LegacyTokens.rename_style_attributes` で style 属性の中の 1.x の名前を新しい名前へ読み替える。著者の原稿は書き換えない。`css-layer-restructure-spec.md` §7.2 の表に 1 行足した。
+- `css_layer_test.rb` の `ALLOWED_INVERSIONS` に 2 行（spot と横並べを同じ箱に付ける形・spot を `.text-*` の中に置く形）。どちらも実際の原稿では組み合わせない。後者は PDF だけ `.text-*` が勝つ（1.x と EPUB は吹き出しが行頭）。
+- 契約 HTML の表（`HtmlContract`・`theme-contract-spec.md` §2）の並べ方に `spot-right`・`spot-left`。
+- 22 章・46 章の 1.x の変数の名前は、`v2-migration-plan.md` §4.5 の 5 として S11b へ送った。
+- 確かめ: 22 章の PDF を master（`e390f680`）と `v2` で組み、28 ページとも画素が一致。`rake test` 4644 件緑。Kindle は SM-4 の後に SM-3 と合わせて比べる。

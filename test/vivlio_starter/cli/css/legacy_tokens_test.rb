@@ -74,6 +74,20 @@ module VivlioStarter
           CSS
         end
 
+        # 原稿の要素の上で今の名前に値を入れた style 属性は、新しい名前へ読み替える（22 章の吹き出しの例）。
+        # style 属性の外（本文の字・クラス名）は変えない
+        def test_should_rename_legacy_names_in_style_attributes_only
+          html = <<~HTML
+            <div class="spot-right" style="width: 22%; --spot-balloon-border: #c9a24a; --spot-balloon-bg: #fefbf9">
+            <p style='color: var(--theme-accent)'>--theme-accent の話</p>
+          HTML
+
+          assert_equal <<~HTML, LT.rename_style_attributes(html)
+            <div class="spot-right" style="width: 22%; --book-spot-balloon-border: #c9a24a; --book-spot-balloon-bg: #fefbf9">
+            <p style='color: var(--book-color-accent)'>--theme-accent の話</p>
+          HTML
+        end
+
         # vs upgrade が見せる行の計画。自分自身を読む定義になる行は残す（cyclic）
         def test_should_plan_line_renames_and_keep_self_referring_definitions
           css = ":root {\n  --theme-accent: var(--book-color-accent);\n  --color-link: var(--theme-accent);\n}\np { color: red; }\n"

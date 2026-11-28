@@ -38,6 +38,9 @@ module VivlioStarter
                figure-border overlay danger mark].to_h { ["--color-#{it}", "--book-color-#{it}"] },
           '--heading-accent' => '--book-color-heading',
           '--section-number-color' => '--book-color-section-number',
+          # 小さな挿絵の吹き出し（改善案 #157。1.1.0 で足した名前・v2-master-merge-spec.md §5 の 4）
+          '--spot-balloon-border' => '--book-spot-balloon-border',
+          '--spot-balloon-bg' => '--book-spot-balloon-bg',
           # 書体
           '--font-main-text' => '--book-font-body',
           '--font-header' => '--book-font-heading',
@@ -88,6 +91,23 @@ module VivlioStarter
         # @param text [String]
         # @return [String]
         def rename(text) = text.gsub(NAME) { MAP.fetch(it, it) }
+
+        # 原稿の HTML の style 属性（`style="…"`・`style='…'`）
+        STYLE_ATTRIBUTE = /(?<head>\bstyle\s*=\s*)(?<quote>["'])(?<body>.*?)\k<quote>/m
+
+        # 原稿の HTML の style 属性に書いた今の名前を、新しい名前に置き換える。
+        # 部品は新しい名前だけを読むので、`<div class="spot-right" style="--spot-balloon-border: …">` の
+        # ように要素の上で今の名前に値を入れても、別名（:root で解かれる）では部品に届かない。
+        # 組むときに読み替え、著者の原稿は書き換えない（v2-master-merge-spec.md §5 の 4）。
+        # コードの退避は呼ぶ側が行う（コードの中の style 属性は例なので読み替えない）
+        # @param text [String] 原稿
+        # @return [String]
+        def rename_style_attributes(text)
+          text.gsub(STYLE_ATTRIBUTE) do
+            match = Regexp.last_match
+            "#{match[:head]}#{match[:quote]}#{rename(match[:body])}#{match[:quote]}"
+          end
+        end
 
         # vs upgrade が custom.css に当てる置き換えの 1 行。lineno は 1 起点。
         # cyclic は、置き換えると自分自身を読む定義になる行（`--theme-accent: var(--book-color-accent);` が

@@ -18,6 +18,8 @@
   --book-color-em-underline: var(--book-color-accent-appendix);
   --book-color-column-border: var(--book-color-accent-appendix);
   --book-color-column-bg: color-mix(in srgb, var(--book-color-accent-appendix) 15%, white);
+  --book-spot-balloon-border: var(--book-color-accent-appendix);
+  --book-spot-balloon-bg: color-mix(in srgb, var(--book-color-accent-appendix) 5%, white);
 }
 
 /* --book-color-accent を直に読む部品の色。選択子は部品（parts/box.css・parts/talk.css）と同じにし、

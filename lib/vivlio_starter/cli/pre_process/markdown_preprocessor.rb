@@ -42,6 +42,8 @@ require_relative 'math_letter_wrapper'
 require_relative 'math_transformer'
 require_relative 'glyph_coverage_check'
 require_relative 'showcase_transformer'
+require_relative 'spot_transformer'
+require_relative '../css/legacy_tokens'
 require_relative 'mermaid_transformer'
 require_relative 'talk_registry'
 require_relative 'markdown_utils'
@@ -122,14 +124,17 @@ module VivlioStarter
           [:validate_directives!,             :check,     nil],
           [:validate_image_borders!,          :check,     nil],
           [:validate_image_trims!,            :check,     nil],
+          [:validate_spot_blocks!,            :check,     nil],
           [:validate_qr_codes!,               :check,     nil],
           [:validate_links!,                  :check,     nil],
           # --- 書き換え ---
           [:apply_frontmatter!,               :transform, nil],
           [:strip_html_comments!,             :transform, nil],
           [:transform_terminal_blocks!,       :transform, nil],
+          [:rename_legacy_style_tokens!,      :transform, nil],
           [:process_data_streams!,            :transform, nil],
           [:normalize_image_paths!,           :transform, nil],
+          [:transform_spot_blocks!,           :transform, nil],
           [:transform_image_borders!,         :transform, nil],
           [:transform_qr_codes!,              :transform, nil],
           [:validate_images!,                 :check,     nil],
@@ -302,6 +307,19 @@ module VivlioStarter
                                category: :notation, message:)
         end
 
+        # 小さな挿絵の囲み（:::{.spot-right width=35%}）の属性を点検する（改善案 #157）。
+        # 原稿そのままの行番号が使えるこの時点で行う。
+        def validate_spot_blocks!
+          SpotTransformer.validate(context.content, context.filename)
+        end
+
+        # 小さな挿絵の囲みを幅つきの <div> へ書き換え、中の画像に trim=on・border=off を足す。
+        # 画像パスの正規化の後・transform_image_borders! の前に置く。足した border=off も
+        # 内部クラスへの読み替えに載せるため。
+        def transform_spot_blocks!
+          context.content = SpotTransformer.transform(context.content)
+        end
+
         # 画像の属性の `border=on` / `border=off` を、枠を付ける／外す内部クラスへ読み替える。
         # コード領域（記法を解説するフェンスやインラインコード）は書き換えない。
         # 読み替えたクラスは、キャプション付き画像なら CrossReferenceProcessor が figure へ、
@@ -346,6 +364,15 @@ module VivlioStarter
           before = context.content.dup
           context.content = MarkdownTransformer.convert_terminal_blocks(context.content)
           Common.log_success('terminal ブロックをリテラル化しました') if context.content != before
+        end
+
+        # 原稿の HTML の style 属性に書いた 1.x の変数の名前（--spot-balloon-border など）を、新しい名前
+        # （--book-*）へ読み替える。部品は新しい名前だけを読む（Css::LegacyTokens.rename_style_attributes）。
+        # 端末の枠をフェンスにした後に置き、端末の枠とコードの中の例は読み替えない
+        def rename_legacy_style_tokens!
+          protected_text, spans = Masking.protect_code(context.content)
+          renamed = Css::LegacyTokens.rename_style_attributes(protected_text)
+          context.content = Masking.restore_code(renamed, spans) unless renamed == protected_text
         end
 
         # QueryStream 記法（= books | tags=ruby 等）をデータ展開する

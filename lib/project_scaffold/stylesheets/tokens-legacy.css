@@ -46,6 +46,8 @@
   --color-mark: var(--book-color-mark);
   --heading-accent: var(--book-color-heading);
   --section-number-color: var(--book-color-section-number);
+  --spot-balloon-border: var(--book-spot-balloon-border);
+  --spot-balloon-bg: var(--book-spot-balloon-bg);
   --font-main-text: var(--book-font-body);
   --font-header: var(--book-font-heading);
   --font-column: var(--book-font-column);

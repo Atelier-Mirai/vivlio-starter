@@ -123,7 +123,7 @@ S1 で、保証するクラスの全数の表を `lib/vivlio_starter/cli/html_co
 | 分類 | 例 | 付ける処理 |
 | :--- | :--- | :--- |
 | 囲み | `div.memo`・`div.tip`・`div.note`・`div.column`・`div.output` など、`:::{.class}` で著者が書くクラス | 前処理のコンテナ変換 |
-| 並べ方 | `div.side-by-side`・`div.img-text`・`div.text-table`・`div.pictures`・`sideimage-left`・`rotate-table` | 前処理と後処理 |
+| 並べ方 | `div.side-by-side`・`div.img-text`・`div.text-table`・`div.pictures`・`sideimage-left`・`rotate-table`・`div.spot-right`・`div.spot-left`（2026-11-28・master の #157） | 前処理と後処理 |
 | 位置と余白 | `align-*`・`text-*`・`aki` など | 前処理 |
 | 図と表 | `figure`・`figcaption`・`p.table-caption`・`.code-caption`・`figure.vs-foo`（生成資産の型）・`img.vs-emoji` | 後処理 |
 | コード | `pre.line-numbers`・`code.language-*`・Prism のトークン（`span.token.*`） | VFM と後処理 |

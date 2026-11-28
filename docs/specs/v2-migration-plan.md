@@ -349,6 +349,7 @@ S11 は四つの小段階に分ける（`v2-plan-review-consultation.md` §4.8�
 | 2 | `contents/44-build.md` | 同上 | S5 | 同上 |
 | 3 | `contents/46-utility.md` | `custom.css` の書き方の表の変数の名前を `--book-*` へ | S6 | `v2-s6-consultation.md` §4.2 の決め 9 |
 | 4 | `contents/23-figures.md` | 変数の名前を `--book-*` へ | S6 | 同上 |
+| 5 | `contents/22-extensions.md`・`contents/46-utility.md` | 吹き出しの色の変数 `--spot-balloon-border`・`--spot-balloon-bg` を `--book-spot-balloon-*` へ（22 章の `custom.css` と style 属性の例・46 章の変数の表） | SM-3 | `v2-master-merge-spec.md` §5 の 4 |
 
 ---
 

@@ -380,6 +380,7 @@ KFX は `margin-inline: auto` を 0 に解く（`kindle-css-compatibility-notes.
 | :--- | :--- | :--- |
 | 今の名前を**読む** | `custom.css` に `color: var(--theme-accent);` と書いてある | `stylesheets/tokens-legacy.css`（`tokens` 層）が、今の名前を新しい名前の別名として定義する（`--theme-accent: var(--book-color-accent);`） |
 | 今の名前に**値を入れる** | `custom.css` に `:root { --color-link: #1a73e8; }` と書いてある | ビルドのときに `custom.css` の `:root` の定義を読み（今の `BookSettingsCss.root_variables` と同じ読み方）、今の名前の定義があれば、`settings` 層に `--book-color-link: var(--color-link);` を書き出す |
+| 原稿の要素の上で今の名前に**値を入れる** | 原稿の HTML に `<div class="spot-right" style="--spot-balloon-border: #c9a24a">` と書いてある（22 章の例の形） | 前処理（`rename_legacy_style_tokens!`）が、コードの外の `style` 属性の中の今の名前を新しい名前へ読み替える（`Css::LegacyTokens.rename_style_attributes`）。著者の原稿は書き換えない。`:root` の別名は要素の上の値を受け取れないため（`v2-master-merge-spec.md` §5 の 4。2026-11-28 に足した） |
 
 - 二つを同時に使っても循環しない。`custom.css` が今の名前に値を入れた場合、その定義は層の外なので `tokens-legacy.css` の別名に勝ち、今の名前は値そのものになる。値が新しい名前を読んでいる定義（`--theme-accent: var(--book-color-accent)`）は、渡すと循環になるので書き出さない。
 - 読む向きの別名は `:root` に置く。`var()` は別名を定義した要素の上で解かれるので、`:root` より深い要素で値の変わる変数は、その要素の上にも別名を置く。今は会話の 2 つ（`--talk-accent`・`--talk-bg`。`.talk` と話者の `.talk-item.talk-c-<key>` の上で決まる）で、`.talk, .talk-item` にも置く。

@@ -53,7 +53,7 @@ module VivlioStarter
         # 順は 1.x の章の @import の順を保つ（prism・code・table・layout-utils・components →
         # chapter-common）
         BODY_PARTS = %w[parts/prism.css parts/code.css parts/table.css
-                        parts/layout.css parts/sideimage.css parts/side-by-side.css
+                        parts/layout.css parts/sideimage.css parts/side-by-side.css parts/spot.css
                         parts/book-card.css parts/footnote.css parts/math.css parts/epub-reflow.css
                         parts/talk.css parts/reference.css
                         parts/heading.css parts/prose.css parts/inline.css parts/list.css

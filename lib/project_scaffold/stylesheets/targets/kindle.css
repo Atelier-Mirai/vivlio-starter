@@ -111,6 +111,29 @@ body.vs-kindle .sideimage-right > figure {
   margin: 0 0 0.5em 1em;
 }
 
+/* --- parts/spot.css --- */
+
+/* 小さな挿絵（.spot-*）。KFX は inline-size・::before/::after を解さないので、幅・余白・吹き出しの
+   枠を物理プロパティで描く（しっぽは出ない）。色の var() は Css::LiteralResolver が本の色に解く */
+body.vs-kindle .spot-right,
+body.vs-kindle .spot-left {
+  width: 28%;
+  page-break-inside: avoid;
+}
+body.vs-kindle .spot-right {
+  margin: 0 0 0.5em 1em;
+}
+body.vs-kindle .spot-left {
+  margin: 0 1em 0.5em 0;
+}
+body.vs-kindle .spot-right > p:first-child,
+body.vs-kindle .spot-left > p:first-child {
+  display: block;
+  margin-bottom: 0.5em;
+  border: 1px solid var(--book-spot-balloon-border);
+  background: var(--book-spot-balloon-bg);
+}
+
 /* --- parts/book-card.css --- */
 
 /* =============================================================

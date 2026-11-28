@@ -61,6 +61,10 @@
   --book-color-heading:        var(--book-color-accent);  /* 章・節の見出しの飾り */
   --book-color-section-number: var(--book-color-accent);  /* 節番号 */
 
+  /* 小さな挿絵（.spot-*）の吹き出しの枠と地（parts/spot.css） */
+  --book-spot-balloon-border: var(--book-color-accent);
+  --book-spot-balloon-bg:     color-mix(in srgb, var(--book-color-accent) 5%, white);
+
   /* 書体（config/book.yml の typography により自動更新）
      末尾の総称の名前（serif/sans-serif/monospace）は、EPUB を書体を埋め込まずに配る
      ときの予備。指定の書体が無い端末でも、明朝・ゴシック・等幅の区別が保たれる。
