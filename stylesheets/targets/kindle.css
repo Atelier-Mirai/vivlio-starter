@@ -113,8 +113,12 @@ body.vs-kindle .sideimage-right > figure {
 
 /* --- parts/spot.css --- */
 
-/* 小さな挿絵（.spot-*）。KFX は inline-size・::before/::after を解さないので、幅・余白・吹き出しの
-   枠を物理プロパティで描く（しっぽは出ない）。色の var() は Css::LiteralResolver が本の色に解く */
+/* 小さな挿絵（.spot-*）。KFX は inline-size を解さないので、幅・余白・吹き出しの枠を物理
+   プロパティで描く。色の var() は Css::LiteralResolver が本の色に解く。style 属性に書いた
+   --book-spot-balloon-* は、Transforms::Kindle::LiteralizeSpotBalloons が吹き出しの style へ色で書き込む。
+   しっぽは出さない。Previewer は position: absolute の ::before/::after を、透明な枠線を持つ
+   行内の要素として行頭と行末へ差し込む（幅 3.6mm・2.7mm）。1 行目が字下げされたように見え、
+   短い言葉も 2 行に折れた（Previewer 4 で実測） */
 body.vs-kindle .spot-right,
 body.vs-kindle .spot-left {
   width: 28%;
@@ -130,8 +134,16 @@ body.vs-kindle .spot-right > p:first-child,
 body.vs-kindle .spot-left > p:first-child {
   display: block;
   margin-bottom: 0.5em;
+  padding: 0.3em 0.6em;
   border: 1px solid var(--book-spot-balloon-border);
+  border-radius: 0.5em;
   background: var(--book-spot-balloon-bg);
+}
+body.vs-kindle .spot-right > p:first-child::before,
+body.vs-kindle .spot-left > p:first-child::before,
+body.vs-kindle .spot-right > p:first-child::after,
+body.vs-kindle .spot-left > p:first-child::after {
+  content: none;
 }
 
 /* --- parts/book-card.css --- */
@@ -278,10 +290,15 @@ body.vs-kindle .memo,
 body.vs-kindle .column,
 body.vs-kindle .notice,
 body.vs-kindle .note {
-  /* ::before 角タブ用に空けていた上余白（6mm）を詰め、注入ラベル上の空行を解消する */
-  padding-block-start: 4mm;
-  /* 枠の色は下の規則で種類ごとに決める */
+  /* 上と左右の余白は 0。上の余白はラベル、左右の余白はラベルと .vs-adm-body が取る（下の囲みの枠の節） */
+  padding-top: 0;
+  padding-left: 0;
+  padding-right: 0;
+  /* 枠の色は下の規則で種類ごとに決める。上辺は線の種類だけを消し、色は残す（包みの上辺が inherit で受け継ぐ） */
   border: 1px solid #888;
+  border-top-style: none;
+  /* 上辺がないので、角を丸めると左右の線の上端が削れて隙間ができる */
+  border-radius: 0;
   /* 枠どうしが一体化して見えないよう、上下に明確な余白を確保する。Kindle は mm 余白が
      詰まりがちなので em で指定（隣接枠の margin 相殺後も視認できる間隔を残す）。 */
   margin-top: 1.5em;
@@ -309,21 +326,23 @@ body.vs-kindle .notice {
   border-color: var(--book-color-mark);
 }
 
-/* base .note は枠なし（padding-inline:0・上下の二重線のみ）。Kindle では囲み枠化するため、
-   テキストが枠線に触れないよう左右と下の余白を補う。 */
+/* base .note は枠なし（上下の二重線のみ）。Kindle では囲み枠にするので下の余白を補う */
 body.vs-kindle .note {
-  padding-inline: 4mm;
-  padding-block-end: 3mm;
+  padding-bottom: 3mm;
 }
 
 /* .output / .terminal の Kindle 劣化（§5 と同方針）。PDF・クリーン EPUB ではラベルなしの
    素枠だが、Kindle では Transforms::Kindle::DecorateAdmonitions が先頭注入する実体ラベル <p class="vs-adm-label">
    （【OUTPUT】/【TERMINAL】）を見せる。注入ラベル用に上余白を確保する。 */
 body.vs-kindle .output {
-  padding-block-start: 4mm;
+  padding-top: 0;
+  padding-left: 0;
+  padding-right: 0;
   /* 色は parts/box.css と同じ変数で、custom.css の --book-color-output-border が届く。
      太さは端末で見える 1px にする */
   border: 1px solid var(--book-color-output-border);
+  border-top-style: none;
+  border-radius: 0;
   margin-top: 1.5em;
   margin-bottom: 1.5em;
 }
@@ -337,11 +356,62 @@ body.vs-kindle .diagram {
 }
 
 body.vs-kindle .terminal {
-  padding-block-start: 4mm;
+  padding-top: 0;
+  padding-left: 0;
+  padding-right: 0;
+  border-radius: 0;
   margin-top: 1.5em;
   margin-bottom: 1.5em;
   /* Kindle には書体を埋め込まないので、総称の monospace にする */
   font-family: monospace;
+}
+
+/* 囲みの枠。Transforms::Kindle::DecorateAdmonitions が中を組み直す（改善案の 536e78e4・master）:
+     枠 > div.vs-adm-head（ラベル＋最初の中身。割らない）＋ div.vs-adm-body（残り）
+   KFX は page-break-after: avoid を守らず、ページの残りが少ないとラベルだけを前のページに
+   残した。包みの page-break-inside: avoid は効くので、ラベルは最初の中身と同じページに組まれる
+   （最初の中身が 1 ページより長いときは、包みを次のページから始めて中で割る）。枠そのものに
+   付けた page-break-inside: avoid は効かなかった。包みの avoid も、包みが線を持つときだけ効く
+   （Previewer 4 で実測）。
+   枠の上辺は包みが、上の余白はラベルが描く。枠のほうに上辺があると、包みが次のページへ移ったとき、
+   枠の上端だけが前のページに残るため。上辺を左右の線までつなぐため、左右の余白は枠でなく
+   ラベルと .vs-adm-body が持つ。Kindle の前処理は padding-inline などの論理プロパティを捨てるので、
+   物理プロパティで書く。
+   線の色は枠の色を inherit で受け継ぐ（Kindle の前処理が具体的な色に解く）。ラベルに描かせると、
+   Previewer は左右の余白（4mm）のぶん線を内側へ縮めて描いた。包みは左右の余白を持たないので
+   枠いっぱいに描ける */
+body.vs-kindle .vs-adm-head {
+  page-break-inside: avoid;
+  border-top: 1px solid;
+  border-top-color: inherit;
+}
+
+/* 左右の余白（全部の囲みで 4mm） */
+body.vs-kindle .vs-adm-head > p.vs-adm-label,
+body.vs-kindle .vs-adm-body {
+  padding-left: 4mm;
+  padding-right: 4mm;
+}
+
+/* 枠の上の余白はラベルが取る。ラベルは段落なので、.memo・.column では本文の字下げ（1em）が
+   付いて一字下がって見えた。ラベルは字下げしない */
+body.vs-kindle .vs-adm-head > p.vs-adm-label {
+  margin: 0 0 0.4em;
+  padding-top: 4mm;
+  text-indent: 0;
+}
+
+/* .output > :last-child の margin-block-end: 0 を、組み直した中身の最後の要素へ届ける */
+body.vs-kindle .output > .vs-adm-body > :last-child,
+body.vs-kindle .output > .vs-adm-head:last-child > .vs-adm-body > :last-child {
+  margin-bottom: 0;
+}
+
+/* 端末は枠線を持たない（黒地だけ）。上辺の線は地と同じ色で描いて見せない。線を消すと、KFX は
+   包みの page-break-inside: avoid を守らず、ラベルだけを前のページに残した（線のない div は
+   割らない指定ごと捨てられる。Previewer 4 で実測） */
+body.vs-kindle .terminal > .vs-adm-head {
+  border-top-color: #1a1a1a;
 }
 
 /* 縦書きの本の横組みの箱（parts/vertical.css）の、前後の行との空き。縦の流れでは前後が左右になる。

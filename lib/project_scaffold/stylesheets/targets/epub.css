@@ -57,6 +57,16 @@ body.vs-epub .long-table th {
   white-space: normal;
 }
 
+/* 表の一列目のコードを一行に保つのも PDF だけ（parts/table.css の vs-one-line・改善案 #161）。
+   EPUB・Kindle は画面が狭いので、ほかのコードと同じく折り返し、<wbr> も効かせる */
+body.vs-epub table code.vs-one-line {
+  white-space: pre-wrap;
+}
+
+body.vs-epub table code.vs-one-line wbr {
+  display: inline;
+}
+
 /* --- parts/side-by-side.css --- */
 
 /* EPUB は読者の画面幅が分からず、狭い画面では左右とも読めなくなる。Kindle は flex を

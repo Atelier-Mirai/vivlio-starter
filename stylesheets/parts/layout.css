@@ -86,7 +86,8 @@
 }
 
 /* 列幅 */
-.img-text {
+.img-text,
+.text-img {
   grid-template-columns: 1fr 1fr;
 }
 
@@ -208,6 +209,8 @@
 .text-img,
 .img-text2,
 .text2-img,
+.img-text3,
+.text3-img,
 .text-2dan {
   /* 周囲との視覚的な余白（上下 0.5 行高） */
   margin-block: 0.5lh;
@@ -305,15 +308,11 @@ figure.align-center {
 }
 
 /* 囲み（.column など）に重ねたときは箱を寄せるだけにし、中の段落は囲みの組み方のままにする
-   （字下げは parts/box.css と同じく .column・.memo だけ） */
+   （字下げも parts/box.css の本文と同じく残す） */
 .column.align-center > p,
 .column.align-right > p,
 .memo.align-center > p,
-.memo.align-right > p {
-  text-align: justify;
-  text-indent: 1em;
-}
-
+.memo.align-right > p,
 .tip.align-center > p,
 .tip.align-right > p,
 .note.align-center > p,
@@ -321,4 +320,5 @@ figure.align-center {
 .notice.align-center > p,
 .notice.align-right > p {
   text-align: justify;
+  text-indent: 1em;
 }

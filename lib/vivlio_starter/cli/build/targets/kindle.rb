@@ -16,6 +16,7 @@ require_relative '../transforms/kindle/mark_body'
 require_relative '../transforms/kindle/restore_h3_markers'
 require_relative '../transforms/kindle/constrain_layout_images'
 require_relative '../transforms/kindle/compose_pictures'
+require_relative '../transforms/kindle/literalize_spot_balloons'
 require_relative '../transforms/kindle/textify_simple_math'
 require_relative '../transforms/kindle/rasterize_display_math'
 require_relative '../transforms/kindle/convert_math_units'
@@ -52,6 +53,8 @@ module VivlioStarter
         Transforms::Kindle::RestoreH3Markers,
         Transforms::Kindle::ConstrainLayoutImages,
         Transforms::Kindle::ComposePictures,
+        # 原稿の style 属性で変えた吹き出しの色を、吹き出しへ色で書き込む（KFX は var() を解さない）
+        Transforms::Kindle::LiteralizeSpotBalloons,
         # 単純なインライン数式を先に字へ直す（字の大きさに従う）。残った複雑な式には、
         # 後の ConvertMathUnits が px の予備を効かせる（この順が要点）
         Transforms::Kindle::TextifySimpleMath,

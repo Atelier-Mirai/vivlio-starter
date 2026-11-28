@@ -55,6 +55,12 @@ module VivlioStarter
         # Kindle の出力先の変換（L4）が body に足すクラス。変数の表を作る範囲に入れる
         KINDLE_BODY_CLASSES = %w[vs-epub vs-kindle].freeze
 
+        # HTML の style 属性で定義されても、要素ごとの変数として扱わない変数。Kindle の変換の段が、
+        # style 属性の値を要素の上へ色で書き込む（Transforms::Kindle::LiteralizeSpotBalloons）。
+        # 要素ごとの変数にすると、その変数を読む宣言が束の全部のページで落ち、style 属性を書いて
+        # いない吹き出しまで色を失う（22 章の例が 1 つあるだけで、章のページの全部の吹き出しが落ちた）
+        LITERALIZED_IN_HTML = %w[--book-spot-balloon-border --book-spot-balloon-bg].freeze
+
         # 著者に知らせる、Kindle で解けなかった宣言の直し方（LiteralResolver::Dropped#reason ごと）
         UNRESOLVED_ADVICE = {
           variable: '→ 値を 4mm や #1a73e8 のように直接書くか、変数を :root で定義してください',
@@ -201,11 +207,12 @@ module VivlioStarter
 
         # Kindle の束の変数の表を作る範囲。body のクラスは、その種類を読む HTML に共通のもの
         # （出力先の変換が後で足す vs-epub・vs-kindle を含める）。HTML の style 属性で定義された
-        # 変数（写真の列の数など）は要素ごとに値が違うので、解かない
+        # 変数（写真の列の数など）は要素ごとに値が違うので、解かない（LITERALIZED_IN_HTML を除く）
         def kindle_scope(html_files)
           sources = html_files.map { File.read(it, encoding: 'utf-8') }
           body_classes = sources.map { it[/<body\b[^>]*\bclass="([^"]*)"/, 1].to_s.split }
-          scoped = sources.flat_map { it.scan(/\sstyle="([^"]*)"/).flatten.flat_map { it.scan(/(--[\w-]+)\s*:/).flatten } }
+          scoped = sources.flat_map { it.scan(/\sstyle="([^"]*)"/).flatten.flat_map { it.scan(/(--[\w-]+)\s*:/).flatten } } -
+                   LITERALIZED_IN_HTML
           LiteralResolver.scope_for(body_classes, target_classes: KINDLE_BODY_CLASSES, language: Common.book_language,
                                                   scoped:)
         end

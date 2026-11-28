@@ -239,3 +239,15 @@ SM-9 の後に、B1〜B5・N1 で h1〜h6 の行の数と割れる位置を mast
 - 契約 HTML の表（`HtmlContract`・`theme-contract-spec.md` §2）の並べ方に `spot-right`・`spot-left`。
 - 22 章・46 章の 1.x の変数の名前は、`v2-migration-plan.md` §4.5 の 5 として S11b へ送った。
 - 確かめ: 22 章の PDF を master（`e390f680`）と `v2` で組み、28 ページとも画素が一致。`rake test` 4644 件緑。Kindle は SM-4 の後に SM-3 と合わせて比べる。
+
+### 8.4 SM-4（2026-11-28）
+
+- 囲みの中の段落の字下げ（`30240ce9`）: `parts/box.css` の `.tip p`・`.note p`・`.notice p` の `text-indent: 0` を外した。寄せた囲みの段落（`parts/layout.css`）も 5 種とも 1 字下げ。
+- `.text-img` の列幅・`.img-text3`・`.text3-img` の上下の余白（#160）→ `parts/layout.css`。
+- 表の中のコード（#161）: `parts/table.css` は自動でマージされたが、master の `body:not(.vs-epub) table code.vs-one-line` は `v2` の決まり（PDF だけの規則は部品に対象を絞らずに置き、EPUB の値は `targets/epub.css` で戻す。`css-layer-restructure-spec.md` の S3-2 の記録）に合わせて書き直した。`targets/epub.css` に `white-space: pre-wrap` と `wbr { display: inline }`。後処理は `post_process.rb` の段の表に `fit_table_codes` を足した（`mark_inline_image_blocks` の後・`<wbr>` を足す段の前。master と同じ位置）。印 `vs-one-line`・`vs-break-anywhere` は契約 HTML の保証（CSS が選ぶ）。
+- Kindle の囲みの枠（`536e78e4`）: `frame_admonition_for_kindle!` を `Transforms::Kindle::DecorateAdmonitions#frame!` へ写した（二重の注入の判定も直下だけを見る形に）。CSS は `targets/kindle.css` の `parts/box.css` の節へ。枠の色は `v2` の変数のまま（master の `#888` と book-settings.css の焼き込みは、LiteralResolver が代わる）。`vs-adm-head`・`vs-adm-body` を契約 HTML の `:target` に足した。
+- 吹き出しの Kindle の色（`literalize_spot_balloon_colors_for_kindle!`）→ 新しい段 `Transforms::Kindle::LiteralizeSpotBalloons`（`ComposePictures` の後。master と同じ位置）。値は囲みと祖先の style 属性の変数と、本の `:root`（`tokens.css`・`book-settings.css`・`custom.css`）で `LiteralResolver.literal_value` に解く。解いた値が色の形でなければ書かずに 🟡（LiteralResolver は `calc(1px)` も `1px` に解くため、形を見る）。
+- **仕様に無かったので決めたこと: 要素ごとの変数から外す変数。** `Css::Bundle#kindle_scope` は、HTML の style 属性で定義された変数を「要素ごとに値が違う」として解かず、それを読む宣言を束の全部のページで落とす。CSS の束は変換の段より前に作られる（`epub_flow.rb`）ので、22 章の例が 1 つあるだけで、章のページの全部の吹き出しが Kindle で色を失う。`Css::Bundle::LITERALIZED_IN_HTML` に吹き出しの 2 つの変数を置き、要素ごとの変数から外した。宣言は本の色に解け、style 属性で変えた吹き出しには変換の段が書き込む style が勝つ。SM-7 の蛍光ペン（`--_mark-color`）も同じ形になる。
+- `lint.rb`（#159）: master は `trim_long_vowel_dictionaries!` を `trim_dictionaries!`（長音の辞書と `--fix` の `fix: false` の項目）に替えた。`v2` の `drop_ruleset_dictionaries!`（小説の組が外す辞書）は残し、その後に `trim_dictionaries!` を呼ぶ。
+- master のテスト 3 件が `EpubBuilder` と 1.x の CSS を読んでいたので、確かめる中身は変えずに `v2` の写した先（変換の段・`targets/kindle.css`・`--book-spot-balloon-*`）を読むように直した。`output_target_test.rb` の Kindle の段の数を 27 → 28。
+- 確かめ（SM-3 の Kindle を含む）: 本書の全体を master（`82ddeea3`）と `v2` で組んだ（PDF・EPUB・Kindle・変換の記録）。PDF は 286 ページのうち違うのが 2 ページで、どちらも取り込みの前からある `v2` の差（p4 は前書きの章リード（§5.4）で r4 の B1 と画素が一致、p217 は `v2` で直した 46 章の変数の表）。Kindle は作りの違い（S3-4 など）で全体の差が大きいので、写したものに絞って比べた。囲み 5 種・端末・表示例・包み・中身の箱・ラベル・吹き出しの 807 要素の計算値（線・色・余白・改ページ・字下げ・幅）が master と全部一致。22 章の金色の吹き出しは、Kindle 用の EPUB に master と同じ `border-color: #c9a24a; background: #fefbf9;` で書き込まれた。`rake test` 緑。

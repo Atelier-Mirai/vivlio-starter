@@ -82,7 +82,7 @@ module VivlioStarter
         [:box, :guaranteed, :contract,
          %w[memo tip note notice column output terminal diagram small references book-card book-info book-meta
             book-description book-title]],
-        [:box, :guaranteed, :target, %w[vs-adm-label]],
+        [:box, :guaranteed, :target, %w[vs-adm-label vs-adm-head vs-adm-body]],
         [:arrangement, :guaranteed, :contract,
          %w[side-by-side img-text img-text2 img-text3 text-img text2-img text3-img img-text-body pictures image-group
             sideimage sideimage-left sideimage-right sideimage-body text-table text-table-body text-table-table
@@ -98,6 +98,8 @@ module VivlioStarter
         [:figure, :internal, :contract, %w[vs-math emoji vs-circled-number]],
         [:figure, :internal, :target, %w[vs-math-text vs-math-plain]],
         [:code, :guaranteed, :contract, %w[line-numbers line-numbers-rows codenum-elem]],
+        # 表の中のコードの折り返しの印（後処理の fit_table_codes!・master の改善案 #161）
+        [:code, :guaranteed, :contract, %w[vs-one-line vs-break-anywhere]],
         [:code, :guaranteed, :target, %w[vs-code-line vs-code-ln vs-code-epub]],
         [:footnote, :guaranteed, :contract, %w[footnotes footnote-back page-footnote page-footnote-inline]],
         [:footnote, :guaranteed, :target, %w[vs-fn-num]],
