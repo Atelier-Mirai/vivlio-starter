@@ -189,6 +189,42 @@ module VivlioStarter
     end
 
     # ================================================================
+    # 囲みの分割（改善案 #162）
+    # ================================================================
+    # コラムは分けてよく、短い囲みは分けない。.split / .keep は囲みの既定と特異度が同じなので、
+    # 既定に勝つ位置に置く。v2 では utilities 層（utilities/pagebreak.css）に置き、層の順で
+    # parts 層（parts/box.css）の既定に勝たせる（1.x は chapter-common.css の中の順で勝たせていた）。
+    class CssBoxBreakTest < Minitest::Test
+      def setup
+        @box = File.read('stylesheets/parts/box.css', encoding: 'utf-8')
+        @utilities = File.read('stylesheets/utilities/pagebreak.css', encoding: 'utf-8')
+      end
+
+      def test_should_keep_short_boxes_but_let_columns_split
+        avoid_group = @box[/\.tip,\s*\.memo,\s*\.note,\s*\.notice\s*\{\s*break-inside:\s*avoid;/]
+        refute_nil avoid_group, '.tip・.memo・.note・.notice は break-inside: avoid のまま'
+        refute_match(/\.column,\s*\.tip,[^}]*break-inside:\s*avoid/m, @box,
+                     '.column を break-inside: avoid の組へ戻さない')
+      end
+
+      def test_should_place_split_and_keep_after_box_defaults
+        assert_match(/^\.split\s*\{\s*break-inside:\s*auto;/, @utilities, '.split の規則があること')
+        assert_match(/^\.keep\s*\{\s*break-inside:\s*avoid;/, @utilities, '.keep の規則があること')
+
+        writer = VivlioStarter::CLI::Css::EntryWriter
+        assert_operator writer::LAYERS.index('utilities'), :>, writer::LAYERS.index('parts'),
+                        'utilities 層は parts 層より後ろ（.split・.keep が囲みの既定に勝つ）'
+        assert_includes writer::BODY_UTILITIES, 'utilities/pagebreak.css'
+        assert_includes writer::BODY_PARTS, 'parts/box.css'
+      end
+
+      def test_should_keep_column_title_with_first_line
+        assert_match(/:is\(\.column, \.split\) > \.strong-heading:first-child\s*\{\s*break-after:\s*avoid;/,
+                     @box, '分割する囲みの先頭の太字の題は、続く行と離さない')
+      end
+    end
+
+    # ================================================================
     # 奥付偶数ページ配置ロジックのテスト
     # ================================================================
     class ColophonPageParityTest < Minitest::Test

@@ -255,3 +255,12 @@ SM-9 の後に、B1〜B5・N1 で h1〜h6 の行の数と割れる位置を mast
 ### 8.5 SM-5（2026-11-28）
 
 原稿だけ（14・20・41・51・90・95 章を詰める直し）。衝突なし。`copy_to_scaffold.rb` で差は出なかった。`rake test` 4659 件緑。紙面の比べは SM-10 の後の全体の比べに含める（原稿の差は master と同じ字面なので、master と `v2` の PDF の比べでは差にならない）。
+
+### 8.6 SM-6（2026-11-28）
+
+- 囲みの分割（#162）: コラムを `break-inside: avoid` の組から外し（`parts/box.css`）、分割する囲みの太字の題の規則も `parts/box.css` に置いた。著者が選ぶ `.split`・`.keep` は `utilities/pagebreak.css`（utilities 層）に置いた。1.x は `chapter-common.css` の中で囲みの既定より後ろに書いて勝たせていたが、`v2` では層の順で勝つ。master のテスト（`CssBoxBreakTest`）は、ファイルの中の順の代わりに層の順と読み込みの表を確かめる形に直した。`split`・`keep` を契約 HTML の保証に足した。
+- 表の見出しの `box-sizing: content-box`（#164）は `parts/table.css` へ。master の同じ所の Kindle の規則（`td` の余白・`thead tr` の地）は、`v2` では `targets/kindle.css` に既にある。
+- 前処理の段（#163・#167）: `validate_image_flips!`・`escape_keycap_backticks!` を STEPS に足した。**`escape_keycap_backticks!` は SM-3 で足した `rename_legacy_style_tokens!` より前に置く。** 読み替えの段はコードを退避してから読むので、キーの 〘`〙 が残っていると、バッククォートの対を取り違える。
+- 雛形の画像: master が足した `23-figures/haruka.webp`（反転の例）を root の `images/` へ写してから `copy_to_scaffold.rb`（§8.0）。
+- Vivliostyle CLI 11.6.0 の `package.json` は `v2` が先に上げていたので差は無かった。
+- 確かめ: `rake test` 4684 件緑。本書の全体を master（`38db555e`）と `v2` で組み、PDF は 283 ページのうち違うのが SM-4 と同じ 2 ページ（取り込みの前からある p4・p217）だけ。コラムの分割・画像の反転（23 章）・表の見出しは master と画素で一致。Kindle の囲みと吹き出しの 804 要素の計算値も master と一致。

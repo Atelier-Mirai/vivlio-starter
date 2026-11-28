@@ -57,3 +57,18 @@ h2.vs-break-merged {
   break-before: auto;
   page-break-before: auto;
 }
+
+/* 分割してよい・分割しない、を著者が選ぶ印（改善案 #162）。囲みに限らず、引用・表示例・図などの
+   ブロックに付けられる（:::{.column .keep}・:::{.note .split}・:::{.keep} で包む）。
+   utilities 層なので、部品の既定（parts/box.css の囲み・figure など）に層の順で勝つ。
+   Kindle（KFX）は囲みの枠の page-break-inside を守らないので、.keep は PDF と
+   クリーン EPUB でだけ効く（Kindle の囲みはラベルと最初の中身だけを割らない） */
+.split {
+  break-inside: auto;
+  page-break-inside: auto;
+}
+
+.keep {
+  break-inside: avoid;
+  page-break-inside: avoid;
+}

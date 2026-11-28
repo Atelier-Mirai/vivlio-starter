@@ -267,6 +267,10 @@ $ cp *.png *.bak
 
 ![](image.png){border=off}
 
+左右に反転して載せる（上下なら `flip=vertical`）:
+
+![](image.png){flip=horizontal}
+
 写真をグリッドで並べる:
 
 :::{.pictures}
@@ -511,6 +515,16 @@ display:
 
 @pagebreak:recto
 ```
+
+ページをまたぐかを選ぶ（`.split` はページの終わりで分ける、`.keep` は分けずに次のページへ送る）:
+
+:::{.memo .split}
+ページの終わりで分かれて、次のページへ続くメモです。
+:::
+
+:::{.column .keep}
+分かれずに、収まらないときは次のページへ送られるコラムです。
+:::
 
 クラスを組み合わせる:
 

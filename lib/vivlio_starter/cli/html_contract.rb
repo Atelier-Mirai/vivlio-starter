@@ -90,7 +90,7 @@ module VivlioStarter
             clear-inline spot-right spot-left]],
         [:spacing, :guaranteed, :contract,
          %w[align-left align-center align-right align-top align-bottom text-left text-center text-right aki aki2
-            vs-hspace pagebreak vs-break-page vs-break-recto vs-break-verso vs-break-merged]],
+            vs-hspace pagebreak vs-break-page vs-break-recto vs-break-verso vs-break-merged split keep]],
         [:figure, :guaranteed, :contract,
          %w[table-caption code-caption long-table cross-ref-figure vs-borderless vs-bordered vs-cropped vs-math-inline
             vs-math-display vs-mermaid vs-qr vs-showcase vs-emoji]],
