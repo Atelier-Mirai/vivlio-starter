@@ -14,9 +14,9 @@
 # 手口:
 #   記法と抑止を網羅した見本原稿（fixtures/lint_fix_invariant/before.md）に、**出荷している
 #   雛形の設定**（lib/project_scaffold/config）で実物の textlint を当て、結果を期待値
-#   （after.md）と突き合わせる。期待値で変わるのは 3・29・45 行目だけ——表示される指摘のうち
+#   （after.md）と突き合わせる。期待値で変わるのは 3・29・45・57 行目だけ——表示される指摘のうち
 #   直してよいもの（`(2026年)` → `（2026年）`、著者の規則 `ユーザ` → `ユーザー`、正しい綴りの後ろの `ruby`、
-#   活用形の「気付い」→「気づい」）である。
+#   活用形の「気付い」→「気づい」、形式名詞の前の「と言う」→「という」）である。
 #
 #   見本原稿の各行が守りを確かめるもの:
 #     5 行目  disabled_rules（一つ）・trim_long_vowel の上流項目（ディレクタ・ベンダ・メンバ）
@@ -33,6 +33,8 @@
 #             カギかっこの文言・「の時・分」「通り道」・算用数字の「2 通り」（指摘だけ）・データ展開の行・
 #             「気付く」の活用形（直す）
 #     47 行目 改善案 #181: 同じ段落の 2 つの「じゃんけん」（形態素解析が頭の「じゃ」を接続詞に切る）
+#     49-67   改善案 #195: 同梱の辞書と規則が正しい書き方に当たっていた 13 件。「機械がある」は指摘だけ、
+#             「と言うことは」は直す（期待値で変わるのは 57 行目）、「4キロバイト」は数を残して指摘する
 #
 # 前提:
 #   textlint とプリセットが入っていない環境（CI など）では skip する。
@@ -87,7 +89,37 @@ class TestLintFixInvariant < Minitest::Test
     end
   end
 
+  # 49-67 行目（改善案 #195）。正しい書き方への指摘は出さない。残すのは、指摘だけの「機械がある」、
+  # 直す「と言うことは」、数を残した「4キロバイト => 4KB」の 3 件
+  def test_analysis_leaves_the_lines_of_improvement_195_alone
+    skip 'textlint が見つかりません（この検査は実物の textlint が要る）' unless textlint_available?
+
+    Dir.mktmpdir do |dir|
+      FileUtils.cp_r(File.join(REPO, 'lib/project_scaffold/config'), File.join(dir, 'config'))
+      FileUtils.mkdir_p(File.join(dir, 'contents'))
+      FileUtils.cp(File.join(FIXTURES, 'before.md'), File.join(dir, 'contents', '98-fixture.md'))
+
+      out, = Open3.capture3(RbConfig.ruby, '-I', File.join(REPO, 'lib'), File.join(REPO, 'bin/vs'), 'lint', '98', chdir: dir)
+      labels = findings_from_line(out, 49)
+
+      assert_equal ['[prh] と言う => という', '[prh] 機械がある => 機会がある',
+                    '[spellcheck-tech-word] 4キロバイト => 4KB'], labels.sort
+    end
+  end
+
   private
+
+  # 出力の「N件 [規則] 見出し」と「行: …」を組にし、from 行目以降に当たった見出しを返す
+  def findings_from_line(out, from)
+    label = nil
+    out.lines.each_with_object([]) do |line, found|
+      case line
+      when /件\s+(\[.+)$/ then label = Regexp.last_match(1).strip
+      when /行: (.+)$/
+        Regexp.last_match(1).split(', ').map(&:to_i).select { it >= from }.each { found << label }
+      end
+    end
+  end
 
   def textlint_available?
     _out, status = Open3.capture2e(ENV.fetch('VIVLIO_TEXTLINT_BIN', 'textlint'), '--version')

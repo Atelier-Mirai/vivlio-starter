@@ -142,11 +142,10 @@ rules:
       - MacBookpro
       - MacBookPro
     prh: （技術用語）
+  # 「Mac OS X」「OS X」は 2016 年より前の版の製品名。「macOS」に直すと史実が変わる
+  # （改善案 #195）。綴りの誤りの「MacOS」「OSX」だけを直す
   - expected: macOS
     patterns:
-      - MAC OS X
-      - Mac OS X
-      - OS X
       - MacOS
       - OSX
     prh: （技術用語）
