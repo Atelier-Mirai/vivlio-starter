@@ -250,7 +250,7 @@ module VivlioStarter
           edge = shrink_edge_for(src, flavor)
           return FileUtils.cp(src, dest) unless edge
 
-          shrunk = system('magick', src, '-resize', "#{edge}x#{edge}>", '-strip', dest,
+          shrunk = system('magick', src, '-auto-orient', '-resize', "#{edge}x#{edge}>", '-strip', dest,
                           out: File::NULL, err: File::NULL) && File.size?(dest)
           # 変換に失敗しても運ばないより運ぶほうがよい（画像が欠けるより重いほうがまし）
           FileUtils.cp(src, dest) unless shrunk
@@ -1845,7 +1845,7 @@ end
         # 画面幅に対して過剰な画素数はここでも落とす。
         def convert_to_webp_for_epub(source, dest)
           edge = target_edge_for(source, EPUB_IMAGE_MAX_EDGE)
-          cmd = ['magick', source, '-resize', "#{edge}x#{edge}>", '-strip',
+          cmd = ['magick', source, '-auto-orient', '-resize', "#{edge}x#{edge}>", '-strip',
                  '-quality', '85', '-define', 'webp:method=4', dest]
           system(*cmd, out: File::NULL, err: File::NULL) && File.size?(dest)
         rescue StandardError
@@ -1968,9 +1968,9 @@ end
           edge = full ? KINDLE_IMAGE_MAX_EDGE : target_edge_for(source, KINDLE_IMAGE_MAX_EDGE)
           resize = ['-resize', "#{edge}x#{edge}>"]
           cmd = if ext == 'png'
-                  ['magick', source, *resize, '-strip', dest]
+                  ['magick', source, '-auto-orient', *resize, '-strip', dest]
                 else
-                  ['magick', source, '-background', 'white', '-flatten',
+                  ['magick', source, '-auto-orient', '-background', 'white', '-flatten',
                    *resize, '-strip', '-quality', '90', dest]
                 end
           system(*cmd, out: File::NULL, err: File::NULL)
@@ -2284,7 +2284,7 @@ end
                     ['-resize', "#{cell[:width]}x#{layout[:height]}^", '-gravity', 'center',
                      '-extent', "#{cell[:width]}x#{layout[:height]}", '+gravity']
                   end
-            cmd += ['(', cell[:source], '-background', 'white', '-flatten', *fit, ')',
+            cmd += ['(', cell[:source], '-auto-orient', '-background', 'white', '-flatten', *fit, ')',
                     '-geometry', "+#{cell[:x]}+0", '-composite']
           end
           cmd += ['-strip', '-quality', '90', dest]

@@ -114,7 +114,7 @@ module VivlioStarter
           FileUtils.mkdir_p(File.dirname(dst))
 
           cmd = [
-            'magick', src,
+            'magick', src, '-auto-orient',
             '-resize', "#{preset[:max_px]}x#{preset[:max_px]}>",
             '-strip',
             '-quality', preset[:quality].to_s,
