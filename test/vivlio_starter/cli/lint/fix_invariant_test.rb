@@ -107,6 +107,47 @@ class TestLintFixInvariant < Minitest::Test
     end
   end
 
+  # 改善案 #196。実物の textlint で、引用・出典・リードに当たらず、地の文の本物には当たることを見る。
+  # 見本の原稿（before.md）は「です・ます」が混じるので、文体の混在は別の原稿で確かめる
+  def test_analysis_reads_quotes_references_and_leads_apart_from_the_body
+    skip 'textlint が見つかりません（この検査は実物の textlint が要る）' unless textlint_available?
+
+    Dir.mktmpdir do |dir|
+      FileUtils.cp_r(File.join(REPO, 'lib/project_scaffold/config'), File.join(dir, 'config'))
+      FileUtils.mkdir_p(File.join(dir, 'contents'))
+      File.write(File.join(dir, 'contents', '98-fixture.md'), <<~MD)
+        # 文の規則
+
+        :::{.chapter-lead}
+        この章では、歴史を見ていきます。読み進めてください。順にたどります。
+        :::
+
+        これは道具である。彼女は「最善を尽くします」と書いたのである。「『そうです』と言います」と答えたのである。
+
+        ここだけ混ざっています。
+
+        大学院に進み、そこではじめて計算機に触れた。説明書は読めなかった。そこで友人と組み立てた。
+
+        朝に起きた。しかし、走った。しかし、転んだ。
+
+        > 私が持っているのは、それだけなので :-(
+
+        会社は、マイクロソフトである。
+
+        :::{.references}
+        - J. Doe, E. Roe, "Title", Journal, 2004, London, Vol. 3
+        :::
+      MD
+
+      out, = Open3.capture3(RbConfig.ruby, '-I', File.join(REPO, 'lib'), File.join(REPO, 'bin/vs'), 'lint', '98', chdir: dir)
+      labels = findings_from_line(out, 1).grep_v(/spellcheck\z/)
+
+      assert_equal ['[no-doubled-conjunction] 同じ接続詞（しかし）が連続して使われています。',
+                    '[no-mix-dearu-desumasu] 「ます。」が「である」の中に混在しています',
+                    '[spellcheck-tech-word] マイクロソフト => Microsoft'], labels.sort
+    end
+  end
+
   private
 
   # 出力の「N件 [規則] 見出し」と「行: …」を組にし、from 行目以降に当たった見出しを返す

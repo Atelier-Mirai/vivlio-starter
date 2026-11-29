@@ -492,6 +492,42 @@ module VivlioStarter
           assert_includes masked, 'x = books is prose'
           assert_equal src, NotationGuard.restore_masked(masked, spans)
         end
+
+        # 出典の囲みは、textlint と文体の規則には見せず、スペルチェックには残す（改善案 #196）
+        def test_should_hide_references_except_for_spellcheck
+          src = "前の文\n\n:::{.references}\n- J. Doe, \"Title\"\n:::\n\n後の文\n"
+
+          refute_includes NotationGuard.strip_notation(src), 'Title'
+          assert_includes NotationGuard.strip_notation(src, keep_sources: true), 'Title'
+          assert_equal src.lines.size, NotationGuard.strip_notation(src).lines.size
+
+          masked, spans = NotationGuard.mask_for_fix(src)
+          refute_includes masked, 'Title', '--fix にも見せない'
+          assert_equal src, NotationGuard.restore_masked(masked, spans)
+        end
+
+        # リードの囲みの開始行と終了行だけを、目印のコメントに置き換える（改善案 #196）
+        def test_should_mark_lead_containers
+          src = <<~MD
+            :::{.chapter-lead}
+            導入です。
+            :::
+
+            ::::{.note}
+            :::{.small}
+            本文
+            :::
+            ::::
+
+            :::{.section-lead}
+            閉じの無い囲み
+          MD
+          marked = NotationGuard.mark_leads(NotationGuard.strip_notation(src), src)
+
+          assert_equal ['<!-- vs-lead-start -->', '導入です。', '<!-- vs-lead-end -->'], marked.lines(chomp: true).first(3)
+          assert_equal 2, marked.scan('vs-lead').size
+          assert_equal src.lines.size, marked.lines.size
+        end
       end
     end
   end

@@ -25,7 +25,8 @@ module VivlioStarter
           # VFM 記法（showcase の座標行・クラス属性など）を先に中和する。textlint 側と
           # 同じ NotationGuard を通すことで、記法の判定が lint 全体で一本化される。
           # 行数は保存されるため、以降の行番号は原稿のものと一致したままになる。
-          content = NotationGuard.strip_notation(content)
+          # 出典の囲み（`:::{.references}`）の中は残す。英語の題や人名の綴りは点検したい（改善案 #196）
+          content = NotationGuard.strip_notation(content, keep_sources: true)
 
           tokens           = []
           in_frontmatter   = false

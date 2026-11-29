@@ -164,7 +164,8 @@ module VivlioStarter
 
         # 「ない」で終わるが否定ではない語。先に落としてから NEGATION を当てる。
         NOT_NEGATION = /少ない|危ない|もったいない|情けない|切ない|はかない|あどけない|
-                        だらしない|とんでもない|さりげない|何気ない|違いない|他ならない/x
+                        だらしない|とんでもない|さりげない|何気ない|違いない|他ならない|
+                        かもしれない|かもしれません/x
 
         # --- 除外リスト（config/textlint_allowlist.yml） ------------------------
 
@@ -247,17 +248,20 @@ module VivlioStarter
                   ten_max: nil)
           text  = File.read(path, encoding: 'UTF-8')
           rules = Array(disabled_rules).map(&:to_s)
+          # 文体の規則は、出典の囲み（`:::{.references}`）を見ない（改善案 #196）。記法の誤読を見る規則と
+          # 康煕部首（字の誤り。題を PDF から引き写すと紛れ込む）は、出典の中も見るので text を渡す
+          prose = NotationGuard.blank_sources(text)
 
           findings = []
-          findings.concat(mazegaki_findings(text, allowlist))  unless rules.include?(MAZEGAKI_RULE)
-          findings.concat(ambiguous_findings(text))            unless rules.include?(AMBIGUOUS_RULE)
+          findings.concat(mazegaki_findings(prose, allowlist)) unless rules.include?(MAZEGAKI_RULE)
+          findings.concat(ambiguous_findings(prose))           unless rules.include?(AMBIGUOUS_RULE)
           findings.concat(indented_code_findings(text))        unless rules.include?(INDENTED_CODE_RULE)
           findings.concat(setext_findings(text))               unless rules.include?(SETEXT_RULE)
           findings.concat(multiple_chapter_heading_findings(text)) unless rules.include?(MULTIPLE_CHAPTER_HEADINGS_RULE)
-          findings.concat(slash_findings(text, allowlist))     unless rules.include?(SLASH_RULE)
+          findings.concat(slash_findings(prose, allowlist))    unless rules.include?(SLASH_RULE)
           findings.concat(accidental_emphasis_findings(text))  unless rules.include?(ACCIDENTAL_EMPHASIS_RULE)
           findings.concat(accidental_index_term_findings(text)) unless rules.include?(ACCIDENTAL_INDEX_TERM_RULE)
-          findings.concat(bracket_space_findings(text))        unless rules.include?(BRACKET_SPACE_RULE)
+          findings.concat(bracket_space_findings(prose))       unless rules.include?(BRACKET_SPACE_RULE)
           findings.concat(missing_period_findings(text))       unless rules.include?(MISSING_PERIOD_RULE)
           unless rules.include?(LONG_PARENTHETICAL_RULE) || parenthetical_max == :off
             findings.concat(long_parenthetical_findings(text, parenthetical_max || PARENTHETICAL_MAX))
@@ -269,14 +273,14 @@ module VivlioStarter
             findings.concat(ten_findings(text, ten_max || TEN_MAX))
           end
           findings.concat(kanji_lookalike_findings(text, allowlist)) unless rules.include?(KANJI_LOOKALIKE_RULE)
-          findings.concat(kansuji_counter_findings(text, allowlist)) unless rules.include?(KANSUJI_COUNTER_RULE)
-          findings.concat(weak_phrase_findings(text, allowlist)) unless rules.include?(WEAK_PHRASE_RULE)
+          findings.concat(kansuji_counter_findings(prose, allowlist)) unless rules.include?(KANSUJI_COUNTER_RULE)
+          findings.concat(weak_phrase_findings(prose, allowlist)) unless rules.include?(WEAK_PHRASE_RULE)
           findings.concat(unclosed_suppression_findings(text)) unless rules.include?(UNCLOSED_SUPPRESSION_RULE)
           unless rules.include?(INDEX_TERM_SPACING_RULE)
-            findings.concat(index_term_spacing_findings(text, index_terms, allowlist))
+            findings.concat(index_term_spacing_findings(prose, index_terms, allowlist))
           end
-          findings.concat(affix_spacing_findings(text, allowlist)) unless rules.include?(AFFIX_SPACING_RULE)
-          findings.concat(hiragana_spacing_findings(text, allowlist)) unless rules.include?(HIRAGANA_SPACING_RULE)
+          findings.concat(affix_spacing_findings(prose, allowlist)) unless rules.include?(AFFIX_SPACING_RULE)
+          findings.concat(hiragana_spacing_findings(prose, allowlist)) unless rules.include?(HIRAGANA_SPACING_RULE)
           findings
         rescue Errno::ENOENT => e
           Common.log_warn("[lint] ファイルを読み込めませんでした: #{path} (#{e.message})")
@@ -611,9 +615,13 @@ module VivlioStarter
         # 吹き出しとそろえるため、著者は直さない。外すのは句点の点検だけで、表記ゆれなどは
         # 地の文と同じに調べる。囲みの二つ目より後の段落も、今までどおり調べる。
         #
+        # 次の塊がディスプレイ数式の段落も見ない（改善案 #196）。「`x^2 = x` を変形した」「すなわち」のように、
+        # 文が数式をはさんで続く書き方である。
+        #
         # `--fix` はしない——句点を足すのか体言止めに直すのかは、著者にしか決められない。
         def missing_period_findings(text)
           guarded = NotationGuard.strip_notation(text)
+          original = text.lines
           sources = prose_lines(guarded).to_h { |lineno, line| [lineno, line.strip] }
           paragraphs = prose_paragraphs(guarded)
           balloons = balloon_starts(text, paragraphs)
@@ -622,11 +630,19 @@ module VivlioStarter
             body = paragraph[:text]
             next if body.match?(BLOCK_START) || !body.match?(HIRAGANA_END)
             next if strong_heading?(paragraph, sources) || balloons.include?(paragraph[:start])
+            next if continues_into_display_math?(original, paragraph[:last])
 
             Finding.new(line: paragraph[:last], rule: MISSING_PERIOD_RULE,
                         label: '文末に句点「。」がありません')
           end
         end
+
+        # 行 lineno の次の塊（空行を飛ばした最初の行）がディスプレイ数式か。数式は strip_notation が
+        # 消しているので、原文を見る
+        def continues_into_display_math?(original, lineno)
+          original.drop(lineno).find { !it.strip.empty? }.to_s.match?(/\A[ \t]*\$\$/)
+        end
+        private_class_method :continues_into_display_math?
 
         # 小さな挿絵の囲みごとに、一つ目の段落の開始行。囲みの見分けは前処理
         # （PreProcessCommands::SpotTransformer）と同じものを使う。strip_notation は行数を
@@ -729,6 +745,10 @@ module VivlioStarter
         # 並列は、文を読みにくくしない。判定には MeCab を使う（交ぜ書きの第 2 層と同じ解析）。
         # MeCab が無い環境では挟まれた読点も数える——指摘が増える側に倒し、見逃さない。
         #
+        # **カギかっこの中も別に数える**（改善案 #196）。引いた言葉の読点は引いた人の文の区切りで、書き手は
+        # 地の文を切れても引用の中は変えられない。数えないと、引用に読点をいくら打っても、また
+        # 地の文の考えをカギかっこで長く書いても指摘されないので、外さずに別の文として数える。
+        #
         # **数える範囲は上流と同じにする。** 段落と箇条書きの項目だけを見て、見出し・表・引用は
         # 見ない（上流は Paragraph だけを見て、引用の中は飛ばす）。画像の代替テキストも数えない
         # （上流の指摘は .textlintrc.yml の node-types フィルタが Image の範囲で消していた）。
@@ -742,17 +762,18 @@ module VivlioStarter
 
             # 画像は文に分ける前に伏せる（代替テキストの句点で画像が途中から切れ、伏せ損なう）
             body = paragraph[:text].gsub(TEN_IMAGE) { 'x' * it.length }
+            # カギかっこの範囲も文に分ける前に取る（引いた言葉の句点で、開きと閉じが別の文に分かれる）
+            quotes = quote_ranges(body)
             offset = 0
             body.split(TEN_SENTENCE_BREAK).flat_map do |sentence|
               start   = offset
               offset += sentence.length
-              ten_counts(sentence).filter_map do |inside, positions|
+              ten_counts(sentence, quotes.map { (it.begin - start)..(it.end - start) }).filter_map do |where, positions|
                 count = positions.size
                 next if count <= limit
 
                 # 行は上限を超えた読点の行にする（上流と同じ）。文の頭の行だと、段落の頭の
                 # 記法（`@vspace` の行など）や、何行も前の行を指してしまう
-                where = inside ? '丸かっこの中の読点' : '一文の読点'
                 Finding.new(line: line_at(paragraph, start + positions[limit]), rule: TEN_RULE,
                             label: "#{where}が #{count} 個あります（上限 #{limit} 個。文を分けるか、読点を減らしてください）")
               end
@@ -760,23 +781,64 @@ module VivlioStarter
           end
         end
 
-        # 文の読点を、丸かっこの外と、丸かっこごとに数える。
+        # 文の読点を、かっこの外と、丸かっこ・カギかっこごとに数える。入れ子なら内側のかっこに数える。
         # インラインコードの中は数えない（字数を保ったまま伏せるので、位置はずれない）。
-        # @return [Array<Array(Boolean, Array<Integer>)>] [丸かっこの中か, 数えた読点の文の中の位置]
-        def ten_counts(sentence)
+        # @param quotes [Array<Range>] カギかっこの範囲（文の中の位置。文の外にはみ出してよい）
+        # @return [Array<Array(String, Array<Integer>)>] [数えた所の呼び名, 数えた読点の文の中の位置]
+        def ten_counts(sentence, quotes = [])
           masked = sentence.gsub(Masking::INLINE_CODE_SPAN) { 'x' * it.length }
-          parentheticals = masked.to_enum(:scan, PARENTHETICAL).map { ::Regexp.last_match.then { it.begin(0)...it.end(0) } }
+          parentheticals = masked.to_enum(:scan, PARENTHETICAL).map { ::Regexp.last_match.then { it.begin(0)..(it.end(0) - 1) } }
+          enclosures = (parentheticals.map { ['丸かっこの中の読点', it] } + quotes.map { ['カギかっこの中の読点', it] })
+                       .sort_by { |_, range| range.size }
           sandwiched = noun_sandwiched_tens(masked)
 
           counted = Hash.new { |hash, key| hash[key] = [] }
           masked.each_char.with_index do |char, index|
             next unless char == TEN && !sandwiched.include?(index)
 
-            counted[parentheticals.find { it.cover?(index) }] << index
+            counted[enclosures.find { |_, range| range.cover?(index) }] << index
           end
-          counted.map { |range, positions| [!range.nil?, positions] }
+          counted.map { |enclosure, positions| [enclosure&.first || '一文の読点', positions] }
         end
         private_class_method :ten_counts
+
+        # いちばん外側のカギかっこ（「」『』）の範囲。閉じの無い開きは範囲にしない
+        QUOTE_PAIRS = { '「' => '」', '『' => '』' }.freeze
+
+        # @return [Array<Range>] かっこ自身を含む範囲
+        def quote_ranges(text)
+          ranges = []
+          index = 0
+          while (open = text.index(/[「『]/, index))
+            close = closing_quote_index(text, open)
+            ranges << (open..close) if close
+            index = (close || open) + 1
+          end
+          ranges
+        end
+        private_class_method :quote_ranges
+
+        def closing_quote_index(text, open)
+          stack = []
+          text[open..].each_char.with_index(open) do |char, index|
+            if QUOTE_PAIRS.key?(char) then stack.push(QUOTE_PAIRS[char])
+            elsif char == stack.last
+              stack.pop
+              return index if stack.empty?
+            end
+          end
+          nil
+        end
+        private_class_method :closing_quote_index
+
+        # カギかっこの中を空白にする（位置は保つ）
+        def blank_quotes(line)
+          quote_ranges(line).reduce(line.dup) do |blanked, range|
+            blanked[range] = blanked[range.begin] + (' ' * (range.size - 2)) + blanked[range.end]
+            blanked
+          end
+        end
+        private_class_method :blank_quotes
 
         # 複数行にわたる HTML コメント（執筆メモなど）を空白にする。行数と位置は保つ。
         # 上流は HTML を検査しないので、メモの中の読点を数えると指摘が増えるだけになる。
@@ -826,6 +888,11 @@ module VivlioStarter
 
         BRACKET_SPACE = /[ \t　]+/
 
+        # 空白の後ろがこれなら、記法が求める空白。行末の強調の閉じと、見出しの行では末尾のラベル
+        HEADING_LINE         = /\A {0,3}\#{1,6}[ \t]/
+        BRACKET_LINE_TAIL    = /\A[*_~]+[ \t]*\z/
+        BRACKET_HEADING_TAIL = /\A(?:[*_~]+|@[-\w]+)[ \t]*\z/
+
         # インラインコードを埋める文字。私用領域の 1 文字なので原稿には現れず、
         # コードの長さぶん並べるので、行の中の位置は元の行とずれない。
         BRACKET_CODE_MARK = 0xE001.chr(Encoding::UTF_8)
@@ -843,10 +910,13 @@ module VivlioStarter
         # 前後に空白が入るのが正しい書き方である。
         #
         # 空白を詰めるか区切り記号を足すかは文脈で決まるので、`--fix` しない。
+        # 記法が求める空白も見ない（改善案 #196）。見出しのラベル（`## 題（補足） @label`）の手前と、
+        # 行末の強調の閉じ（`** …（右） **`）の手前。HTML コメント（紙面に出ないメモ）の中も見ない。
         def bracket_space_findings(text)
-          prose_lines(text).flat_map do |lineno, line|
+          prose_lines(blank_comment_blocks(text)).flat_map do |lineno, line|
             original = line.chomp
             masked   = original.gsub(Masking::INLINE_CODE_SPAN) { BRACKET_CODE_MARK * it.length }
+                               .gsub(/<!--.*?-->/) { BRACKET_CODE_MARK * it.length }
             bracket_spaces(masked).map do |start, finish|
               before = original[0...start][/\S{1,8}\z/]
               after  = original[finish..][/\A\S{1,8}/]
@@ -864,6 +934,7 @@ module VivlioStarter
           line.to_enum(:scan, BRACKET_SPACE).each do
             matched = ::Regexp.last_match
             next if matched.begin(0) < prefix_end
+            next if line[matched.end(0)..].match?(line.match?(HEADING_LINE) ? BRACKET_HEADING_TAIL : BRACKET_LINE_TAIL)
 
             left  = matched.begin(0).positive? ? line[matched.begin(0) - 1] : nil
             right = line[matched.end(0)]
@@ -1070,11 +1141,21 @@ module VivlioStarter
           [/可能性を示唆/,    '可能性を示唆している']
         ].freeze
 
+        # **人物の言葉と考えは見ない**（改善案 #196）。引用（`>`）とカギかっこの中、後ろに「と考えた」
+        # 「、と本人は語っている」などが続く形は、書き手が言い切らない文ではない。
+        # 「と思った」は書き手自身の推量にも使うので入れない（4 冊の実例でも、伝聞の「かもしれないと思…」は
+        # 無かった）。形で見分けられないものは、指摘して著者に委ねる。
+        QUOTE_LINE = /\A[ \t]*>/
+        REPORTED_TAIL = /\A(?:ない|ません)?、?と[^。、]{0,8}?(?:考え|語|言|述べ|問|書|答)/
+
         def weak_phrase_findings(text, allowlist = [])
           prose_lines(text).flat_map do |lineno, line|
-            body, = Masking.protect_code(line)
+            next [] if line.match?(QUOTE_LINE)
+
+            body = blank_quotes(Masking.protect_code(line).first)
             WEAK_PHRASES.filter_map do |pattern, name|
-              next unless first_unallowed_match(body, pattern, allowlist)
+              hits = body.to_enum(:scan, pattern).map { ::Regexp.last_match }
+              next if hits.all? { allowed_at?(body, it.begin(0), it.end(0), allowlist) || it.post_match.match?(REPORTED_TAIL) }
 
               Finding.new(line: lineno, rule: WEAK_PHRASE_RULE,
                           label: "「#{name}」は弱い表現です（言い切れるなら言い切る）")
@@ -1176,7 +1257,7 @@ module VivlioStarter
           variants = spacing_variants(terms)
           return text if variants.empty?
 
-          prose = authored_prose_lines(text).to_h
+          prose = authored_prose_lines(text, keep_sources: false).to_h
           text.each_line.with_index(1).map do |line, lineno|
             next line unless prose.key?(lineno)
 
@@ -1266,7 +1347,7 @@ module VivlioStarter
         end
 
         def fix_spacing(text, patterns, allowlist = [])
-          prose = authored_prose_lines(text).to_h
+          prose = authored_prose_lines(text, keep_sources: false).to_h
           text.each_line.with_index(1).map do |line, lineno|
             next line unless prose.key?(lineno)
 
@@ -1404,7 +1485,7 @@ module VivlioStarter
         # 1 箇所に留めたい（中断時に半端な原稿を残さないため）。
         # @return [String] 置換後のテキスト（対象が無ければ入力と等しい）
         def fix_mazegaki(text, allowlist = [])
-          prose = authored_prose_lines(text).to_h
+          prose = authored_prose_lines(text, keep_sources: false).to_h
 
           text.each_line.with_index(1).map do |line, lineno|
             prose.key?(lineno) ? replace_mazegaki(line, allowlist) : line
@@ -1538,8 +1619,11 @@ module VivlioStarter
         # 囲みを中和・退避するので指摘も修正もしないのに、独自校正だけが中を直していた
         # （実測: `:::{.output}` の中の「だ円」が --fix で「楕円」になった）。
         # 判定は NotationGuard と同じ答え（machine_data_lines）を使い、両者を食い違わせない。
-        def authored_prose_lines(text)
+        # @param keep_sources [Boolean] 出典の囲みの行を残すか。文体を直す --fix は false で呼ぶ
+        #   （check が文体の規則に出典を空けた文を渡すのと同じ範囲にする）
+        def authored_prose_lines(text, keep_sources: true)
           machine = NotationGuard.machine_data_lines(text)
+          machine |= NotationGuard.source_lines(text) unless keep_sources
           prose_lines(text).reject { |lineno, _line| machine.include?(lineno) }
         end
         private_class_method :authored_prose_lines

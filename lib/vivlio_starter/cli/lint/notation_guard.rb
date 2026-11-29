@@ -72,6 +72,20 @@ module VivlioStarter
         # 機械データ・ブロックの終了行（例: `:::`）。
         MACHINE_BLOCK_CLOSE = /\A:::[ \t]*\r?\n?\z/
 
+        # 出典を引く囲み（改善案 #196）。中身は書誌（著者・題・誌名・年）で、題は原典のとおりに
+        # 引くもの。文体の規則を当てても著者は直せない（実測: lives-computing・lives-mathematics の
+        # 囲みの中の指摘は、半角カンマの数・全角の空白・英字の前後の空白・漢字の連続・一文の長さなど
+        # 約 250 件で、どれも書誌の題や誌名に当たっていた）。
+        #
+        # 機械データの囲みと違い、**スペルチェックには残す**。英語の題や人名の綴りは、引き写しの
+        # 誤りを見つけたいため（Tokenizer が strip_notation(keep_sources: true) で呼ぶ）。
+        # 段落の末尾の `{.references}`（1 段落だけの出典）は囲みではないので、ここでは見ない。
+        QUOTED_SOURCE_CONTAINERS = %w[references].freeze
+
+        # 出典の囲みの開始行（例: `:::{.references}`）。終了行は MACHINE_BLOCK_CLOSE と同じ
+        SOURCE_BLOCK_OPEN =
+          /\A:::\s*\{\s*\.(?:#{Regexp.union(QUOTED_SOURCE_CONTAINERS).source})\s*\}[ \t]*\r?\n?\z/
+
         # コンテナのマーカー行（開始・終了とも）。コロン 3 つ以上＋任意の属性ブレースで
         # **行全体が構成される**ものだけをマーカーとみなす。
         #
@@ -317,13 +331,29 @@ module VivlioStarter
           machine_block_lines(layout, prose_lines(layout))
         end
 
+        # 出典の囲み（SOURCE_BLOCK_OPEN）の行番号。
+        # @return [Set<Integer>]
+        def source_lines(text)
+          layout = blank_math(text)
+          machine_block_lines(layout, prose_lines(layout), SOURCE_BLOCK_OPEN)
+        end
+
+        # 出典の囲みの行を空行にする（行数は保つ）。文体を見る独自校正に渡す
+        def blank_sources(text)
+          sources = source_lines(text)
+          return text if sources.empty?
+
+          text.each_line.with_index(1).map { |line, lineno| sources.include?(lineno) ? blank(line) : line }.join
+        end
+
         # 出力例の囲み（G1）の地の文の行を、行ごと目印へ退避する。
         #
         # 行番号は退避前の原文（original）で決める。囲みの中のコードフェンスは退避しない
         # （prose_lines に入らない）。フェンスの行まで目印にすると、textlint がコードブロックと
         # 認識できず中身を地の文として直しにかかる。
         def mask_machine_blocks(text, original)
-          targets = machine_data_lines(original)
+          # 出典の囲みも退避する。文体の規則は出典を見ないので、`--fix` も書き換えてはならない
+          targets = machine_data_lines(original) | source_lines(original)
           return [text, {}] if targets.empty?
 
           spans = {}
@@ -349,10 +379,12 @@ module VivlioStarter
           spans.keys.reduce(masked) { |acc, key| acc.sub(key, '') }
         end
 
-        def strip_notation(text)
+        # @param keep_sources [Boolean] 出典の囲みの中を残すか（スペルチェックだけが true で呼ぶ）
+        def strip_notation(text, keep_sources: false)
           text = blank_math(text)
           prose   = prose_lines(text)
           machine = machine_block_lines(text, prose)
+          machine |= machine_block_lines(text, prose, SOURCE_BLOCK_OPEN) unless keep_sources
 
           text.each_line.with_index(1).map do |line, lineno|
             if !prose.include?(lineno)          then line          # コード領域は不変
@@ -363,6 +395,42 @@ module VivlioStarter
             end
           end.join
         end
+
+        # リード（章・節の導入文）の囲みの開始行と終了行を、目印のコメントに置き換える（改善案 #196）。
+        #
+        # textlint は囲みの記法を知らないので、どこがリードかをコメントで知らせる。読むのは
+        # no-mix-dearu-desumasu の規則（textlint_rules/no_mix）だけで、ほかの規則はコメントを見ない。
+        # 囲みの行は strip_notation が空行にしてあり、行数は変わらない（I1）。
+        # 閉じの無い囲みは目印を付けない。
+        # @param stripped [String] strip_notation の結果
+        # @param source [String] 中和する前の原稿
+        def mark_leads(stripped, source)
+          lines = stripped.lines
+          lead_marker_lines(source).each do |lineno, marker|
+            lines[lineno - 1] = "#{marker}#{lines[lineno - 1][/\R?\z/]}"
+          end
+          lines.join
+        end
+
+        LEAD_CONTAINERS = %w[chapter-lead section-lead].freeze
+        LEAD_OPEN  = /\A[ \t]*:{3,}[ \t]*\{[^{}\n]*\.(?:#{Regexp.union(LEAD_CONTAINERS).source})(?![-\w])[^{}\n]*\}/
+        LEAD_START = '<!-- vs-lead-start -->'
+        LEAD_END   = '<!-- vs-lead-end -->'
+
+        # リードの囲みの { 行番号 => 目印 }。囲みは入れ子になるので、開始を積んで終了と組にする
+        def lead_marker_lines(source)
+          layout = blank_math(source)
+          prose = prose_lines(layout)
+          open = []
+          layout.each_line.with_index(1).with_object({}) do |(line, lineno), markers|
+            next unless prose.include?(lineno) && line.match?(CONTAINER_MARKER)
+            next open.push([lineno, line.match?(LEAD_OPEN)]) if line.include?('{')
+
+            start, lead = open.pop
+            markers.merge!(start => LEAD_START, lineno => LEAD_END) if lead
+          end
+        end
+        private_class_method :lead_marker_lines
 
         # コード領域でない（＝地の文の）行番号の集合。判定は Masking へ委ねる。
         def prose_lines(text)
@@ -379,7 +447,7 @@ module VivlioStarter
         # 原稿にそのまま残って本文として組まれる。ガードだけが先に消すと、実在する
         # 文が textlint の目から消えて検査に穴が開く（未終了フェンスを退避しない
         # Masking の方針とも揃う）。
-        def machine_block_lines(text, prose)
+        def machine_block_lines(text, prose, open = MACHINE_BLOCK_OPEN)
           lines   = Set.new
           pending = nil
 
@@ -387,7 +455,7 @@ module VivlioStarter
             next unless prose.include?(lineno)
 
             if pending.nil?
-              pending = [lineno] if line.match?(MACHINE_BLOCK_OPEN)
+              pending = [lineno] if line.match?(open)
             else
               pending << lineno
               if line.match?(MACHINE_BLOCK_CLOSE)
