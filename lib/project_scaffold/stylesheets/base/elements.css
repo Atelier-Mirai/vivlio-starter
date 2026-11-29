@@ -17,7 +17,12 @@ h5,
 h6 {
     text-wrap: balance;   /* 対応ブラウザでは行長をちょうど良く分割 */
     line-break: strict;   /* 日本語の行分割規則を厳しめに適用 */
-    word-break: keep-all; /* 単語を分割しない */
+    /* 長い見出しは文節で折り返して版面に収める（改善案 #185・v2-master-merge-spec.md §4）。
+       auto-phrase は日本語を文節で割る（Chromium 119+）。読めない環境は前の normal を使う。
+       1.x の keep-all は和文の字と字のあいだの改行を禁じ、句読点も空白も無い題が 1 行のまま
+       版面の外で切れた */
+    word-break: normal;
+    word-break: auto-phrase;
 }
 
 /* 段落の最終行が 1〜2 字だけにならないようにする（対応ブラウザのみ） */

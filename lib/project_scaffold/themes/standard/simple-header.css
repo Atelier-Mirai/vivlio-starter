@@ -97,8 +97,12 @@ body.vs-header-simple h1 .chapter-number {
   color: var(--standard-heading-text);
 }
 
+/* 長い章題も枠の中で折り返す（改善案 #185）。flex のアイテムは既定の min-width: auto で
+   中身より縮まず、文節より長い英字の語（URL や長い識別子）があると枠を突き抜ける。
+   文節で割る word-break は base/elements.css の見出しの規則から受け継ぐ */
 body.vs-header-simple h1 .chapter-title {
   display: block;
+  min-inline-size: 0;
 }
 
 /* -------------------------------------------------------------
@@ -173,7 +177,10 @@ body.vs-header-simple h2 .section-number {
   font-variant-numeric: tabular-nums;
 }
 
+/* 長い節題も枠の中で折り返す（改善案 #185）。grid のアイテムは既定の min-width: auto で
+   中身より縮まず、1fr の列が版面を突き抜けて枠の右へはみ出す */
 body.vs-header-simple h2 .section-title {
   grid-area: title;
+  min-inline-size: 0;
   color: var(--standard-heading-text);
 }

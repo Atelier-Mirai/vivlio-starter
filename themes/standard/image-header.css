@@ -91,12 +91,7 @@ body.vs-header-image h1 .chapter-title {
   inline-size: 100%;
   max-inline-size: 100%;
   box-sizing: border-box;
-  /* base/elements.css の見出し共通 keep-all は CJK 文字間の分割点を全て消すため、
-     残るのは overflow-wrap: anywhere の緊急分割だけになり「入るところまで詰めて
-     1 字落とす」泣き別れが起きる。auto-phrase は日本語を文節で割る（Chromium 119+）。
-     非対応環境では normal へ自然に劣化するよう 2 段で書く。 */
-  word-break: normal;
-  word-break: auto-phrase;
+  /* 文節で割る word-break は base/elements.css の見出しの規則から受け継ぐ（改善案 #185） */
   overflow-wrap: anywhere;
   white-space: normal;
   text-shadow: 0 0 1mm rgb(255 255 255 / 70%);
@@ -222,16 +217,11 @@ body.vs-header-image .section-topic h2 > * {
    - display: block   … 既定の inline-flex は内側の匿名 flex アイテムが min-width:auto で
                         縮まず、1 行のまま帯と版面を突き抜ける
    - min-inline-size  … flex アイテム自体の縮小も許可する
-   - word-break       … base/elements.css の見出し共通 keep-all は CJK 文字間の折返しまで禁止する
-                        ため、節題に限り通常の日本語行分割へ戻す（text-wrap: balance は
-                        継承で生き、2 行時の行長も揃う） */
+   文節で割る word-break（「Ruby の／インストール」）は base/elements.css の見出しの規則から
+   受け継ぐ（改善案 #185。text-wrap: balance も継承で生き、2 行時の行長も揃う） */
 body.vs-header-image .section-topic h2 .section-title {
   display: block;
   min-inline-size: 0;
-  /* normal は語中でも割る（「Ruby のイ／ンストール」）。auto-phrase は文節で割る
-     （「Ruby の／インストール」・Chromium 119+ で実測）。非対応環境は normal へ劣化。 */
-  word-break: normal;
-  word-break: auto-phrase;
 }
 
 /* 左飾りを避ける分は h2 の padding-inline が持つため、番号側の追い出しは 0 にする

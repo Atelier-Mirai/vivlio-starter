@@ -290,3 +290,11 @@ SM-9 の後に、B1〜B5・N1 で h1〜h6 の行の数と割れる位置を mast
 - 比べの道具 `kindle_box_probe.rb` に、小さな挿絵の箱（`.spot-*`）・中央の絵の吹き出しと、`margin-left`・`margin-right`・`text-align`・`clear`・`float` を足した。
 - 雛形の画像の変更は無かった。
 - 確かめ: `rake test` 4730 件緑（SM-7 から +29 は、master から来たテストの定義の差と一致）。本書の全体を master（`83ad2319`）と v2 で組み、PDF は 284 ページ（用語集が 2 段になり 3 ページ減）のうち違うのが既知の 2 ページ（p4 の前書きの章リード・p221 の 46 章の表）だけ。用語集と 22 章の中央の絵は master と画素で一致。Kindle の 847 要素の計算値も master と全部一致（中央の絵は左右の余白が等しく、吹き出しの字は中央）。ビルドの 🔴・🟡 は両方とも 0。`vs lint` は、本書の全章で両方とも指摘 0、綴りの誤りを書いた試しの章で両方とも同じ指摘（同梱の `spellcheck-tech-word` が働き、`ruby.wasm` は指摘しない）。`scaffolds/novel/` の写しの `vs lint` で `spellcheck-tech-word` の指摘は 0。
+
+### 8.9 SM-9（2026-11-29）
+
+- 衝突は `lint/notation_guard.rb` とそのテストの 2 ファイル（消したファイルへの変更 4 つを除く）。修正の経路で、master のデータ展開の行（#180）の退避と、v2 の投稿サイトの記法の退避を両方残した（データ展開の行を先に退避する）。テストも両方を残した。
+- 見出しの折り返し（#185）は §4.2 の形にした。`base/elements.css` の `word-break: keep-all` を `normal` と `auto-phrase` の 2 段に替えた。`themes/standard/image-header.css` の `word-break` の打ち消し 2 か所を外した（どちらも見出しの中の span で、見出しから受け継ぐ）。`themes/standard/simple-header.css` の章題と節題には `min-inline-size: 0` だけを足した。master の `simple-header.css`・`preface.css` の打ち消しは写していない（v2 では 1.x のファイルを消してある）。
+- 雛形の画像の変更は無かった。
+- 確かめ: `rake test` 4746 件緑（SM-8 から +16 は、master から来たテストの定義の差と一致）。本書の全体を master（`97728000`）と v2 で組み、PDF は 284 ページのうち違うのが既知の 2 ページ（p4・p221）だけ。本書には、版面の幅を超える h3〜h6 と、`keep-all` のもとで空白の位置で割れていた見出しが無く、見出しの割れ方は master と同じだった。Kindle の 847 要素の計算値も master と一致。Kindle の中間生成物の見出し（925 要素）には、master と v2 のどちらも `word-break` の計算値が無く（KFX が受け取らない）、Kindle の見出しは変わらない。クリーン EPUB の CSS から `keep-all` が無くなった。ビルドの 🔴・🟡 は両方とも 0。
+- §4.3 の B1〜B5・N1 の見出しの比べ（相手は master の `0d99b248`）と縦書きの章題・節題（§4.2 の最後）は、SM-10 の後の §6.2 の全体の比べで行う。変わった見出しはそのとき `v2-migration-plan.md` §5.4 に 1 行足す。
