@@ -104,10 +104,31 @@ module VivlioStarter
           png = renderer.render(source, format: :png, font_family:)
           return false unless svg && png
 
-          svg = embed_label_font(svg)
+          svg = embed_label_font(size_to_view_box(svg))
           File.write(File.join(cache_dir, "#{key}.svg"), svg, encoding: 'utf-8')
           File.binwrite(File.join(cache_dir, "#{key}.png"), png)
           true
+        end
+
+        # 図の width・height を viewBox の寸法にそろえる（改善案 #190）。
+        #
+        # mmdc 12.2.0 の SVG は、flowchart のほかは width が 100% で（useMaxWidth の既定）、
+        # `<img>` の図が版面の幅まで引き伸ばされ、字が本文より大きくなっていた（04 章で 12.2pt）。
+        # mmdc に useMaxWidth:false を渡すと実寸の width にはなるが、sequenceDiagram は height が
+        # viewBox より 6〜10% 低く出て、図がその分だけ縮み、EPUB の PNG まで縮む（PNG はその
+        # height で撮る）。xychart-beta は useMaxWidth を読まない。そこで mmdc の設定は変えず、
+        # SVG の寸法だけを、図の範囲である viewBox にそろえる。PNG は今のまま正しい大きさで撮れる
+        # （flowchart はもともと一致していて、変わらない）。viewBox が無い図はそのまま返す
+        def size_to_view_box(svg)
+          svg.sub(/<svg\b[^>]*>/) do |tag|
+            view_box = tag[/\sviewBox="([^"]*)"/, 1].to_s.split.map { Float(it, exception: false) }
+            next tag unless view_box.size == 4 && view_box.all? && view_box[2].positive? && view_box[3].positive?
+
+            width, height = view_box[2, 2].map { it.round(3).to_s.delete_suffix('.0') }
+            tag.gsub(/\s(?:width|height)="[^"]*"/, '')
+               .sub(/(\sstyle="[^"]*?)max-width:\s*[^;"]*;?\s*/, '\1')
+               .sub('<svg', %(<svg width="#{width}" height="#{height}"))
+          end
         end
 
         # 図中に出る字だけを絞った @font-face を SVG 自身へ持たせる。
@@ -144,8 +165,8 @@ module VivlioStarter
         def cache_key(source, font_family, renderer)
           version = renderer.respond_to?(:version) ? renderer.version.to_s : ''
           # mmdc 設定を変えたら旧キャッシュを無効化するためスキーマ版を上げる
-          # （v2: htmlLabels:false・v3: wrappingWidth）。
-          payload = ['v3', Digest::SHA256.hexdigest(source), font_family.to_s,
+          # （v2: htmlLabels:false・v3: wrappingWidth・v4: 図の寸法を viewBox にそろえる）。
+          payload = ['v4', Digest::SHA256.hexdigest(source), font_family.to_s,
                      MermaidRenderer::DEFAULT_THEME, version, SvgFontEmbedder::SUBSET_REVISION].join('|')
           Digest::SHA256.hexdigest(payload)[0, 16]
         end

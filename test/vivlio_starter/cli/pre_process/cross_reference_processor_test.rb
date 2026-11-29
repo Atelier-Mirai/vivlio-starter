@@ -37,6 +37,29 @@ class CrossReferenceHeadingLabelTest < Minitest::Test
     refute label.auto
   end
 
+  # 見出しの <br>・<wbr> と強調・コードの記号は、参照の文字に出さない（改善案 #191）。
+  # 見出しそのものは変えないので、節題の二行は残る
+  def test_should_strip_tags_and_marks_from_heading_label_title
+    content = <<~MD
+      # 人物
+
+      ## ビャーネ・<br>ストロヴストルップ @Bjarne-Stroustrup
+
+      ## ジョン・フォン・<wbr>ノイマン @von-Neumann
+
+      ## **重要**な `vs build` @important
+    MD
+
+    labels = XR.collect_labels(content, '34-people.md', '1')[:labels]
+    titles = %w[Bjarne-Stroustrup von-Neumann important].map { |id| labels.find { it.id == id }.title }
+
+    assert_equal ['ビャーネ・ストロヴストルップ', 'ジョン・フォン・ノイマン', '重要な vs build'], titles
+
+    result = XR.replace_references("@pageref:Bjarne-Stroustrup を参照。\n", labels.to_h { [it.id, it] }, '35-other.md')
+
+    assert_includes result[:content], '>「ビャーネ・ストロヴストルップ」</a>'
+  end
+
   # コードブロック内の見出し風の行はラベルにしない（Masking へ委譲していることの確認）
   def test_should_not_collect_heading_label_inside_code_fence
     content = <<~MD
