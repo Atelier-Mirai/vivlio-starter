@@ -53,6 +53,9 @@ Gamma
 Helm
 Johnson
 Vlissides
+Naur
+Welch
+Shor
 
 # Mathematicians
 Gödel
@@ -120,6 +123,9 @@ Mauchly
 Wilkes
 Williams
 Kilburn
+Faggin
+Hoff
+Mazor
 
 # Operating Systems / Unix
 Bourne
@@ -139,6 +145,11 @@ Hickey
 Armstrong
 Larry
 Yukihiro
+Hejlsberg
+Chamberlin
+Boyce
+Hansson
+Heinemeier
 
 # Internet / Web Pioneers
 Berners-Lee
@@ -150,6 +161,7 @@ Postel
 Andreessen
 Gruber
 Swartz
+Kleinrock
 
 # Business Figures
 Jobs
@@ -196,6 +208,8 @@ Yamauchi
 Kutaragi
 Wada
 kauplan
+Murai
+Ishii
 
 # AI / ML Researchers
 Hinton
@@ -214,6 +228,12 @@ Karpathy
 Altman
 Amodei
 Leike
+Amari
+Fukushima
+Krizhevsky
+Sutskever
+Rumelhart
+Sedol
 
 # Ancient & Classical
 Thales
@@ -819,7 +839,9 @@ Andy
 Antoine
 Anton
 Antonie
+Antony
 Archibald
+Arnold
 Arthur
 August
 Auguste
@@ -854,6 +876,7 @@ Edmond
 Edmund
 Edsger
 Edward
+Eiichi
 Elon
 Emil
 Emmy
@@ -888,6 +911,7 @@ Gordon
 Gottfried
 Grace
 Grady
+Graydon
 Gregor
 Guglielmo
 Gustav
@@ -937,6 +961,7 @@ Kevin
 Kiyoshi
 Konrad
 Konstantin
+Kunihiko
 Kurt
 Leo
 Leonardo
@@ -953,6 +978,7 @@ Marin
 Mario
 Mark
 Marvin
+Masatoshi
 Maurice
 Max
 Michael
@@ -1016,6 +1042,7 @@ Urbain
 Vincenzo
 Vinod
 Vint
+Vinton
 Vito
 Vladimir
 Walter
@@ -1026,6 +1053,7 @@ Wilhelm
 Willard
 William
 Wolfgang
+Wybe
 Yann
 Yoshua
 Évariste

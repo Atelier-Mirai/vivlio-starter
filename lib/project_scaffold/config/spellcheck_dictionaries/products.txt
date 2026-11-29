@@ -287,6 +287,19 @@ Lisp
 Scheme
 Prolog
 Ada
+BCPL
+CLU
+COMTRAN
+FLOW-MATIC
+MACLISP
+Mesa
+Raku
+Sather
+Simula
+XQuery
+JScript
+Cfront
+mruby
 
 # Frameworks / Libraries
 Rails
@@ -1113,3 +1126,26 @@ ROOT
 Geant4
 OpenFOAM
 
+
+# Computing History（計算機の歴史の機械・システム・ネットワーク。改善案 #197）
+ALOHANET
+Bombe
+Dynabook
+NLS
+Parametron
+PERQ
+ZX
+Unics
+USENET
+CSNET
+WorldWideWeb
+WikiWikiWeb
+HotJava
+BitKeeper
+DjVu
+SpiderMonkey
+Turbo
+Chainer
+LHA
+LHarc
+waifu2x

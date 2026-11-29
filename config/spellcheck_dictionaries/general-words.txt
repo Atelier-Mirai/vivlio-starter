@@ -1,0 +1,37 @@
+# 一般の英単語のうち、english-words-40.txt（SCOWL size 40）に無いもの（改善案 #197）。
+# 伝記・論文や本の題・書誌に出る語を置く。SCOWL から作り直す english-words-40.txt とは分けておく
+# （名前を english-words で始めないので、英語の辞書の書き方の戻し（restore_english_forms!）の対象にならない）。
+# 本に固有の語（作例の名前・ローマ字の日本語）は config/spellcheck_user_dictionary.yml へ。
+
+adversarial
+algorithmic
+Byzantine
+cognition
+convolutional
+endgame
+enchantress
+ferrite
+generative
+hippocampal
+hypermedia
+intercommunication
+interstitial
+logarithms
+Memoriam
+mentorship
+morphogenesis
+multidisciplinary
+multilayered
+parametric
+podcast
+postmodern
+rectifier
+spectral
+spectroscopist
+subsurface
+subtyping
+sunsetting
+Swedish
+symposium
+unicyclist
+III
