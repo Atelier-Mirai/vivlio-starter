@@ -140,6 +140,12 @@ module VivlioStarter
             Common.log_error("#{html_file}: キーの組み合わせの分割中にエラー: #{e.message}")
           end
 
+          begin
+            mark_url_links!(html_file)
+          rescue StandardError => e
+            Common.log_error("#{html_file}: URL のリンクの印付け中にエラー: #{e.message}")
+          end
+
           content = File.read(html_file, encoding: 'utf-8')
           converted = FootnoteConverter.convert_endnotes_to_page_footnotes!(content)
           if converted != content
@@ -1172,6 +1178,26 @@ module VivlioStarter
         HtmlParser.save_html_document(html_file, doc)
       end
       module_function :split_kbd_combinations!
+
+      # ================================================================
+      # 文字が URL そのもののリンクに印を付ける（改善案.md #192）
+      # ================================================================
+      # 図の横の本文などの狭い列では、URL がまるごと次の行へ送られ、前の行の字間が開く。
+      # layout-utils.css が狭い列の中の a.vs-url にだけ URL の途中での改行を許す。
+      # 印は、紙面に URL がそのまま出るリンク（自動リンク `<https://…>` や `[https://…](https://…)`）
+      # だけに付ける。`[Vivliostyle](https://…)` のような語のリンクにまで途中の改行を許すと、
+      # 行の終わりで語が「Vivlio」「style」と割れる。
+      URL_TEXT = %r{\Ahttps?://\S+\z}
+
+      def mark_url_links!(html_file)
+        doc = HtmlParser.parse_html_document(File.read(html_file, encoding: 'utf-8'))
+        url_links = doc.css('a[href]').select { it.text.strip.match?(URL_TEXT) }
+        return if url_links.empty?
+
+        url_links.each { it.add_class('vs-url') }
+        HtmlParser.save_html_document(html_file, doc)
+      end
+      module_function :mark_url_links!
 
       # image-group 内の先頭画像から width 指定（%）を取り出し、
       # 0.0〜1.0 の範囲の比率として返す
