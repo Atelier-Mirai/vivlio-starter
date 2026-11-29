@@ -204,8 +204,9 @@ module VivlioStarter
           index ? (index + 1 + Build::Volumes.chapter_offset).to_s : extract_chapter_number(basename).to_i.to_s
         end
 
-        # 章題の表示文字列。タグ（97 章の `<br>`）と強調・コードの記号、手書きの見出しラベルを除き、
-        # 目次に出る文字とそろえる（§2.8）。
+        # 章題・見出しの表示文字列。タグ（97 章の `<br>`・折り返す位置の `<wbr>`）と強調・コードの記号、
+        # 手書きの見出しラベルを除き、目次に出る文字とそろえる（§2.8）。見出しのラベル（:sec）の参照の
+        # 文字にも使う（改善案 #191。`@pageref:` が「ビャーネ・<br>ストロヴストルップ」とタグを出していた）
         def plain_chapter_title(heading_text)
           heading_text.to_s
                       .sub(/\s+@[-\w]+\s*\z/, '')
@@ -295,7 +296,7 @@ module VivlioStarter
             return if reserved_chapter_prefix?(heading[:id], idx + 1)
 
             @labels << Label.new(heading[:id], :sec, @chapter_number, @chapter_number,
-                                 heading[:title], @source_file, idx + 1, false)
+                                 CrossReferenceProcessor.plain_chapter_title(heading[:title]), @source_file, idx + 1, false)
           end
 
           # 予約マクロ名（@version 等）は ラベルID に使えない。使うと本文のマクロ展開と
