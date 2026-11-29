@@ -298,3 +298,12 @@ SM-9 の後に、B1〜B5・N1 で h1〜h6 の行の数と割れる位置を mast
 - 雛形の画像の変更は無かった。
 - 確かめ: `rake test` 4746 件緑（SM-8 から +16 は、master から来たテストの定義の差と一致）。本書の全体を master（`97728000`）と v2 で組み、PDF は 284 ページのうち違うのが既知の 2 ページ（p4・p221）だけ。本書には、版面の幅を超える h3〜h6 と、`keep-all` のもとで空白の位置で割れていた見出しが無く、見出しの割れ方は master と同じだった。Kindle の 847 要素の計算値も master と一致。Kindle の中間生成物の見出し（925 要素）には、master と v2 のどちらも `word-break` の計算値が無く（KFX が受け取らない）、Kindle の見出しは変わらない。クリーン EPUB の CSS から `keep-all` が無くなった。ビルドの 🔴・🟡 は両方とも 0。
 - §4.3 の B1〜B5・N1 の見出しの比べ（相手は master の `0d99b248`）と縦書きの章題・節題（§4.2 の最後）は、SM-10 の後の §6.2 の全体の比べで行う。変わった見出しはそのとき `v2-migration-plan.md` §5.4 に 1 行足す。
+
+### 8.10 SM-10（2026-11-29）
+
+- 衝突なし（`upgrade.rb`・`upgrade_commands_test.rb`・`改善案.md` は自動でマージされた）。
+- `upgrade.rb`: master の book.yml の説明コメントの直し（#187）は、v2 の 1.x からの移行（S11a）と同じ「著者データの整理」の段に並び、整理の計画（`TidyPlan`）を作る箇所は 1 つだけだった。`BookCommentFixer` の直す 3 つの文言は、v2 の雛形の book.yml でも直した後の文言（`stylesheets/images/ の独自画像も指定可` など）なので、そのまま当てはまる。
+- 巻ごとの章扉と節絵（#186）: B4 の写し（r4 の `src/ai_web_starter` に作業ツリーの `stylesheets/`・`themes/` を重ねたもの）の上巻に `theme: { frontispiece: ajisai, ornament: { image: ajisai }, color: red }` を書いて v2 で組んだ。上巻の `book-settings.css` の `--book-frontispiece-image`・`--book-ornament-image` が `ajisai` になり、紙面の章扉と節の飾りも紫陽花になった（r4 は桜）。巻に書けない `color` は `vs preflight upper` が 🟡 で知らせ、紙面の色は本の色のまま。v2 のテーマの組み込みの機能（`theme-contract-spec.md` §3.4）は、巻を重ねた後の設定を読むので、手を入れずに効いた。
+- `#188`（`orphan_file_check.rb`）は v2 で変えていないファイルで、衝突しなかった。
+- 雛形の画像の変更は無かった。
+- 確かめ: `rake test` 4750 件緑（SM-9 から +4 は、master から来たテストの定義の差と一致）。本書の比べは §6.2 で行う。
