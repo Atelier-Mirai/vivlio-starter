@@ -161,7 +161,9 @@ class PageLayoutTest < Minitest::Test
       pdf_path = nil
 
       BookYmlPatcher.apply(preset) do
-        success, build_log = VsBuilder.build!
+        # 作業ツリーのソースで組む（ほかの実ビルドの段と同じ）。PATH の vs は入っている gem で、
+        # v2 は rake reinstall しないので、1.x の gem が v2 の本を組んでいた（v2-master-merge-spec.md §8.11）
+        success, build_log = VsBuilder.build!(vs_command: VsBuilder.repo_vs_command)
         assert success, "vs build が失敗しました（preset: #{preset}）\n#{build_log.lines.last(10).join}"
 
         pdf_path = VsBuilder.find_latest_pdf

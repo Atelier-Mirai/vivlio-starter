@@ -9,6 +9,8 @@
 #   --book DIR      移す 1.x の本（本そのものには触れない）
 #   --out DIR       作業の置き場（既にあれば消してから使う）
 #   --v1 VERSION    1.x で組むときの gem の版（既定: インストール済みの 1.x の最新）
+#   --v1-dir DIR    gem の代わりに、1.x のソースの木（git archive で取り出した master など。bin/vs と
+#                   lib/ を持つ）で組み、移す。入っている gem と違うコミットで比べるとき
 #   --targets LIST  output.targets を上書きする（既定: pdf）
 #   --v1-upgrade    1.x の側も、組む前にその gem の vs upgrade で雛形を最新にする
 #
@@ -44,10 +46,11 @@ MATERIALS = %w[config contents stylesheets themes images covers codes data templ
 
 options = { targets: 'pdf' }
 parser = OptionParser.new do |o|
-  o.banner = 'usage: ruby scripts/v1_rehearsal.rb --book DIR --out DIR [--v1 VERSION] [--targets LIST] [-- vs build args]'
+  o.banner = 'usage: ruby scripts/v1_rehearsal.rb --book DIR --out DIR [--v1 VERSION | --v1-dir DIR] [--targets LIST] [-- vs build args]'
   o.on('--book DIR') { options[:book] = File.expand_path(it) }
   o.on('--out DIR') { options[:out] = File.expand_path(it) }
   o.on('--v1 VERSION') { options[:v1] = it }
+  o.on('--v1-dir DIR') { options[:v1_dir] = File.expand_path(it) }
   o.on('--targets LIST') { options[:targets] = it }
   o.on('--v1-upgrade') { options[:v1_upgrade] = true }
 end
@@ -55,9 +58,15 @@ build_args = parser.parse(ARGV)
 abort parser.banner unless options[:book] && options[:out]
 abort "本が見つかりません: #{options[:book]}" unless File.file?(File.join(options[:book], 'config', 'book.yml'))
 
-# 1.x の gem（bin/vs を持つディレクトリ）
-specs = Gem::Specification.find_all_by_name('vivlio-starter').select { it.version < Gem::Version.new('2.0.0.a') }
-spec = options[:v1] ? specs.find { it.version.to_s == options[:v1] } : specs.max_by(&:version)
+# 1.x の gem（bin/vs を持つディレクトリ）。--v1-dir なら、そのソースの木を gem の代わりに使う
+V1Source = Data.define(:version, :gem_dir)
+spec = if options[:v1_dir]
+         abort "1.x のソースの木に bin/vs がありません: #{options[:v1_dir]}" unless File.file?(File.join(options[:v1_dir], 'bin', 'vs'))
+         V1Source.new(version: File.basename(options[:v1_dir]), gem_dir: options[:v1_dir])
+       else
+         specs = Gem::Specification.find_all_by_name('vivlio-starter').select { it.version < Gem::Version.new('2.0.0.a') }
+         options[:v1] ? specs.find { it.version.to_s == options[:v1] } : specs.max_by(&:version)
+       end
 abort "1.x の vivlio-starter がインストールされていません#{"（#{options[:v1]}）" if options[:v1]}" unless spec
 
 out = options[:out]
