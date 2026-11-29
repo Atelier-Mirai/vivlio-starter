@@ -315,3 +315,22 @@ SM-9 の後に、B1〜B5・N1 で h1〜h6 の行の数と割れる位置を mast
 - 衝突は v2 で消した `chapter-common.css`（本と雛形）だけ。master の直しは mermaid の図の説明のコメントで、v2 の同じ説明（`parts/figure.css`）を直した。`mermaid_transformer.rb`（#190）・`cross_reference_processor.rb`（#191）・同梱の辞書（#189）は自動でマージされた。
 - 雛形の画像の変更は無かった。
 - 確かめ: `rake test` 4752 件緑（SM-10 から +2 は、master から来たテストの定義の差と一致）。本書の全体を master（`03d2f68c`）と v2 で組み、PDF は 284 ページのうち違うのが既知の 2 ページ（p4・p221）だけ。Kindle の 847 要素の計算値も master と一致。ビルドの 🔴・🟡 は両方とも 0。SM-10 の時点の v2 と比べると 7 ページが変わり、どれも #191 の分（21 章に足された段落で p47〜p49 の行が送られ、p62・p134・p147・p148 の参照の字から `<wbr>` の跡が消えた）。本書の mermaid の図はもとから寸法が viewBox と同じで、紙面は変わらない。
+
+### 8.12 §6.2 の全体の確かめ（2026-11-29）
+
+B1〜B5 の比べと移行の予行は SM-10 の後（master `0d99b248`）に行い、SM-11 の後に B1 の比べと `test:release` の 7 段を行い直した。
+
+1. **テスト**: SM-11 の後に `rake test:release` の 7 段を 1 段ずつ（Ruby 4.0.10）。`test`・`test:standard` 4752 件、`test:layout` 7 件、`test:targets` 19 件、`test:notation` 7 件、`test:manual` 14 件、`test:package` 4 件。すべて緑。
+   - **`test:layout` が `v2` のコードを試していなかったのを直した（`549bf511`）。** 判型のテストは PATH の `vs`（入っている gem）で組んでいた。1.x の開発では入っている gem が作業ツリーを `rake reinstall` したものなので同じだったが、`v2` は `rake reinstall` しない（`v2-migration-plan.md` §6.1）ので、1.x の gem（1.1.0）が `v2` の作業ツリーの本を組んでいた（扉絵を `stylesheets/images/bundled/` で探して 🟡 が出ていた）。ほかの実ビルドの段と同じく作業ツリーのソースで組む形（`VsBuilder.repo_vs_command`）にした。S8-7 の記録（`novel-vertical-spec.md` の `test:release` の 7 段）の `test:layout` の 7 件も、1.x の gem での結果だったことになる。直した後の 7 件は緑で、扉絵の 🟡 も出ない。
+   - 1 回目の `test:layout` は 1 件が SIGTERM で止まり、`test:package` はセッションの終わりで止まった。どちらもコードの不具合ではない。SM-11 の後に `test:sweep` で前の残りを片づけてから、7 段を流し直した。
+2. **N1**: `scaffolds/novel/` を組み、SM の直前の `v2`（`5e00968d`）で組んだものと 30 ページすべて画素が一致した。縦書きの章題・節題も、見出しの折り返し（§4）で変わらない。r4 の N1 とは 11 ページが違うが、どれも SM の前の `0d81a3fc`（引用の線と Twemoji のクレジットを外した直し。r4 の後）の分である。`vs lint` は SM-8 で確かめた（§8.8）。
+3. **master との比べ**（master `0d99b248`）: ビルドの 🔴・🟡 はどの本も両方 0（B4 は 🔴 0）。
+   - B1: PDF 284 ページのうち p4（前書きの章リード）・p221（`v2` で直した 46 章の変数の表）だけ。Kindle の 847 要素の計算値は全部一致。SM-11 の後（master `03d2f68c`）も同じ（§8.11）。
+   - B2（simple の見出し）: p4 と、46 章の表の p217・p218。
+   - B3（B5 判・改ページ）: p4〜p7（前書きの章リードで前書きの中の行が送られる。r4 の記録の通り）と、46 章の表の p342・p343。
+   - B4（分冊の上巻。master の側は master の `stylesheets/` を、`v2` の側は作業ツリーの `stylesheets/`・`themes/` を重ねた）: p4（章リード）・p7〜p9（前書きの囲み。S2-4）・p310（奥付のクレジットの行）。
+   - B5（プラグインを切った PDF）: B1 と同じ 2 ページ。
+   - どの差も `v2-migration-plan.md` §5.4 の表の行と、`v2` で直した 46 章の表で説明がつく。**見出しの割れ方は 5 冊とも master と同じ**で、§4.3 の「変わった見出し」は無かった。基準の本には版面の幅を超える見出しも、`keep-all` のもとで空白の位置で割れていた見出しも無い。2.0 で長い h3〜h6 の組み方が変わること自体は、`v2-migration-plan.md` §5.4 に 1 行足した。
+4. **移行の予行**: 1.0.0 のタグの `vs new` で作った雛形の本（`scripts/v1_samples.rb` の plain）を、`scripts/v1_rehearsal.rb --v1-upgrade` で比べた。1.x の側は master `0d99b248` を `git archive` で取り出した木（入っている 1.1.0 の gem は master の先頭で `0d99b248` より新しかったので、台本に `--v1-dir` を足した。`549bf511`）。432 ページのうち違うのは p4〜p7 だけで、前書きの章リードが `lead_size` の大きさになった分（§5.4 の表の行）。移行と両方の組みの 🔴 は 0。
+5. **gem の大きさ**: 56.0 MB（r4 の時点は 57.2 MB）。`index/data/`（読みの辞書・ライセンス）と `lint/textlint_rules/` が gem に入ることを、gem の `metadata` の一覧で確かめた。
+6. 1 に含めた。
