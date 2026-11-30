@@ -21,6 +21,8 @@
 #   行の `#` より前（キーと値・字下げ）と、`#` の後ろの空白はそのまま残す。
 # ================================================================
 
+require 'yaml'
+
 module VivlioStarter
   module CLI
     module BookCommentFixer
@@ -98,7 +100,48 @@ module VivlioStarter
         end.join
       end
 
+      # 巻ごとに章扉・節絵を変える説明の見出し（雛形の catalog.yml・改善案 #203）
+      VOLUME_THEME_HEADING = '# 【巻ごとに章扉・節絵を変える】'
+
+      # 分冊の本の catalog.yml の末尾に足す、巻ごとの theme: の説明（改善案 #203）。
+      #
+      # 雛形の説明は版ごとに形が違い（【巻を組む】の見出しが無い版もある）、著者が消したり
+      # 並べ替えたりもするので、本の中で差し込む場所を決められない。末尾なら形によらず足せる。
+      # 足すのは、VOLUMES: があって、どの巻にも theme: を書いていない本だけ。分冊でない本では
+      # 末尾の説明が【分冊にする】から離れて何の話か分からず、theme: を書いた本には要らない。
+      # 文は雛形の catalog.yml の見出しから次の見出しの前までを取り出す（説明を 2 か所に持たない）
+      # @param text [String] 本の catalog.yml
+      # @param scaffold_text [String, nil] 雛形の catalog.yml
+      # @return [String, nil] 足す説明。足さない本は nil
+      def volume_theme_note(text, scaffold_text)
+        return nil if scaffold_text.nil? || text.each_line.any? { it.chomp == VOLUME_THEME_HEADING }
+
+        volumes = parsed_volumes(text)
+        return nil unless volumes&.any? && volumes.none? { it.is_a?(Hash) && it.key?('theme') }
+
+        lines = scaffold_text.lines
+        start = lines.index { it.chomp == VOLUME_THEME_HEADING } or return nil
+        length = lines[(start + 1)..].index { it.start_with?('# 【') } || (lines.size - start - 1)
+        block = lines[start, length + 1]
+        block.pop while block.last&.strip == '#'
+        block.join
+      end
+
+      # 末尾に説明を足した catalog.yml の中身。最後の行との間に空行を 1 つ置く
+      # @param text [String]
+      # @param note [String] volume_theme_note の結果
+      # @return [String]
+      def append_note(text, note) = "#{text.sub(/\s*\z/, '')}\n\n#{note}"
+
       private
+
+      def parsed_volumes(text)
+        loaded = YAML.safe_load(text, aliases: true)
+        volumes = loaded['VOLUMES'] if loaded.is_a?(Hash)
+        volumes.is_a?(Array) ? volumes : nil
+      rescue Psych::Exception
+        nil
+      end
 
       def correction_for(line, file)
         body = line[COMMENT, :body] or return nil

@@ -1377,6 +1377,70 @@ module VivlioStarter
         end
       end
 
+      # 雛形の catalog.yml の【巻ごとに章扉・節絵を変える】の塊（見出しから次の見出しの前まで）
+      VOLUME_THEME_SCAFFOLD = <<~YAML
+        CHAPTERS:
+          - 11-intro
+        # 【巻ごとに章扉・節絵を変える】
+        # 各巻の theme: の下に frontispiece（章扉）・ornament（節絵）を書きます。
+        #
+        #   - name: 下巻
+        #     theme:
+        #       frontispiece: ajisai
+        #
+        # 【巻を組む】
+        # vs build upper のように id を指定すると、その巻だけを組みます。
+      YAML
+
+      # 分冊の本で、どの巻にも theme: が無ければ、雛形の説明を catalog.yml の末尾に足す（改善案 #203）。
+      # 二度目の upgrade では、見出しがあるので足さない
+      def test_should_append_volume_theme_note_to_volume_catalog_once
+        within_project do |scaffold|
+          write(scaffold, 'config/catalog.yml', VOLUME_THEME_SCAFFOLD)
+          write('.', 'config/catalog.yml', "VOLUMES:\n  - name: 上巻\n    id: upper\n    CHAPTERS:\n      - 11-intro\n\n")
+          write_lock
+
+          out, = capture_io { run_upgrade(scaffold, yes: true) }
+
+          assert_includes out, '末尾に、巻ごとに章扉・節絵を変える説明（【巻ごとに章扉・節絵を変える】）を足します'
+          assert_equal <<~YAML, File.read('config/catalog.yml')
+            VOLUMES:
+              - name: 上巻
+                id: upper
+                CHAPTERS:
+                  - 11-intro
+
+            # 【巻ごとに章扉・節絵を変える】
+            # 各巻の theme: の下に frontispiece（章扉）・ornament（節絵）を書きます。
+            #
+            #   - name: 下巻
+            #     theme:
+            #       frontispiece: ajisai
+          YAML
+
+          appended = File.read('config/catalog.yml')
+          capture_io { run_upgrade(scaffold, yes: true) }
+          assert_equal appended, File.read('config/catalog.yml'), '見出しがあれば二度足さない'
+        end
+      end
+
+      # 分冊でない本と、巻に theme: を書いた本には足さない
+      def test_should_not_append_volume_theme_note_to_single_or_themed_catalog
+        ["CHAPTERS:\n  - 11-intro\n",
+         "VOLUMES:\n  - name: 上巻\n    id: upper\n    theme:\n      frontispiece: kiku\n    CHAPTERS:\n      - 11-intro\n"].each do |catalog|
+          within_project do |scaffold|
+            write(scaffold, 'config/catalog.yml', VOLUME_THEME_SCAFFOLD)
+            write('.', 'config/catalog.yml', catalog)
+            write_lock
+
+            out, = capture_io { run_upgrade(scaffold, yes: true) }
+
+            refute_includes out, '章扉・節絵を変える説明', catalog
+            assert_equal catalog, File.read('config/catalog.yml'), catalog
+          end
+        end
+      end
+
       def test_should_only_report_tidying_on_dry_run
         within_project do |scaffold|
           write('.', 'config/book.yml', "book:\n  main_title: \"わたしの本\"\nverify:\n  bare_urls: true\n")
