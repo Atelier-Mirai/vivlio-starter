@@ -1345,6 +1345,38 @@ module VivlioStarter
         end
       end
 
+      # catalog.yml に残った、--volume を廃止する前の雛形の説明も直す（改善案 #202）。
+      # 著者が自分で書いた --volume の文は、雛形の文言と違うので触れない
+      def test_should_fix_retired_volume_comments_in_catalog
+        within_project do |scaffold|
+          write('.', 'config/book.yml', "book:\n  main_title: \"わたしの本\"\n")
+          write('.', 'config/catalog.yml', <<~YAML)
+            # 上巻・下巻の目次。vs build --volume upper で組む。
+            CHAPTERS:
+              - 11-intro
+            # id には、出力ファイル名や vs build --volume で巻を指定するための名前を書きます。
+            # vs build --volume all を実行すると、各巻を順番にビルドします。
+            #   vs build --volume lower で下巻を、vs build --volume all で全巻を続けて組む。
+          YAML
+          write_lock
+
+          out, = capture_io { run_upgrade(scaffold, yes: true) }
+
+          assert_includes out, '【巻を組む】 の説明を直します（vs build --volume all を実行すると、各巻を順番にビルドします。 → ' \
+                               'vs build all を実行すると、全巻を巻の順に一巻ずつ組みます。）'
+          assert_equal <<~YAML, File.read('config/catalog.yml')
+            # 上巻・下巻の目次。vs build --volume upper で組む。
+            CHAPTERS:
+              - 11-intro
+            # id には、vs build upper のように各巻を選ぶときと、出力ファイル名に使う識別子を書きます。
+            # vs build all を実行すると、全巻を巻の順に一巻ずつ組みます。
+            #   vs build lower で下巻を、vs build all で全巻を続けて組む。
+          YAML
+          assert_equal "book:\n  main_title: \"わたしの本\"\n", File.read('config/book.yml'), 'book.yml の行は catalog.yml の一覧で直さない'
+          assert_equal ['config/catalog.yml'], Dir.glob('.vs-backup/upgrade/*/config/*').map { it.split('/', 4).last }
+        end
+      end
+
       def test_should_only_report_tidying_on_dry_run
         within_project do |scaffold|
           write('.', 'config/book.yml', "book:\n  main_title: \"わたしの本\"\nverify:\n  bare_urls: true\n")

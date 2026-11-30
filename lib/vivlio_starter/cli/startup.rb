@@ -16,8 +16,34 @@ module VivlioStarter
     # 通常の警告は `Common.log_warn` へ寄せる（`cli-warning-delivery-spec.md` §5.1）。
     module_function
 
+    # 廃止したオプション（改善案 #202）。tokens を commands で打つと、使い方の代わりに、
+    # 廃止したことと直した後のコマンドを出して止める。古い書き方は本のコメント・README・作業メモ・
+    # スクリプトなど、どこに残っているか分からないので、打った時点で直し方を示す。
+    # keep_value は、値を引数として残すか（`--volume all` → `all`）。廃止したら、ここへ 1 行足す
+    RetiredOption = Data.define(:tokens, :commands, :hint, :keep_value) do
+      def initialize(keep_value: false, **) = super
+
+      # 打った語がこのオプションか（`--volume=all` の形も含む）
+      def match?(token) = tokens.any? { token == it || (it.start_with?('--') && token.start_with?("#{it}=")) }
+    end
+
+    RETIRED_OPTIONS = [
+      RetiredOption.new(tokens: %w[--volume], commands: %w[build preflight lint metrics cover], keep_value: true,
+                        hint: '巻は、%<command>s upper・%<command>s all のように id を引数に書きます。'),
+      RetiredOption.new(tokens: %w[--no-verify], commands: %w[build preflight],
+                        hint: '画像の実在と、リンクの記法で書いていない URL は、いつも確かめます。'),
+      RetiredOption.new(tokens: %w[--force -f --yes -y], commands: %w[delete import],
+                        hint: '確認を省くことはできません。確認に y で答えてください。'),
+      RetiredOption.new(tokens: %w[--force -f --yes -y], commands: %w[rename renumber],
+                        hint: '確認を省くことはできません。確認に y で答えてください。' \
+                              'スクリプトから動かすときは、yes | %<command>s 11 12 のように答えを渡します。'),
+      RetiredOption.new(tokens: %w[--verbose -v], commands: %w[delete index:auto index:apply],
+                        hint: 'エラーの詳しい記録が要るときは、VS_DEBUG=1 %<command>s のように実行します。')
+    ].freeze
+
     def start(argv)
       args = Array(argv).dup
+      return 1 if report_retired_option(args)
 
       command = VivlioStarter::CLI::SamovarCommands::RootCommand.parse(args)
       # ログレベルはここで 1 回だけ確定する。解析より前の出力（未知コマンドのエラー等）は
@@ -89,7 +115,30 @@ module VivlioStarter
       $stderr.puts e.backtrace.join("\n") if ENV['VS_DEBUG']
     end
 
-    module_function :start, :print_usage_for_invalid_input,
+    # 廃止したオプションを打っていれば、直した後のコマンドを示す（RETIRED_OPTIONS）。
+    # 引数の解析より前に見る。解析に任せると、引数を 1 つ取るコマンドは `--volume` を巻の id として
+    # 受け取り、次の `all` を「指定できません」と言ってしまう（`vs cover --volume all`）
+    # @param args [Array<String>] vs に渡した引数
+    # @return [Boolean] 知らせたか
+    def report_retired_option(args)
+      name, *rest = args
+      rest.each do |token|
+        retired = RETIRED_OPTIONS.find { it.commands.include?(name) && it.match?(token) } or next
+
+        fixed = rest.flat_map do |arg|
+          next [arg] unless retired.match?(arg)
+
+          retired.keep_value && arg.include?('=') ? [arg.split('=', 2).last] : []
+        end
+        command = "vs #{name}"
+        $stderr.puts "🔴 「#{token.split('=', 2).first}」は廃止しました。#{format(retired.hint, command:)}"
+        $stderr.puts "   #{[command, *rest].join(' ')} → #{[command, *fixed].join(' ')}"
+        return true
+      end
+      false
+    end
+
+    module_function :start, :print_usage_for_invalid_input, :report_retired_option,
                     :handle_interrupt, :handle_signal, :handle_unexpected_error
   end
 end

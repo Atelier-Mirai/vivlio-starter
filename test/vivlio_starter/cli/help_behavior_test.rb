@@ -78,6 +78,38 @@ module VivlioStarter
         assert_includes combined, '生成物やキャッシュを削除します'
       end
 
+      # 廃止したオプションは、使い方の代わりに、廃止したことと直した後のコマンドを出す（改善案 #202）。
+      # 引数を 1 つ取る vs cover でも、--volume を巻の id と取り違えない
+      def test_retired_options_display_the_replacement_command
+        [[%w[build --volume all], '巻は、vs build upper・vs build all のように id を引数に書きます。', 'vs build all'],
+         [%w[cover --volume=lower], '巻は、vs cover upper・vs cover all のように', 'vs cover lower'],
+         [%w[preflight --no-verify 11], 'いつも確かめます。', 'vs preflight 11'],
+         [%w[rename -f 11 12], 'yes | vs rename 11 12 のように答えを渡します。', 'vs rename 11 12'],
+         [%w[delete --force 11], '確認に y で答えてください。', 'vs delete 11'],
+         [%w[index:auto -v], 'VS_DEBUG=1 vs index:auto のように実行します。', 'vs index:auto']].each do |argv, hint, fixed|
+          output, error = capture_io do
+            assert_equal 1, ::VivlioStarter::CLI.start(argv), argv.join(' ')
+          end
+
+          combined = "#{output}#{error}"
+          retired = argv[1].split('=').first
+          assert_includes combined, "🔴 「#{retired}」は廃止しました。", argv.join(' ')
+          assert_includes combined, hint, argv.join(' ')
+          assert_includes combined, "vs #{argv.join(' ')} → #{fixed}\n", argv.join(' ')
+          refute_includes combined, '代わりに --help を表示します。', argv.join(' ')
+        end
+      end
+
+      # 廃止の知らせはコマンドごとに出す。--force を廃止したのは vs delete など 4 つで、
+      # vs build にはもともと無いので、今までどおり「指定できません」と使い方を出す
+      def test_options_still_valid_elsewhere_are_not_reported_as_retired
+        output, error = capture_io { ::VivlioStarter::CLI.start(%w[build --force]) }
+
+        combined = "#{output}#{error}"
+        assert_includes combined, '🔴 「--force」は指定できません。'
+        refute_includes combined, '廃止しました'
+      end
+
       # `vs hogehoge`（存在しないコマンド）は主要コマンド一覧を出す。
       # 未知コマンドでは nested の既定で HelpCommand が選ばれるため、放っておくと
       # help 自身の usage（`help [-h/--help]`）という手がかりのない表示になる。

@@ -209,6 +209,17 @@ POSTFACE:
 #     release: "令和九年一月十日"
 #     isbn: "978-4-…"
 #
+# 【巻ごとに章扉・節絵を変える】
+# 各巻の theme: の下に frontispiece（章扉）・ornament（節絵）を書くと、その巻だけ画像を替えます。
+# 画像の名前と置き場は book.yml の theme: と同じです。書かなかった値と合本は、book.yml の値で組みます。
+# 色は巻ごとには変えられません。
+#
+#   - name: 下巻
+#     id: lower
+#     theme:
+#       frontispiece: ajisai   # 同梱の画像。stylesheets/images/ の独自画像も指定できます。
+#       ornament: ajisai
+#
 # 【巻を組む】
 # vs build upper のように id を指定すると、その巻だけを組みます。
 # vs build all を実行すると、全巻を巻の順に一巻ずつ組みます。
