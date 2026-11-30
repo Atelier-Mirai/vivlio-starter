@@ -94,12 +94,14 @@
 
 /* 書誌（著者・出版社・発行年など）。書名の後に段落が 2 つ以上あるとき、最初の段落がこれになる
    （book-card-bibliography-spec.md §3.2）。説明より一回り小さく薄く。色は var() でなく実際の値で
-   書き、Kindle（var() を解さない）でも同じ色にする。 */
+   書き、Kindle（var() を解さない）でも同じ色にする。書名と同じ理由で左にそろえる（英字の長い
+   著者名が次の行へ送られると、1 行目の字間が開く。改善案 #199） */
 .book-meta {
   margin-block: 0;
   font-size: 10pt;
   line-height: 1.4;
   color: #555;
+  text-align: start;
 }
 
 .book-description {
