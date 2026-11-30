@@ -82,9 +82,14 @@
   row-gap: 3mm;
 }
 
+/* 書名は左にそろえる。両端そろえでは、英字の長い語（`HTML/CSS/JavaScript`）が次の行へ
+   送られたとき、短く残った 1 行目の字間が大きく開く。書名は books.yml などのデータから
+   写すので、語順で避けられない（改善案 #199）。セレクタは .book-title のまま（詳細度を上げると、
+   custom.css の .book-title より強くなる） */
 .book-title {
   margin-block: 0 1.5mm;
   font-size: 14pt;
+  text-align: start;
 }
 
 /* 書誌（著者・出版社・発行年など）。書名の後に段落が 2 つ以上あるとき、最初の段落がこれになる
