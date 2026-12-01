@@ -977,6 +977,24 @@ class TestProseChecker < Minitest::Test
     assert_empty weak_labels("対応するかもしれません。\n", disabled_rules: ['ja-no-weak-phrase'])
   end
 
+  # 除外リストの言い回しは、かぎかっこを含めて書いても効く（改善案 #208）。
+  # 引用を空けた行で照らしていたので、`『算術』…` が `『  』…` と一致しなかった
+  def test_should_allow_weak_phrases_listed_with_quotes
+    line = "ただし、仕事の跡は、『算術』そのものに残っているかもしれない。\n"
+    allowlist = [/#{Regexp.escape('『算術』そのものに残っているかもしれない')}/]
+
+    assert_empty check_with_allowlist(line, allowlist).select { it.rule == 'ja-no-weak-phrase' }
+    refute_empty check_with_allowlist(line, [/『幾何』そのもの/]).select { it.rule == 'ja-no-weak-phrase' }
+  end
+
+  def check_with_allowlist(body, allowlist)
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, 'chapter.md')
+      File.write(path, body)
+      PC.check(path, allowlist: allowlist)
+    end
+  end
+
   # --- 文末の句点（PC-17）---
 
   def period_lines(body, **)
@@ -1204,6 +1222,14 @@ class TestProseChecker < Minitest::Test
     skip 'MeCab が無い環境では名詞の判定をしない' unless VivlioStarter::CLI::Lint::MazegakiScanner.available?
 
     assert_empty ten_labels("赤、青、黄、緑、白の五色を使います。\n")
+  end
+
+  # 数式も名詞と同じく扱う。数式を並べた読点（`$x$、$y$、$z$`）は数えない（改善案 #207）
+  def test_should_treat_inline_math_as_a_noun_when_counting_tens
+    skip 'MeCab が無い環境では名詞の判定をしない' unless VivlioStarter::CLI::Lint::MazegakiScanner.available?
+
+    assert_empty ten_labels("正の整数 $x$、$y$、$z$、$w$ は存在しない。\n")
+    assert_equal 1, ten_labels("ここで、$x$ は、正なので、明らかに、成り立つ。\n").size, '数式の隣でも、名詞に挟まれなければ数える'
   end
 
   # 上流と同じく、見出し・表・引用・画像の代替テキスト・複数行の HTML コメントは数えない
@@ -1525,10 +1551,13 @@ class TestProseChecker < Minitest::Test
   def test_should_allow_spaces_required_by_notation
     assert_empty bracket_labels("## GoF（四人組） @Gang-of-Four\n")
     assert_empty bracket_labels("**<br>賞を渡した人（右） **\n")
+    assert_empty bracket_labels("** 船までの距離を測る（復元案） @ship-distance **\n"), '図の題のラベルの手前（改善案 #205）'
+    assert_empty bracket_labels("** ステヴィンの「数珠の輪」 @stevin **\n")
     assert_empty bracket_labels("本文です。<!-- メモ「題」 の残り -->\n")
     assert_empty bracket_labels("<!--\nメモ「題」 の残り\n-->\n")
     refute_empty bracket_labels("本文（補足） **太字**です。\n")
     refute_empty bracket_labels("## 題（補足） つづき\n")
+    refute_empty bracket_labels("本文（補足） @label のあとに続く文です。\n"), '閉じの ** が無ければ題ではない'
   end
 
   # 「かもしれない」の「ない」は否定ではない

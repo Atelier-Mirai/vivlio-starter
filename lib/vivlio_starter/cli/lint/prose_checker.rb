@@ -680,11 +680,13 @@ module VivlioStarter
         # 和文としての長さ。インラインコード・丸かっこの中・欧文は、読む負担が字数に
         # 比例しないので数えない。退避済みの目印（`long-parenthetical` の経路）と、
         # 生のバッククォート（`sentence-length` の経路）の両方を落とす。
+        # 数式の代わりに置いた字（NotationGuard::MATH_STAND_IN）も、欧文と同じく数えない（改善案 #207）
         def japanese_length(part)
           part.gsub(/#{Masking::CODE_SPAN_PLACEHOLDER_PREFIX}\d+__/, '')
               .gsub(Masking::INLINE_CODE_SPAN, '')
               .gsub(PARENTHETICAL, '')
               .gsub(LATIN_RUN, '')
+              .delete(NotationGuard::MATH_STAND_IN)
               .length
         end
         private_class_method :japanese_length
@@ -854,9 +856,19 @@ module VivlioStarter
 
             before = morphemes[index - 1]
             after  = morphemes[index + 1]
-            start if before&.last == '名詞' && after&.last == '名詞'
+            start if noun_like?(sentence, before) && noun_like?(sentence, after)
           end.to_set
         end
+
+        # 数式の代わりに置いた字（`少年時代 $\frac{x}{6}$、ひげが…`）は、数や式を名指す名詞として扱う
+        # （改善案 #207）。MeCab は記号と読むので、名詞として扱わないと数式を並べた読点まで数えてしまう
+        def noun_like?(sentence, morpheme)
+          return false unless morpheme
+
+          start, finish, pos = morpheme
+          pos == '名詞' || sentence[start...finish] == NotationGuard::MATH_STAND_IN
+        end
+        private_class_method :noun_like?
         private_class_method :noun_sandwiched_tens
 
         # --- かっこの隣の空白 -------------------------------------------------
@@ -881,9 +893,10 @@ module VivlioStarter
 
         BRACKET_SPACE = /[ \t　]+/
 
-        # 空白の後ろがこれなら、記法が求める空白。行末の強調の閉じと、見出しの行では末尾のラベル
+        # 空白の後ろがこれなら、記法が求める空白。行末の強調の閉じと、見出しの行では末尾のラベル。
+        # 図・表の題（`** 題（右） @label **`）は、ラベルの後ろに閉じの `**` が続く（改善案 #205）
         HEADING_LINE         = /\A {0,3}\#{1,6}[ \t]/
-        BRACKET_LINE_TAIL    = /\A[*_~]+[ \t]*\z/
+        BRACKET_LINE_TAIL    = /\A(?:@[-\w]+[ \t]*)?[*_~]+[ \t]*\z/
         BRACKET_HEADING_TAIL = /\A(?:[*_~]+|@[-\w]+)[ \t]*\z/
 
         # インラインコードを埋める文字。私用領域の 1 文字なので原稿には現れず、
@@ -1145,10 +1158,16 @@ module VivlioStarter
           prose_lines(text).flat_map do |lineno, line|
             next [] if line.match?(QUOTE_LINE)
 
-            body = blank_quotes(Masking.protect_code(line).first)
+            # 指摘の場所は引用を空けた行で探し、除外リストとは元の行で照らす（改善案 #208）。
+            # 空けた行で照らすと、`『算術』そのものに残っているかもしれない` のように、かぎかっこを
+            # 含めて書いた除外の言い回しが一致しない。blank_quotes は長さを変えないので、位置はそのまま使える
+            protected_line = Masking.protect_code(line).first
+            body = blank_quotes(protected_line)
             WEAK_PHRASES.filter_map do |pattern, name|
               hits = body.to_enum(:scan, pattern).map { ::Regexp.last_match }
-              next if hits.all? { allowed_at?(body, it.begin(0), it.end(0), allowlist) || it.post_match.match?(REPORTED_TAIL) }
+              next if hits.all? do
+                allowed_at?(protected_line, it.begin(0), it.end(0), allowlist) || it.post_match.match?(REPORTED_TAIL)
+              end
 
               Finding.new(line: lineno, rule: WEAK_PHRASE_RULE,
                           label: "「#{name}」は弱い表現です（言い切れるなら言い切る）")
