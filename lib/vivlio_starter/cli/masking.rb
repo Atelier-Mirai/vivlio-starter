@@ -7,7 +7,7 @@
 #   Markdown のコード領域（フェンス／インライン）解釈の「唯一の実装」。
 #   索引・校正・メトリクス・画像パス検証など横断的に必要となる
 #   「コードブロックを処理対象から外す」ニーズを、ただ一つの状態機械に集約する。
-#   同じく処理対象から外す URL の範囲（URL）もここに置く。
+#   同じく処理対象から外す URL の範囲（URL）と、複数行の HTML コメント（blank_comment_blocks）もここに置く。
 #
 # なぜ状態機械なのか:
 #   素朴な /```...```/ の対消しや単純トグルは、地の文に現れるインライン ```
@@ -255,6 +255,45 @@ module VivlioStarter
         map.concat((pos...line.size).to_a)
         [plain, map]
       end
+
+      # --- (e) 複数行の HTML コメント -------------------------------------------
+
+      # 複数行にわたる HTML コメント（章末の執筆メモなど）。紙面に出ないので、校正もスペルチェックも
+      # 中を見ない（改善案 #204）。1 行で閉じるコメント（`<!-- no-lint -->` などの指示・`<!-- vs-lead-start -->`
+      # などの目印）は含めない。抑止の判定が使う
+      COMMENT_BLOCK = /<!--(?:(?!-->).)*\n.*?-->/m
+
+      # 複数行の HTML コメントを空白にしたテキスト。行数と、各行の文字の位置は保つ。
+      # コード（フェンス・インラインコード）の中の `<!--` `-->` は、コメントの開き・閉じと見ない。
+      # 書き方を説明する原稿が `` `<!--` `` と書くと、その先の本文までがコメントになるため
+      def blank_comment_blocks(text)
+        comment_block_ranges(text).reduce(text.dup) do |blanked, range|
+          blanked[range] = text[range].gsub(/[^\n]/, ' ')
+          blanked
+        end
+      end
+
+      # 複数行の HTML コメントがかかる行の番号（1 始まり）。`<!--` の行と `-->` の行も含める。
+      # 原稿を書き換える --fix が、コメントにかかる行を丸ごと直さないために使う
+      # （空白にした写しでは、元の行のどこまでがコメントかを行の単位で返せない）
+      def comment_block_lines(text)
+        comment_block_ranges(text).each_with_object(Set.new) do |range, lines|
+          first = text[0...range.begin].count("\n") + 1
+          last  = first + text[range].count("\n")
+          lines.merge(first..last)
+        end
+      end
+
+      # コードを同じ長さの空白に伏せた写しの上で、コメントの範囲（文字の位置）を探す
+      def comment_block_ranges(text)
+        return [] unless text.include?('<!--')
+
+        masked = +''
+        scan_lines(text) { |line, _lineno, in_code| masked << (in_code ? line.gsub(/[^\n]/, ' ') : line) }
+        masked = masked.gsub(INLINE_CODE_SPAN_IN_LINE) { ' ' * it.length }
+        masked.to_enum(:scan, COMMENT_BLOCK).map { Regexp.last_match.then { it.begin(0)...it.end(0) } }
+      end
+      private_class_method :comment_block_ranges
 
       # --- 内部: 行単位の状態機械 -------------------------------------------
 

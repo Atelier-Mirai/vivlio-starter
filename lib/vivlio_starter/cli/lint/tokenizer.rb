@@ -27,6 +27,9 @@ module VivlioStarter
           # 行数は保存されるため、以降の行番号は原稿のものと一致したままになる。
           # 出典の囲み（`:::{.references}`）の中は残す。英語の題や人名の綴りは点検したい（改善案 #196）
           content = NotationGuard.strip_notation(content, keep_sources: true)
+          # 複数行の HTML コメント（章末の執筆メモなど）の中は見ない。紙面に出ず、出典の誌名や略語を
+          # 書き留めることが多い（改善案 #204）。1 行の指示（`<!-- no-lint -->`）は残すので、抑止は今までどおり効く
+          content = Masking.blank_comment_blocks(content)
 
           tokens           = []
           in_frontmatter   = false

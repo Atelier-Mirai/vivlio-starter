@@ -218,6 +218,30 @@ class TestProseChecker < Minitest::Test
     assert_equal "{子ども|こども}たちと子供の話をします。\n", fixed
   end
 
+  # 複数行の HTML コメント（章末の執筆メモ）の中は、どの規則でも見ない（改善案 #204）。
+  # 区切り線を setext 見出しと取らず、句点の無い箇条書きを一文とみなさない。本文の指摘は今までどおり
+  def test_should_not_check_inside_multiline_comments
+    memo = <<~MD
+      <!--
+      ================================================================
+      確認事項（執筆メモ。紙面には出さない）
+      [ ] ベルヌーイ兄弟は1つの記事にする
+      [ ] 子どもの頃の逸話は、出典を確かめてから#{'あ' * 200}書く
+      -->
+    MD
+
+    assert_empty check("本文です。\n\n#{memo}"), 'メモの中は指摘しない'
+    assert_equal [3], check("本文です。\n\n子どもの話をします。\n\n#{memo}").map(&:line),
+                 '本文の指摘は残り、行番号も変わらない'
+  end
+
+  # --fix もコメントの中を書き換えない。`<!--` と `-->` の行も直さない（行の単位で外す）
+  def test_should_not_fix_inside_multiline_comments
+    body = "子どもの話をします。\n<!--\n子どもの頃のメモ\n-->\n"
+
+    assert_equal "子供の話をします。\n<!--\n子どもの頃のメモ\n-->\n", PC.fix_mazegaki(body)
+  end
+
   # 直すものが無ければ 1 文字も変えない（原稿の mtime を無用に動かさないため）
   def test_should_leave_clean_text_untouched
     body = "楕円の面積を求めます。\n"

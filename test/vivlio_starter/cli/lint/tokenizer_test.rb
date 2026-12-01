@@ -344,4 +344,12 @@ class TestTokenizer < Minitest::Test
 
     assert_equal [%w[books 3], %w[is 3], %w[prose 3]], tokens.map { |word, line| [word, line.to_s] }
   end
+
+  # 複数行の HTML コメント（章末の執筆メモ）の中は読まない。1 行の抑止の指示は今までどおり効く（改善案 #204）
+  def test_should_skip_multiline_comments
+    content = "Before\n<!--\nTohoku Tate SSS\n-->\n<!-- no-lint -->\nSkipped\nAfter\n"
+    tokens = T.tokenize(content)
+
+    assert_equal [['Before', 1], ['After', 7]], tokens
+  end
 end

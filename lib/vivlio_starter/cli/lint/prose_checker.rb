@@ -246,7 +246,10 @@ module VivlioStarter
         # @param ten_max [Integer, :off, nil] .textlintrc.yml の max-ten の max（読点の上限）
         def check(path, disabled_rules: [], allowlist: [], parenthetical_max: nil, sentence_max: nil, index_terms: [],
                   ten_max: nil)
-          text  = File.read(path, encoding: 'UTF-8')
+          # 複数行の HTML コメント（章末の執筆メモなど）は、どの規則でも見ない（改善案 #204）。
+          # 紙面に出ず、上流の textlint も検査しない。メモの中の区切り線 `====` を setext 見出しと取り、
+          # 句点を打たない箇条書きを一文とみなしていた。行数と位置は保つので、行番号はそのまま
+          text  = Masking.blank_comment_blocks(File.read(path, encoding: 'UTF-8'))
           rules = Array(disabled_rules).map(&:to_s)
           # 文体の規則は、出典の囲み（`:::{.references}`）を見ない（改善案 #196）。記法の誤読を見る規則と
           # 康煕部首（字の誤り。題を PDF から引き写すと紛れ込む）は、出典の中も見るので text を渡す
@@ -458,7 +461,7 @@ module VivlioStarter
         # `[[ruby-talk:00382] Re: …](URL)` の 2 件だけだった（2026-11-15）。
         def accidental_index_term_findings(text)
           labels = IndexMarkup.link_labels(text)
-          authored_prose_lines(blank_comment_blocks(text)).flat_map do |lineno, line|
+          authored_prose_lines(text).flat_map do |lineno, line|
             visible = line.gsub(/<!--.*?-->/) { ' ' * it.length }.gsub(Masking::KEYCAP) { "\u0001" * it.length }
             protected_line, = Masking.protect_code(visible)
             protected_line, = IndexMarkup.protect_math(protected_line)
@@ -757,7 +760,7 @@ module VivlioStarter
         # 上限は `.textlintrc.yml` の `max-ten.max` を読む（31 章の説明どおりの場所）。
         # `--fix` はしない（どこで文を切るかは著者が決めること）。
         def ten_findings(text, limit = TEN_MAX)
-          prose_paragraphs(NotationGuard.strip_notation(blank_comment_blocks(text))).flat_map do |paragraph|
+          prose_paragraphs(NotationGuard.strip_notation(text)).flat_map do |paragraph|
             next [] if paragraph[:text].match?(TEN_SKIPPED_BLOCK)
 
             # 画像は文に分ける前に伏せる（代替テキストの句点で画像が途中から切れ、伏せ損なう）
@@ -840,16 +843,6 @@ module VivlioStarter
         end
         private_class_method :blank_quotes
 
-        # 複数行にわたる HTML コメント（執筆メモなど）を空白にする。行数と位置は保つ。
-        # 上流は HTML を検査しないので、メモの中の読点を数えると指摘が増えるだけになる。
-        # 1 行のコメント（`<!-- no-lint -->` などの目印）は残す——抑止の判定が使う
-        COMMENT_BLOCK = /<!--(?:(?!-->).)*\n.*?-->/m
-
-        def blank_comment_blocks(text)
-          text.gsub(COMMENT_BLOCK) { it.gsub(/[^\n]/, ' ') }
-        end
-        private_class_method :blank_comment_blocks
-
         # 名詞と名詞に挟まれた読点の位置（括弧は飛ばして隣を見る）。MeCab が無ければ空。
         def noun_sandwiched_tens(sentence)
           return Set.new unless MazegakiScanner.available?
@@ -913,7 +906,7 @@ module VivlioStarter
         # 記法が求める空白も見ない（改善案 #196）。見出しのラベル（`## 題（補足） @label`）の手前と、
         # 行末の強調の閉じ（`** …（右） **`）の手前。HTML コメント（紙面に出ないメモ）の中も見ない。
         def bracket_space_findings(text)
-          prose_lines(blank_comment_blocks(text)).flat_map do |lineno, line|
+          prose_lines(text).flat_map do |lineno, line|
             original = line.chomp
             masked   = original.gsub(Masking::INLINE_CODE_SPAN) { BRACKET_CODE_MARK * it.length }
                                .gsub(/<!--.*?-->/) { BRACKET_CODE_MARK * it.length }
@@ -1592,10 +1585,14 @@ module VivlioStarter
         # 独自ルールも同じ指示に従わないと、著者から見て「同じコメントが片方にしか効かない」
         # という不可解な振る舞いになる。校正について書いた章は自らの例文が指摘されるため、
         # 抑止の手段は実際に要る。
+        #
+        # 複数行の HTML コメントにかかる行も落とす（改善案 #204）。check は入口でコメントを空白にするので
+        # ここでは何も落ちない。原稿をそのまま渡す --fix のためで、コメントの中のメモを書き換えない。
         def prose_lines(text)
           disabled  = false
           skip_next = false
           lines     = []
+          comments  = Masking.comment_block_lines(text)
 
           Masking.each_prose_line(text) do |line, lineno|
             case line
@@ -1603,7 +1600,7 @@ module VivlioStarter
             when DISABLE_RANGE_OPEN  then disabled  = true
             when DISABLE_RANGE_CLOSE then disabled  = false
             else
-              lines << [lineno, line] unless disabled || skip_next
+              lines << [lineno, line] unless disabled || skip_next || comments.include?(lineno)
               skip_next = false
             end
           end
