@@ -261,6 +261,25 @@ class TestProseChecker < Minitest::Test
     assert_equal 1, findings.first.line
   end
 
+  # 人物の言葉は見ない。引用（`>`）とカギかっこの中は、書き手が言い換えられない（改善案 #211）
+  def test_should_not_flag_ambiguous_comparison_in_quotations
+    quote = "> だが、あれと同じような頭は、百年たっても生まれないかもしれない。\n"
+    speech = "ラグランジュは「あれと同じような頭は。百年たっても生まれない」と嘆いた。\n"
+
+    assert_empty check(quote).select { it.rule == PC::AMBIGUOUS_RULE }
+    assert_empty check(speech).select { it.rule == PC::AMBIGUOUS_RULE }, 'かっこの中の句点で文が分かれても外す'
+    assert_equal [1], check("A は B と同じように速くない。\n").select { it.rule == PC::AMBIGUOUS_RULE }.map(&:line)
+  end
+
+  # 除外リストは、比較から否定までを覆う言い回しのときだけ効く。語句一つ（`と同じような`）では消えない
+  def test_should_allow_ambiguous_comparison_only_with_the_whole_construction
+    line = "だが、あれと同じような頭は、百年たっても生まれないかもしれない。\n"
+    whole = [/#{Regexp.escape('あれと同じような頭は、百年たっても生まれない')}/]
+
+    assert_empty check_with_allowlist(line, whole).select { it.rule == PC::AMBIGUOUS_RULE }
+    refute_empty check_with_allowlist(line, [/と同じような/]).select { it.rule == PC::AMBIGUOUS_RULE }
+  end
+
   # PC-11: `スレッド**と同様**に` は生の行では `と同様*` になって COMPARISON を
   # すり抜けていた。交ぜ書きと同じ穴で、こちらは取りこぼしだけが出る
   # （比較の型は構文なので、記号が紛れても誤検出は生まれない）。

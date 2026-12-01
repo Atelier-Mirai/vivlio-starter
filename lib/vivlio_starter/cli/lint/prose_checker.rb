@@ -257,7 +257,7 @@ module VivlioStarter
 
           findings = []
           findings.concat(mazegaki_findings(prose, allowlist)) unless rules.include?(MAZEGAKI_RULE)
-          findings.concat(ambiguous_findings(prose))           unless rules.include?(AMBIGUOUS_RULE)
+          findings.concat(ambiguous_findings(prose, allowlist)) unless rules.include?(AMBIGUOUS_RULE)
           findings.concat(indented_code_findings(text))        unless rules.include?(INDENTED_CODE_RULE)
           findings.concat(setext_findings(text))               unless rules.include?(SETEXT_RULE)
           findings.concat(multiple_chapter_heading_findings(text)) unless rules.include?(MULTIPLE_CHAPTER_HEADINGS_RULE)
@@ -294,9 +294,11 @@ module VivlioStarter
         #
         # allowlist は「この語句はこのままでよい」という語彙の宣言なので、**語句を指摘する
         # 規則**（交ぜ書き・康煕部首・空白・数の表記・スラッシュ・弱い表現）に効かせる。
-        # 文や記法を見る規則（二通りに読める対比・句点・文の長さ・字下げなど）には効かせない。
+        # 文や記法を見る規則（句点・文の長さ・字下げなど）には効かせない。
         # 一つの語句を書いても、文の組み立ての指摘は消えるべきでないため。
         # それらを外すときは `<!-- no-lint -->` か `lint.disabled_rules` を使う。
+        # 二通りに読める対比は、比較から否定までを覆う言い回しを書いたときだけ効かせる
+        # （語句一つでは消えない・改善案 #211・ambiguous_comparison）。
         def mazegaki_findings(text, allowlist = [])
           authored_prose_lines(text).flat_map do |lineno, line|
             protected_line, = protect_furigana(Masking.protect_code(line).first)
@@ -1486,8 +1488,13 @@ module VivlioStarter
         # 二通りに読める対比の指摘。
         # 段落単位で見るのは、段落内改行で折り返した文を 1 文として読むため
         # （本書の原稿は 1 文が複数行にまたがる）。
-        def ambiguous_findings(text)
-          prose_paragraphs(text).flat_map { findings_in_paragraph(it) }
+        #
+        # 人物の言葉は見ない（改善案 #211）。引用（`>`）の段落と、カギかっこの中は、書き手が言い換えられない
+        # （弱い表現の規則と同じ扱い）。除外リストに書いた言い回しが比較の表現を覆えば、指摘しない
+        def ambiguous_findings(text, allowlist = [])
+          prose_paragraphs(text).flat_map do |paragraph|
+            paragraph[:text].match?(QUOTE_LINE) ? [] : findings_in_paragraph(paragraph, allowlist)
+          end
         end
 
         # --- 自動修正（--fix） ------------------------------------------------
@@ -1677,13 +1684,16 @@ module VivlioStarter
         private_class_method :prose_paragraphs
 
         # 段落を文へ分け、比較 → 否定の順で現れる文を指摘にする。
-        def findings_in_paragraph(paragraph)
+        # カギかっこは段落で空けてから文へ分ける（かっこの中の句点で、開きと閉じが別の文に分かれる）。
+        # 空けても長さは変わらないので、元の文と同じ位置で照らせる
+        def findings_in_paragraph(paragraph, allowlist = [])
+          visible = blank_quotes(paragraph[:text])
           offset = 0
 
           paragraph[:text].split(SENTENCE_BREAK).filter_map do |sentence|
             start = offset
             offset += sentence.length
-            comparison = ambiguous_comparison(sentence)
+            comparison = ambiguous_comparison(visible[start, sentence.length], sentence, allowlist)
             next unless comparison
 
             Finding.new(line: line_at(paragraph, start), rule: AMBIGUOUS_RULE,
@@ -1693,18 +1703,18 @@ module VivlioStarter
         private_class_method :findings_in_paragraph
 
         # 文の中で「比較表現 → 否定」がこの順に現れれば、その比較表現を返す。
-        def ambiguous_comparison(sentence)
-          found = nil
+        # 探すのはカギかっこを空けた文（visible）、除外リストと照らすのは元の文（sentence）。
+        # 除外リストは、比較から否定までを覆うときだけ効かせる。`と同じように` の語句一つで、
+        # 本全体の対比の指摘が消えないようにするため（mazegaki_findings の説明のとおり、
+        # 文の組み立ての指摘は語句では消さない）
+        def ambiguous_comparison(visible, sentence, allowlist)
+          match = visible.to_enum(:scan, COMPARISON).map { Regexp.last_match }.find do
+            next false unless negative?(it.post_match)
 
-          sentence.scan(COMPARISON) do
-            match = Regexp.last_match
-            next unless negative?(sentence[match.end(0)..].to_s)
-
-            found = match[0]
-            break
+            negation_end = it.end(0) + (it.post_match.match(NEGATION)&.end(0) || 0)
+            !allowed_at?(sentence, it.begin(0), negation_end, allowlist)
           end
-
-          found
+          match&.[](0)
         end
         private_class_method :ambiguous_comparison
 
