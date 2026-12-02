@@ -316,6 +316,14 @@ ArrowLeft
 ArrowRight
 Spacebar
 
+# Project management（改善案 #214）
+WBS
+KPI
+ROI
+WIP
+PMBOK
+burndown
+
 # Misc
 NAND
 NOR
