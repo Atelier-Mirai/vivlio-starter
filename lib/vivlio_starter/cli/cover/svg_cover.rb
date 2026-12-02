@@ -160,7 +160,7 @@ module VivlioStarter
             '{{subtitle}}' => subtitle,
             '{{subtitle-scale}}' => fit_scale(subtitle, **SUBTITLE_STYLE),
             '{{author}}' => author,
-            '{{author-mark}}' => author.strip.empty? ? '' : '[著]',
+            '{{author-mark}}' => author.strip.empty? ? '' : Common::AUTHOR_MARK,
             '{{series}}' => Common::CONFIG.dig(:book, :series),
             '{{release}}' => Common::CONFIG.dig(:book, :release)
           }

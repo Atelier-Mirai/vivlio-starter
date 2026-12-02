@@ -125,11 +125,13 @@ module VivlioStarter
         release = fetch_config_value(:book, :release)
         subtitle_class = "subtitle subtitle--#{subtitle_style}"
 
+        # 著者は表紙と同じく「名前［著］」の並びにする。表紙や扉では名前の後ろに役割を添えるのが
+        # 一般的で、前に置くと同じ本の表紙と扉で並びが逆になっていた（改善案 #215）
         content = <<~MD
           <h1 class="book-title">#{title}</h1>
           #{%(<p class="#{subtitle_class}">#{subtitle}</p>) unless subtitle.empty?}
 
-          #{%(<p class="author"><span>[著]</span> #{author}</p>) unless author.empty?}
+          #{%(<p class="author">#{author} <span>#{Common::AUTHOR_MARK}</span></p>) unless author.empty?}
 
           #{%(<div class="publication-info">) unless series.empty? && release.empty?}
           #{%(    <p class="series">#{series}</p>) unless series.empty?}

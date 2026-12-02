@@ -203,6 +203,20 @@ module VivlioStarter
         end
       end
 
+      # 本扉の著者は、表紙（{{author}}{{author-mark}}）と同じく名前の後ろに役割の印を置く（改善案 #215）
+      def test_should_put_author_mark_after_author_on_titlepage
+        within_temp_dir do
+          config = YAML.load_file('config/book.yml')
+          config['book'] = config.fetch('book', {}).merge('author' => 'アトリヱ未來')
+          File.write('config/book.yml', config.to_yaml)
+          Common.reload_configuration!(silent: true)
+          capture_io { CreateCommands.execute_titlepage }
+
+          titlepage = File.read(File.join(Common::CACHE_DIR, '_titlepage.md'))
+          assert_includes titlepage, '<p class="author">アトリヱ未來 <span>[著]</span></p>'
+        end
+      end
+
       # _colophon.md が .cache/vs/ に生成されることを確認
       def test_colophon_generated_in_cache_dir
         within_temp_dir do

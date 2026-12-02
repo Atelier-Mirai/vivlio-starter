@@ -27,6 +27,8 @@ module VivlioStarter
       # --- 定数定義 ---
       # 定義リストの字下げした継続行の印（WORD JOINER）。前処理が置いて後処理が読むので、値を 1 つにする
       DEFINITION_CONTINUATION_MARK = "\u2060"
+      # 著者名の後ろに添える役割の印。表紙（{{author-mark}}）と本扉で同じ文字・同じ並び（名前［著］）にするので、値を 1 つにする（改善案 #215）
+      AUTHOR_MARK = '[著]'
 
       REQUIRED_YAML_FILES = %w[
         config/book.yml config/catalog.yml config/page_presets.yml
