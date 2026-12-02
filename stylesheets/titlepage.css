@@ -18,6 +18,7 @@ body.titlepage {
     break-before: auto;
     page-break-before: auto; /* Kindle KFX 向け legacy 併記 */
     display: grid;
+    container-type: inline-size; /* 副題が扉の幅（cqi）から字の大きさを決める（改善案 #216） */
     grid-template-rows: auto auto auto 1fr auto; /* タイトル、副題、著者、空白、出版情報 */
     row-gap: 1.5rem;               /* 行間のスペース */
     width: 100%;
@@ -93,7 +94,15 @@ h2 {
     grid-row: 2; /* Grid の2行目に配置 */
 
     /* typography */
-    font-size: clamp(1.5rem, 3vw, 2rem); /* レスポンシブ */
+    font-size: clamp(1.5rem, 3vw, 2rem); /* レスポンシブ（cqi を読めない Kindle などはこの大きさ） */
+    /* 長い副題は、扉の幅に一行で収まるまで小さくする（改善案 #216）。--subtitle-em は vs が書く
+       副題の字幅（em）。扉の幅（100cqi）を字幅で割った大きさを、上の大きさを上限、本文の大きさを
+       下限として使う。--subtitle-em が無ければ割った値が大きくなり、上の大きさのまま */
+    font-size: clamp(
+        var(--base-font-size),
+        calc(100cqi / var(--subtitle-em, 1)),
+        clamp(1.5rem, 3vw, 2rem)
+    );
     font-style: italic;
     line-height: 1.5;
 
@@ -108,6 +117,24 @@ h2 {
 /* 副題の前後装飾（疑似要素） */
 .subtitle::before { content: var(--subtitle-prefix); }
 .subtitle::after  { content: var(--subtitle-suffix); }
+
+/* 本文の大きさでも一行に収まらない副題は、vs が二行に分ける。まとまりの幅を長いほうの行に
+   合わせて中央に置き、一行目を左、二行目を右に寄せる。前後の飾りは、vs が一行目の頭と
+   二行目の末尾に字として書く（Vivliostyle は、行をブロックにした副題の疑似要素を独立した行に
+   組むため。--subtitle-prefix・--subtitle-suffix は二行のときには効かない） */
+/* stylelint-disable-next-line selector-class-pattern */
+.subtitle--two-lines {
+    justify-self: center;
+    inline-size: fit-content;
+    max-inline-size: 100%;
+}
+
+.subtitle-line {
+    display: block;
+    text-align: start;
+}
+
+.subtitle-line:last-child { text-align: end; }
 
 /* ヘルパークラス: 波ダッシュで括る */
 /* stylelint-disable-next-line selector-class-pattern */
