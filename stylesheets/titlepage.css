@@ -20,6 +20,7 @@ body.titlepage {
     display: grid;
     container-type: inline-size; /* 副題が扉の幅（cqi）から字の大きさを決める（改善案 #216） */
     grid-template-rows: auto auto auto 1fr auto; /* タイトル、副題、著者、空白、出版情報 */
+    grid-template-columns: minmax(0, 1fr); /* 列の幅を扉の幅に固定する。二行の副題（max-content）に列を広げさせない */
     row-gap: 1.5rem;               /* 行間のスペース */
     width: 100%;
     min-block-size: 100vh;
@@ -95,19 +96,23 @@ h2 {
 
     /* typography */
     font-size: clamp(1.5rem, 3vw, 2rem); /* レスポンシブ（cqi を読めない Kindle などはこの大きさ） */
-    /* 長い副題は、扉の幅に一行で収まるまで小さくする（改善案 #216）。--subtitle-em は vs が書く
-       副題の字幅（em）。扉の幅（100cqi）を字幅で割った大きさを、上の大きさを上限、本文の大きさを
-       下限として使う。--subtitle-em が無ければ割った値が大きくなり、上の大きさのまま */
+    /* 長い副題は、副題の幅に一行で収まるまで小さくする（改善案 #216）。--subtitle-em は vs が書く
+       副題の字幅（em）。副題の幅を字幅で割った大きさを、上の大きさを上限、本文の大きさを下限として
+       使う。--subtitle-em が無ければ割った値が大きくなり、上の大きさのまま。
+       副題の幅は、扉の左右の余白（padding-inline: 5%）に収めず、版面の 99% を使う（改善案 #217）。
+       100cqi は版面の 90% なので、110cqi が版面の 99%（vs の SUBTITLE_WIDTH_RATIO と同じ値） */
     font-size: clamp(
         var(--base-font-size),
-        calc(100cqi / var(--subtitle-em, 1)),
+        calc(110cqi / var(--subtitle-em, 1)),
         clamp(1.5rem, 3vw, 2rem)
     );
     font-style: italic;
     line-height: 1.5;
 
     /* spacing */
-    margin: 0; /* row-gap で間隔を管理 */
+    margin-block: 0;        /* row-gap で間隔を管理 */
+    margin-inline: -5%;     /* 扉の左右の余白へ広げ、版面の 99%（110cqi）にする。Vivliostyle は margin の cqi を
+                               読まないので、副題の欄（100cqi）に対する百分率で書く */
 
     /* adornments (configurable) */
     --subtitle-prefix: ""; /* デフォルトは装飾なし */
@@ -125,8 +130,9 @@ h2 {
 /* stylelint-disable-next-line selector-class-pattern */
 .subtitle--two-lines {
     justify-self: center;
-    inline-size: fit-content;
-    max-inline-size: 100%;
+    inline-size: max-content; /* 長いほうの行の幅（fit-content は副題の欄の幅で頭打ちになる） */
+    max-inline-size: 110%;  /* 一行のときと同じ、版面の 99%（副題の欄の 110%） */
+    margin-inline: 0;       /* 中央に置くので、広げる余白は要らない */
 }
 
 .subtitle-line {

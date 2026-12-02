@@ -12,7 +12,7 @@
 #   - 著者の <br> はそこで二行に分ける
 #
 # テスト環境:
-#   - 一時ディレクトリの book.yml（A4・余白 26mm と 22mm・本文 10.5pt。扉の中身の幅は 145.8mm）
+#   - 一時ディレクトリの book.yml（A4・余白 26mm と 22mm・本文 10.5pt。副題に使う幅は版面 162mm の 99% で 160.4mm）
 # ================================================================
 
 require 'test_helper'
@@ -40,6 +40,16 @@ module VivlioStarter
 
           refute_includes html, 'subtitle--two-lines'
           assert_includes html, '--subtitle-em: 30.37'
+        end
+      end
+
+      # 副題には扉の左右の余白も使い、版面の 99% の幅で一行に収まるかを見る（改善案 #217）。
+      # 39 字＋飾り 2 字は、本文の大きさで 157.9mm。扉の余白の内側（145.8mm）には入らないが一行のまま
+      def test_should_measure_one_line_against_most_of_the_text_area
+        with_a4_book do
+          html = TitlepageSubtitle.html('あ' * 39, 'wave')
+
+          refute_includes html, 'subtitle--two-lines'
         end
       end
 

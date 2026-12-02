@@ -8,7 +8,7 @@
 #
 # 字の大きさを決める分担:
 #   - vs は副題の字幅を em で見積もり、`--subtitle-em` として扉の HTML に書く。
-#   - titlepage.css が、扉の幅（コンテナの単位 cqi）÷ `--subtitle-em` を、今の大きさを上限・
+#   - titlepage.css が、副題の幅（版面の 99%。コンテナの単位 cqi で書く）÷ `--subtitle-em` を、今の大きさを上限・
 #     本文の大きさを下限として字の大きさにする。扉の実際の幅は CSS が知っているので、
 #     判型と余白から幅を計算するのは「二行に分けるか」を決めるときだけでよい。
 #
@@ -29,8 +29,9 @@ module VivlioStarter
       # 前後の飾りの字（`subtitle_style`）。一行のときは titlepage.css の疑似要素が付け（著者が CSS で
       # 変えられる）、二行のときは vs が行の頭と末尾に字として書く。titlepage.css の値と同じにする
       DECORATIONS = { 'wave' => '～', 'bar' => '−', 'none' => '' }.freeze
-      # 扉の左右の余白（titlepage.css の `padding-inline: 5%`）を引いた残りの割合
-      TITLEPAGE_CONTENT_RATIO = 0.9
+      # 副題に使う幅の、版面の幅に対する割合。扉の左右の余白（titlepage.css の `padding-inline: 5%`）には
+      # 収めず、版面のほぼ全幅を使う（改善案 #217）。titlepage.css の 110cqi（= 版面の 0.9 × 110 / 100）と同じ値
+      SUBTITLE_WIDTH_RATIO = 0.99
       MM_PER_PT = 25.4 / 72
       # 二行に分けるときの切れ目。区切りの記号や空白の後ろで切り、行頭・行末の空白は落とす
       BREAK_AFTER = /──[\p{Zs}]*|[\p{Zs}]+|[、・]/
@@ -64,21 +65,21 @@ module VivlioStarter
         return [subtitle] if fits_one_line?(subtitle, style) || subtitle.match?(/<[^>]+>/)
         split_near_middle(subtitle)
       end
-      # 本文の大きさで、扉の幅に一行で収まるか。判型・余白・字の大きさが読めなければ収まるとみなし、
+      # 本文の大きさで、副題の幅に一行で収まるか。判型・余白・字の大きさが読めなければ収まるとみなし、
       # 今までどおり CSS の大きさだけに任せる
       def fits_one_line?(subtitle, style)
-        width_mm = content_width_mm
+        width_mm = subtitle_width_mm
         font_pt = Units.pt_value(Common::CONFIG.dig(:page, :base_font_size))
         return true unless width_mm && font_pt
         (em_width(subtitle) + (em_width(DECORATIONS.fetch(style, '')) * 2)) * SLACK * font_pt * MM_PER_PT <= width_mm
       end
-      # 本扉の中身の幅（mm）。版面の幅から、扉の左右の余白を引く
-      def content_width_mm
+      # 副題に使う幅（mm）。版面（用紙の幅から、のどと小口の余白を引いた幅）の 99%
+      def subtitle_width_mm
         page = Common::CONFIG.page.to_h
         width = Units.length_to_mm(Common.resolve_page_size(page).first)
         margins = page.values_at(:margin_inner, :margin_outer).map { Units.length_to_mm(it) }
         return nil if width.nil? || margins.any?(&:nil?)
-        (width - margins.sum) * TITLEPAGE_CONTENT_RATIO
+        (width - margins.sum) * SUBTITLE_WIDTH_RATIO
       end
       # 真ん中に近い区切りの後ろで二つに分ける。区切りが無ければ、真ん中の字の後ろで分ける
       def split_near_middle(text)
