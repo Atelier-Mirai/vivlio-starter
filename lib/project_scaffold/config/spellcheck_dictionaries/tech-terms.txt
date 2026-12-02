@@ -271,3 +271,23 @@ SoC
 
 # Naming Conventions
 kebab-case
+
+# Computing names, history, and tools（改善案 #218）
+PageRank
+Arduino
+ARGB
+libm
+modpow
+afplay
+aplay
+Monokai
+SUnit
+Patricia
+KMeans
+SOLIDUS
+ELIZA
+SHRDLU
+ETAOIN
+memex
+Xanadu
+Ponanza

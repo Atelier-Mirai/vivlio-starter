@@ -108,6 +108,33 @@ class TestLintFixInvariant < Minitest::Test
     end
   end
 
+  # 改善案 #219。16 進数（`0x60`）・ポーカーの役の「フラッシュ」・「ポリモーフィズム」「ポリモルフィズム」は
+  # 指摘しない。寸法の `1920x1080` と `10x20` は、今までどおり掛け算の記号を勧める
+  def test_tech_word_leaves_hex_literals_flush_and_polymorphism_alone
+    skip 'textlint が見つかりません（この検査は実物の textlint が要る）' unless textlint_available?
+
+    Dir.mktmpdir do |dir|
+      FileUtils.cp_r(File.join(REPO, 'lib/project_scaffold/config'), File.join(dir, 'config'))
+      FileUtils.mkdir_p(File.join(dir, 'contents'))
+      File.write(File.join(dir, 'contents', '98-fixture.md'), <<~MD)
+        # 技術用語
+
+        「ア」と「あ」の文字コードの差はちょうど0x60（96）で、65（16進数で0x41）に対応しています。
+
+        画面の大きさは1920x1080で、10x20の升目に分けます。
+
+        ストレートとフラッシュは、同じ数字が2枚もそろっていません。ストレートフラッシュは強い役です。
+
+        この仕組みを「多態性（ポリモーフィズム）」と呼びます。ポリモルフィズムとも書きます。
+      MD
+
+      out, = Open3.capture3(RbConfig.ruby, '-I', File.join(REPO, 'lib'), File.join(REPO, 'bin/vs'), 'lint', '98', chdir: dir)
+      labels = out.lines.grep(/\[spellcheck-tech-word\]/).map { it.strip.sub(/\A\d+件\s+/, '') }
+
+      assert_equal ['[spellcheck-tech-word] 0x1 => 0×1', '[spellcheck-tech-word] 0x2 => 0×2'], labels.sort
+    end
+  end
+
   # 改善案 #196。実物の textlint で、引用・出典・リードに当たらず、地の文の本物には当たることを見る。
   # 見本の原稿（before.md）は「です・ます」が混じるので、文体の混在は別の原稿で確かめる
   def test_analysis_reads_quotes_references_and_leads_apart_from_the_body
