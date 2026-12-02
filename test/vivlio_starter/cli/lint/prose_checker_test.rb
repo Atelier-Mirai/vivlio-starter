@@ -726,6 +726,32 @@ class TestProseChecker < Minitest::Test
     assert_empty bracket_labels("`（ a ）` と書きます。\n")
   end
 
+  # 本で「このまま」と決めた空白は textlint_allowlist の語で黙らせる。覆わない空白は今までどおり指摘する（改善案 #220）
+  def test_should_silence_bracket_spaces_listed_in_the_allowlist
+    body = "表のマス数は（a の長さ + 1） × （b の長さ + 1）です。\n" \
+           "- 「円積問題は不可能」　（正しい）\n" \
+           "これは 「解釈」の誤りです。\n"
+    allowlist = ['/） × （/', '/」　（/'].filter_map { PC.compile_allowlist_entry(it) }
+    found = check_with_allowlist(body, allowlist).select { it.rule == PC::BRACKET_SPACE_RULE }
+
+    assert_equal [3], found.map(&:line)
+  end
+
+  # 閉じかっこと URL の間（出典・脚注の題と URL の区切り）と、見出しの番号・全角で区切ったラベルの後ろは
+  # どの本でも誤りにならない（改善案 #220）。半角で区切った見出しの語と、開きかっこの後ろの URL は指摘する
+  def test_should_allow_space_before_url_and_after_heading_number_or_label
+    assert_empty bracket_labels("- 国立天文台「1月1日はどうやって決まったの」　https://www.nao.ac.jp/faq/\n")
+    assert_empty bracket_labels("[^note]: 「クムドールの剣」 https://ja.wikipedia.org/wiki/x\n")
+    assert_empty bracket_labels("参照（公式） <https://example.com/>\n")
+    assert_empty bracket_labels("### B.2 「超越数である」を式で書き直す\n")
+    assert_empty bracket_labels("## 第3章 「動く」とは\n")
+    assert_empty bracket_labels("## コラム　「動いた」は「正しい」ではない\n")
+    refute_empty bracket_labels("## 使い方 「vs lint」の出力\n")
+    refute_empty bracket_labels("## 題（補足）　つづき\n")
+    refute_empty bracket_labels("出典は「 https://example.com/ 」です。\n")
+    refute_empty bracket_labels("コラム　「動いた」は地の文では指摘する。\n")
+  end
+
   def test_should_respect_disabled_rules_for_space_around_brackets
     assert_empty bracket_labels("ここで 「引用」と書く。\n", disabled_rules: ['space-around-brackets'])
   end

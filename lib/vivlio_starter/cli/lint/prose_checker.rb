@@ -264,7 +264,7 @@ module VivlioStarter
           findings.concat(slash_findings(prose, allowlist))    unless rules.include?(SLASH_RULE)
           findings.concat(accidental_emphasis_findings(text))  unless rules.include?(ACCIDENTAL_EMPHASIS_RULE)
           findings.concat(accidental_index_term_findings(text)) unless rules.include?(ACCIDENTAL_INDEX_TERM_RULE)
-          findings.concat(bracket_space_findings(prose))       unless rules.include?(BRACKET_SPACE_RULE)
+          findings.concat(bracket_space_findings(prose, allowlist)) unless rules.include?(BRACKET_SPACE_RULE)
           findings.concat(missing_period_findings(text))       unless rules.include?(MISSING_PERIOD_RULE)
           unless rules.include?(LONG_PARENTHETICAL_RULE) || parenthetical_max == :off
             findings.concat(long_parenthetical_findings(text, parenthetical_max || PARENTHETICAL_MAX))
@@ -895,6 +895,16 @@ module VivlioStarter
 
         BRACKET_SPACE = /[ \t　]+/
 
+        # 閉じかっこと URL の間の空白は、出典・脚注の題と URL の区切り
+        # （`- 国立天文台「…」　https://…`・`[^note]: 「題」 https://…`）。誤りになる書き方ではない（改善案 #220）
+        BRACKET_URL_AHEAD = %r{\A<?https?://}
+
+        # 見出しの先頭の番号やラベルと題の間の空白（`### B.2 「…」`・`## 第3章 「…」`・`## コラム　「…」`）。
+        # ラベルは全角の空きで区切ったものだけを許す——半角の `## 使い方 「vs lint」` は地の文と同じく指摘する（改善案 #220）
+        HEADING_LEAD_LABEL = /\A {0,3}\#{1,6}[ \t]+
+                              (?:(?:(?:[A-Za-z][.-]?)?\d+(?:[.-]\d+)*\.?|第[\d一二三四五六七八九十百]+[章節部])[ \t　]+
+                                |[^ \t　（）［］「」『』]{1,8}　+)/x
+
         # 空白の後ろがこれなら、記法が求める空白。行末の強調の閉じと、見出しの行では末尾のラベル。
         # 図・表の題（`** 題（右） @label **`）は、ラベルの後ろに閉じの `**` が続く（改善案 #205）
         HEADING_LINE         = /\A {0,3}\#{1,6}[ \t]/
@@ -920,12 +930,16 @@ module VivlioStarter
         # 空白を詰めるか区切り記号を足すかは文脈で決まるので、`--fix` しない。
         # 記法が求める空白も見ない（改善案 #196）。見出しのラベル（`## 題（補足） @label`）の手前と、
         # 行末の強調の閉じ（`** …（右） **`）の手前。HTML コメント（紙面に出ないメモ）の中も見ない。
-        def bracket_space_findings(text)
+        #
+        # 本で「このまま」と決めた空白（数式の `） × （`、対比の行の揃えの空き）は、他の規則と同じく
+        # config/textlint_allowlist.yml で黙らせる（改善案 #220）。no-lint は段落の他の検査まで止めてしまう。
+        def bracket_space_findings(text, allowlist = [])
           prose_lines(text).flat_map do |lineno, line|
             original = line.chomp
             masked   = original.gsub(Masking::INLINE_CODE_SPAN) { BRACKET_CODE_MARK * it.length }
                                .gsub(/<!--.*?-->/) { BRACKET_CODE_MARK * it.length }
-            bracket_spaces(masked).map do |start, finish|
+            bracket_spaces(masked).reject { |start, finish| allowed_at?(masked, start, finish, allowlist) }
+                                  .map do |start, finish|
               before = original[0...start][/\S{1,8}\z/]
               after  = original[finish..][/\A\S{1,8}/]
               Finding.new(line: lineno, rule: BRACKET_SPACE_RULE,
@@ -938,14 +952,18 @@ module VivlioStarter
         # 1 行から、指摘すべき空白を [開始, 終了] で拾う
         def bracket_spaces(line)
           prefix_end = line[BLOCK_PREFIX].length
+          label_end  = line[HEADING_LEAD_LABEL]&.length
           spaces = []
           line.to_enum(:scan, BRACKET_SPACE).each do
             matched = ::Regexp.last_match
-            next if matched.begin(0) < prefix_end
-            next if line[matched.end(0)..].match?(line.match?(HEADING_LINE) ? BRACKET_HEADING_TAIL : BRACKET_LINE_TAIL)
+            rest    = line[matched.end(0)..]
+            next if matched.begin(0) < prefix_end || matched.end(0) == label_end
+            next if rest.match?(line.match?(HEADING_LINE) ? BRACKET_HEADING_TAIL : BRACKET_LINE_TAIL)
 
             left  = matched.begin(0).positive? ? line[matched.begin(0) - 1] : nil
             right = line[matched.end(0)]
+            next if CLOSING_BRACKETS.include?(left) && rest.match?(BRACKET_URL_AHEAD)
+
             spaces << [matched.begin(0), matched.end(0)] if bracket_space?(left, right)
           end
           spaces
