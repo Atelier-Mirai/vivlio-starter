@@ -491,11 +491,40 @@ module VivlioStarter
 
         def suppressed? = Common.truthy?(ENV.fetch(SUPPRESS_ENV, nil))
 
-        # 開くべき PDF ファイルのパスを決定する
+        # 開くべき PDF ファイルのパスを決定する。
+        # 分冊の本では、巻の id（vs build vol1 と同じ語）でその巻の PDF を開く。省いたときは合本と
+        # 各巻の PDF のうち最後に組んだものを開く——巻だけを組む本では合本の PDF が無いので、
+        # 合本だけを探すと vs build vol1 の直後の vs open が見つからずに止まる
         def resolve_pdf_path
-          return select_preferred_pdf if explicit_path.nil? || explicit_path.to_s.strip.empty?
+          target = explicit_path.to_s.strip
+          volumes = Build::Volumes.enabled?
+          return (volumes && newest_volume_pdf) || select_preferred_pdf if target.empty?
 
-          resolve_explicit_path(explicit_path.to_s.strip)
+          volume = Build::Volumes.find(target) if volumes && !File.exist?(target) && !File.exist?("#{target}.pdf")
+          return volume_pdf(volume) if volume
+
+          resolve_explicit_path(target)
+        end
+
+        # 巻の PDF（圧縮版と通常版のうち新しいほう）。まだ組んでいなければ組み方を添えて止める
+        def volume_pdf(volume)
+          found = Build::Volumes.with_selection(volume) { existing_output_pdfs }.max_by { safe_mtime(it) }
+          return found if found
+
+          Common.log_error("#{volume.name}（#{volume.id}）の PDF がまだありません",
+                           detail: "vs build #{volume.id} で組んでから、vs open #{volume.id} で開いてください。")
+          exit(1)
+        end
+
+        # 合本と各巻の PDF のうち、最後に組んだもの。どれも無ければ nil
+        def newest_volume_pdf
+          [:combined, *Build::Volumes.list].flat_map { |selection| Build::Volumes.with_selection(selection) { existing_output_pdfs } }
+                                          .max_by { safe_mtime(it) }
+        end
+
+        # 今の巻の選択での出力 PDF（圧縮版・通常版）のうち、あるもの
+        def existing_output_pdfs
+          [Common.generate_compressed_pdf_filename('pdf'), Common.generate_output_filename('pdf')].select { File.exist?(it) }
         end
 
         # 明示指定されたファイル名からパスを解決する
