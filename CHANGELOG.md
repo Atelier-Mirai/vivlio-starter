@@ -18,7 +18,7 @@
 - 表紙のテーマ名にハイフンを使えるようにした（`cover: my-floral`）。
 ```
 
-## [Unreleased]
+## [1.1.0] - 2026-12-03
 
 ### Added
 - 字に色を付ける記法を足した。`[文字]{.red}` はテーマ色の 12 色（`yellow`〜`lime`）と本のテーマ色 `theme`、`[文字]{color=#3a9d5d}` は CSS の色の名前・`#rrggbb` で書く。表のセル・囲みの中でも使え、Kindle でも同じ色になる（`inline-color-mark-spec.md`）。
