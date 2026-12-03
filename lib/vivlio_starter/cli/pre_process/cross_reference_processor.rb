@@ -806,6 +806,11 @@ module VivlioStarter
           PAGED_WITH_SPACES = /([ \t]*)#{PAGED_REFERENCE_PATTERN}([ \t]*)/
           REFERENCE_WITH_SPACES = /([ \t]*)#{REFERENCE_PATTERN}([ \t]*)/
 
+          # ページ番号を添えるリンクの開始タグ（class の値の閉じの " の手前まで）と、括弧を数えないコード
+          # （mark_paged_links_in_parens）。コードはこの段ではまだ `…` のまま、HTML で書いたものは <code>
+          PAGED_LINK_CLASS = /<a href="[^"]*" class="cross-ref-link pageref[^"]*/
+          CODE_SPAN = %r{`+[^`]*`+|<code[^>]*>.*?</code>}
+
           # 「前の章 @ch-x」のように、隣の章を指す言葉の直後の参照（chapter-reference-spec.md §2.10）
           ADJACENT_CHAPTER_WORD = /(前の章|前章|次の章|次章)\s*\z/
 
@@ -890,9 +895,26 @@ module VivlioStarter
           end
 
           def replace_in_line(line, line_num)
-            line.split(%r{(<code[^>]*>.*?</code>)}).map do |part|
+            replaced = line.split(%r{(<code[^>]*>.*?</code>)}).map do |part|
               part.start_with?('<code') ? part : replace_outside_code(part, line_num)
             end.join
+            mark_paged_links_in_parens(replaced)
+          end
+
+          # 全角の括弧の中に置いた @pageref・@chapref のリンクに in-parens を足す（改善案 #226）。
+          # CSS はページ番号を「（p.N）」で添えるので、括弧の中では「（第7章「ビルド」（p.N））」と
+          # 二重になる。in-parens のときは括弧で包まずに添える（components.css）。
+          # 括弧で参照を添えるのは自然な書き方なので、原稿を書き直させず組む側で直す。
+          # 括弧の中かは、参照より前に開いて閉じていない「（」があるかで決める。原稿の段落は 1 行なので、
+          # 行の頭から数えれば段落の中の括弧になる。リンクの置き換えはコードと除外スパンで行を切って行うので、
+          # 置き換えた後の行で数える（括弧を開いた後にコードがあっても、括弧の中と読める）。
+          # コードの中の字は数えない。半角の ( は英字の補足やコードの引数に使うので数えない。
+          def mark_paged_links_in_parens(line)
+            line.gsub(PAGED_LINK_CLASS) do
+              match = Regexp.last_match
+              prose = match.pre_match.gsub(CODE_SPAN, '')
+              prose.count('（') > prose.count('）') ? "#{match[0]} in-parens" : match[0]
+            end
           end
 
           # 除外スパン（インライン code・リンク/角括弧・裸 URL）は素通しし、

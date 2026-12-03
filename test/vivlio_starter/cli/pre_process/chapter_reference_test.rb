@@ -133,6 +133,30 @@ module VivlioStarter
         assert_includes content, 'class="cross-ref-link pageref frontmatter">「はじめに」</a>'
       end
 
+      # 全角の括弧の中の参照には in-parens を足し、CSS がページ番号を「（p.N）」で包まないようにする。
+      # 包むと「（第7章「ビルド」（p.N））」と括弧が二重になる（改善案 #226）
+      def test_should_mark_paged_reference_inside_fullwidth_parens
+        content = replace("`vs build` で組みます（@chapref:ch-build）。図は（@pageref:fig-flow）。\n")[:content]
+
+        assert_includes content, 'class="cross-ref-link pageref in-parens">第7章「ビルド」</a>'
+        assert_includes content, 'class="cross-ref-link pageref cross-ref-number in-parens">図 11-2</a>'
+      end
+
+      # 括弧を開いた後にインラインコードがあっても、括弧の中と読む。前書きへの参照は frontmatter と並べる
+      def test_should_mark_reference_after_code_inside_parens_and_keep_frontmatter
+        content = replace("（`vs new` の使い方は @chapref:ch-preface と @pageref:install）\n")[:content]
+
+        assert_includes content, 'class="cross-ref-link pageref frontmatter in-parens">「はじめに」</a>'
+        assert_includes content, 'class="cross-ref-link pageref in-parens">「インストール」</a>'
+      end
+
+      # 閉じた括弧の後ろ・半角の括弧の中・括弧の外は、今までどおり「（p.N）」を添える
+      def test_should_not_mark_reference_outside_fullwidth_parens
+        content = replace("（補足）の後は @chapref:ch-build、(@pageref:install) も同じ。\n")[:content]
+
+        refute_includes content, 'in-parens'
+      end
+
       def test_should_report_chapref_to_non_chapter_label
         result = replace("@chapref:install を参照。\n")
 
