@@ -48,7 +48,7 @@ book:
 # ======= プロジェクト情報 =======
 project:
   name: "vivlio_starter" # 出力ファイル名のベース
-  version: "1.0.0" # 書籍のバージョン（既定: 0.1.0）
+  version: "1.1.0" # 書籍のバージョン（既定: 0.1.0）
   include_version: true # true:  vivlio_starter_v1.0.0.pdf
                         # false: vivlio_starter.pdf
 
