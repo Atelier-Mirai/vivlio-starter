@@ -117,6 +117,8 @@ module VivlioStarter
             aokome]],
         [:list, :guaranteed, :target, %w[vs-li-marker vs-task-mark]],
         [:inline, :guaranteed, :contract, %w[vs-nobr vs-inline-image strong-heading]],
+        # 文字が URL そのもののリンク（後処理の mark_url_links!・master の改善案 #192）
+        [:inline, :guaranteed, :contract, %w[vs-url]],
         # 文字の色と蛍光ペン（inline-color-mark-spec.md）。色の名前は span では字の色、mark ではペンの色
         [:inline, :guaranteed, :contract,
          %w[vs-color vs-text-theme yellow orange red magenta purple indigo navy blue cyan teal green lime theme]],

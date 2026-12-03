@@ -36,6 +36,10 @@
 ## ビルド / 出力
 
 - [Low] **画像の width 属性自動補完**: `![](foo.png)` のように幅指定なしでも、実寸やクラス指定に応じて `width=100%` 等を自動補う（大判図をページ送りにせず収めるため）。
+- [Medium] **付録の節の改ページを、本文とは別に指定する**: `page.section_pagebreak`（節（`##`）をページの先頭から始めるか）は、本文と付録に共通で掛かる。人物伝のように本文は節ごとにページを改めたいが、付録（参考文献・次に読む本・早見表など）は続けて組みたい、という本で選べない。lives-computing（A4・人物ごとに改ページ）の付録「次に読む本」は節が 4 つで、`true` で 7 ページ、`false` で 5 ページだった（2026-11-29、写しの本で付録だけを組んで比べた）。
+  - 設定の形の案: (a) `page.appendix_section_pagebreak: true | false`（未設定なら `section_pagebreak` に従う）。(b) `page.section_pagebreak` に表も許す（`{ chapters: true, appendix: false }`）。(c) 原稿ごとに指定する（前付けの項目や catalog.yml の印）。既存の本の book.yml が壊れないのは (a)。前書き・後書きにも節があるなら、同じ形で広げられるかを合わせて決める。
+  - 実装の手がかり: 付録の body には `appendix` のクラスが付く（`BodyClassInjector`）。`BookSettingsCss#section_pagebreak_rule` の打ち消しの規則を `body.appendix` に絞って出せば、付録だけに効く。付録は `theme.style` によらず `vs-header-simple` なので、章扉の保護（`chapter_frontispiece_guard_rule`）は要らない。`PageBreakNormalizer#breaking_h2_scope` も、ページの種類ごとに本文と付録の設定を見分ける形に直す（CSS と正規化の範囲を一致させる）。EPUB・Kindle の改ページ（legacy の `page-break-before`）も同じ範囲で打ち消す。
+  - 確かめ方: 付録を持つ本で、本文は節ごとに改ページしたまま、付録の節だけが続けて組まれること。`---` の直後の `##` の改ページ（`page-break-control-spec.md`）が、付録の中で消えずに残ること。
 - [Medium] **「表1＋背＋表4 を 1 枚にくるみ表紙」の形**: 入稿先の慣習でくるみ表紙を求められる場合も有るが、結合処理を伴う別機能になるため、現状は非対応。2.0 の段階 S8b で作る（`cover-spread-spec.md`。骨格だけ）。
 - [Low] **索引の重複除去の後、巻末だけを組み直して差し替える**: `dedup-rerender-skip-spec.md` §3 の案 B。先回り（案 A）が外れたときと初回のビルドでも、2 回目の組版の約 50 秒を巻末の 4 秒ほどにできる。索引のページ番号を文字で書き込み、差し替えたページへ本文からのリンクと宛先を付け直す必要がある。最終形を案 C とする三段の三段目にあたり、案 A を入れた後、外れる頻度を実際の執筆で見てから決める。進むときは、ノンブルの再現と差し替えのページ付けを小さな試作で確かめてから。
 

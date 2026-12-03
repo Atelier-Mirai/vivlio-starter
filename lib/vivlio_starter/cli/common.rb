@@ -735,17 +735,28 @@ module VivlioStarter
       end
       private_class_method :executable_file?, :windows?
 
+      # EXIF の向き（magick の %[orientation]）のうち、90 度回して見せるもの。
+      # スマートフォンの写真は、画素を縦に持ち、この指定で横に見せることが多い（改善案.md #194）
+      QUARTER_TURN_ORIENTATIONS = %w[LeftTop RightTop RightBottom LeftBottom].freeze
+
       # 画像の寸法（px）を magick identify で読む。読めない・0 以下なら nil。
       # 寸法を読む所はすべてここを通す（EPUB の縮小・見出し画像・showcase・テーマ画像）。
+      # EXIF の向きで 90 度回して見せる写真は、幅と高さを入れ替え、見える向きの寸法を返す。
+      # 派生画像は -auto-orient で画素を回して作るので、その寸法と一致する。
       # @param path [String]
       # @return [Array(Integer, Integer), nil] [幅, 高さ]
       def image_size(path)
         require 'open3'
-        out, status = Open3.capture2('magick', 'identify', '-format', '%w %h', path.to_s, err: File::NULL)
+        out, status = Open3.capture2('magick', 'identify', '-format', '%w %h %[orientation]', path.to_s,
+                                     err: File::NULL)
         return nil unless status.success?
 
-        width, height = out.split.map(&:to_i)
-        [width, height] if width.to_i.positive? && height.to_i.positive?
+        width, height, orientation = out.split
+        width = width.to_i
+        height = height.to_i
+        return nil unless width.positive? && height.positive?
+
+        QUARTER_TURN_ORIENTATIONS.include?(orientation) ? [height, width] : [width, height]
       rescue StandardError
         nil
       end

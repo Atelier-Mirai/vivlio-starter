@@ -273,7 +273,53 @@ module VivlioStarter
         end
       end
 
+      # EXIF の向きで 90 度回して見せる写真（画素は縦長、Orientation=6）は、画素を回して
+      # 横長の派生を作る。-strip が向きの指定を消すので、回さないと横倒しで組まれる（改善案.md #194）
+      def test_should_rotate_pixels_of_exif_oriented_photo
+        in_temp_project do
+          make_image('images/37-japanese/keyboard.jpg', '-size', '60x120', 'plasma:fractal')
+          add_exif_orientation('images/37-japanese/keyboard.jpg', 6)
+
+          assert_equal [120, 60], Common.image_size('images/37-japanese/keyboard.jpg'), '見える向きの寸法'
+
+          derived = Derived.prepare('images/37-japanese/keyboard.jpg')
+
+          # 画素を回さずに作っていた版の派生（同じ名前なら素材より新しいので使い回される）と別の名前
+          assert_equal '.cache/vs/derived/pdf/images/37-japanese/keyboard_upright.jpg', derived.path
+          assert_equal [120, 60], [derived.width, derived.height]
+          assert_equal '120 60 Undefined', `magick identify -format '%w %h %[orientation]' #{derived.path}`.strip
+        end
+      end
+
+      # 向きの指定のない写真は、今までどおりの名前と寸法
+      def test_should_keep_name_and_size_of_photo_without_exif_orientation
+        in_temp_project do
+          make_image('images/10-intro/tall.jpg', '-size', '60x120', 'plasma:fractal')
+
+          derived = Derived.prepare('images/10-intro/tall.jpg')
+
+          assert_equal [60, 120], Common.image_size('images/10-intro/tall.jpg')
+          assert_equal '.cache/vs/derived/pdf/images/10-intro/tall.jpg', derived.path
+          assert_equal [60, 120], [derived.width, derived.height]
+        end
+      end
+
       private
+
+      # JPEG に EXIF の向き（Orientation）だけを持つ APP1 を差し込む。magick は EXIF の無い
+      # 画像に向きを書き込めない（-orient が効かない）ので、区画を直に組む。
+      # APP1 は JFIF の APP0 の直後に置く
+      def add_exif_orientation(path, orientation)
+        data = File.binread(path)
+        raise "JFIF の APP0 で始まらない: #{path}" unless data.byteslice(0, 4) == "\xFF\xD8\xFF\xE0".b
+
+        # TIFF ヘッダ（ビッグエンディアン）・IFD の項目 1 つ（0x0112 Orientation, SHORT, 1 個）・次の IFD なし
+        tiff = ['MM', 42, 8, 1, 0x0112, 3, 1, orientation, 0, 0].pack('a2nNnnnNnnN')
+        exif = "Exif\0\0".b + tiff
+        segment = [0xFFE1, exif.bytesize + 2].pack('nn') + exif
+        app0_end = 4 + data.byteslice(4, 2).unpack1('n')
+        File.binwrite(path, data.byteslice(0, app0_end) + segment + data.byteslice(app0_end..))
+      end
 
       def in_temp_project(&)
         Dir.mktmpdir('vs-derived-image-') { Dir.chdir(it, &) }

@@ -149,7 +149,7 @@ module VivlioStarter
           edge = shrink_edge_for(src, flavor)
           return FileUtils.cp(src, dest) unless edge
 
-          shrunk = system('magick', src, '-resize', "#{edge}x#{edge}>", '-strip', dest,
+          shrunk = system('magick', src, '-auto-orient', '-resize', "#{edge}x#{edge}>", '-strip', dest,
                           out: File::NULL, err: File::NULL) && File.size?(dest)
           # 変換に失敗しても運ばないより運ぶほうがよい（画像が欠けるより重いほうがまし）
           FileUtils.cp(src, dest) unless shrunk

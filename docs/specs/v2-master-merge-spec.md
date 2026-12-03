@@ -10,8 +10,8 @@
 
 | 項目 | 決めたこと | 節 |
 | :--- | :--- | :--- |
-| 範囲 | master の `d273911d`（v1.0.2・前回の取り込みの合流点）から `03d2f68c` までの 98 コミット（計画を書いた後に #186〜#188 の 5 件、SM-10 の後に #189〜#191 の 6 件が加わった。#189〜#191 は r5 の前に SM-11 として取り込む。2026-11-29 ユーザー決定） | §1 |
-| 進め方 | master の途中のコミットを 11 回に分けてマージする（SM-1〜SM-11）。1 回のマージで 92 件を入れない | §2 |
+| 範囲 | master の `d273911d`（v1.0.2・前回の取り込みの合流点）から `03d2f68c` までの 98 コミット（計画を書いた後に #186〜#188 の 5 件、SM-10 の後に #189〜#191 の 6 件が加わった。#189〜#191 は r5 の前に SM-11 として取り込む。2026-11-29 ユーザー決定）。続けて、1.1.0 の公開（`579aa0cc`・v1.1.0）までの 55 コミット（#192〜#226）を SM-12〜SM-17 として取り込む（2026-12-03 ユーザー指示） | §1 |
+| 進め方 | master の途中のコミットを 17 回に分けてマージする（SM-1〜SM-17）。1 回のマージで 92 件を入れない | §2 |
 | 手で写すもの | 1.x の CSS 8 ファイルと `epub_builder.rb` の差分は、`v2` の対応するファイルへ手で写す | §3 |
 | 見出しの折り返し | `base/elements.css` の見出しの規則で一度だけ決める。作りごとの打ち消しは写さず、`v2` に今ある打ち消しも外す。本文の章の h3〜h6 も文節で折り返す（2026-11-28 ユーザー了承） | §4 |
 | 1.x に入れる修正の基準 | 2.0 の公開までは、master にも新しい記法と見た目の改善を入れてよい。基準は公開の後の 1.x の保守に当てる（2026-11-28 ユーザー了承。書き換えは SM-7） | §5 の 2・§7 |
@@ -64,6 +64,12 @@
 | SM-9 | `97728000` まで（21 件） | #177〜#185 | `simple-header.css`・`preface.css`・`image-header.css` の打ち消しは写さない。§4 の形で `base/elements.css` を直す | **変わる**（§4） |
 | SM-10 | `0d99b248` まで（5 件） | #186〜#188（#188 は巻を選んだ `vs preflight` が、ほかの巻の原稿を未登録と知らせる不具合の直し。`guards/orphan_file_check.rb` は `v2` で変えていないので衝突しない見込み） | `upgrade.rb` は `v2` の 1.x からの移行（S11a）と両方を残す。`BookCommentFixer` の古い文言が `v2` の雛形の book.yml にも当てはまるか（`v2` で直した・消したコメントか）を確かめる。`theme.frontispiece.*` の巻ごとの上書きは、`v2` のテーマの組み込みの機能（`theme-contract-spec.md` §3.4）で効くかを B4 で確かめる | B1 は変わらない。B4（分冊）は巻ごとの指定が無いので変わらない |
 | SM-11 | `03d2f68c` まで（6 件） | #189〜#191（スペルチェックの辞書にキーの名前・mermaid の図を実寸で組む・見出しの `<br>`・`<wbr>` を参照の字に出さない）。SM-10 の後、§6.2 の確かめの途中で加わり、r5 の前に取り込む（2026-11-29 ユーザー決定） | `chapter-common.css` の mermaid の説明のコメント → `parts/figure.css` | **変わる**（mermaid の図の大きさ） |
+| SM-12 | `04345149` まで（7 件） | #192〜#194（狭い列の URL の折り返し・#193 は見送りの記録だけ・EXIF の向き） | `layout-utils.css` の `a.vs-url` → `parts/layout.css`、後処理の `mark_url_links!` を段の表へ、`epub_builder.rb` の `-auto-orient` → `epub/workspace.rb`・`epub/images.rb`・`transforms/kindle/compose_pictures.rb` | 変わらない（本書の狭い列に URL のリンクと向き付きの写真が無い） |
+| SM-13 | `ae3d704e` まで（7 件） | #195〜#198（lint の辞書と規則の誤検出・引用とリードを文の規則から外す・`no-mix-dearu-desumasu` を包む） | `lint.rb` は v2 の規則の組（`Lint::Rulesets`）と合わせる | 変わらない |
+| SM-14 | `340cc697` まで（5 件） | #199・#200（書籍カードの書名と書誌を左にそろえる・前の段落と同じページに組む） | `components.css` の書籍カード → v2 の写した先 | **変わる**（書籍カード） |
+| SM-15 | `71b7c734` まで（16 件） | #201〜#214（辞書・廃止したオプションの案内・catalog.yml の upgrade・HTML コメントの中の lint・lint の誤検出） | `upgrade.rb` は v2 の 1.x からの移行と両方を残す | 変わらない見込み |
+| SM-16 | `f5dacaa6` まで（6 件） | #215〜#221（本扉の著者と副題・辞書・括弧の隣の空白・奥付の連絡先） | `titlepage.css` → v2 の扉の CSS、`TitlepageSubtitle` を v2 の扉の生成へ | **変わる**（本扉） |
+| SM-17 | `579aa0cc` まで（14 件） | `vs open` の巻の id・#222〜#226（前書きの align・h3 の直後の表・用語集の †・`.small` の行送り・括弧の中の参照）・原稿の加筆と詰め・版 1.1.0・release | `chapter-common.css`・`preface.css`・`table.css`・`components.css` → v2 の写した先 | **変わる**（原稿と紙面） |
 
 - 切れ目は、改善案のまとまりと、雛形の同期のコミットの直後に置いた。同期のコミットの前で切ると、雛形が原稿より古い状態のマージができる。
 - 回ごとに `lib/project_scaffold/` の衝突は、どちらの側でもよいので解いてから `ruby scripts/copy_to_scaffold.rb` で作り直す（`v2-migration-plan.md` §6.2）。`scaffolds/novel/` の共有部分は根への相対リンクなので、根の変更がそのまま届く。
@@ -334,3 +340,12 @@ B1〜B5 の比べと移行の予行は SM-10 の後（master `0d99b248`）に行
 4. **移行の予行**: 1.0.0 のタグの `vs new` で作った雛形の本（`scripts/v1_samples.rb` の plain）を、`scripts/v1_rehearsal.rb --v1-upgrade` で比べた。1.x の側は master `0d99b248` を `git archive` で取り出した木（入っている 1.1.0 の gem は master の先頭で `0d99b248` より新しかったので、台本に `--v1-dir` を足した。`549bf511`）。432 ページのうち違うのは p4〜p7 だけで、前書きの章リードが `lead_size` の大きさになった分（§5.4 の表の行）。移行と両方の組みの 🔴 は 0。
 5. **gem の大きさ**: 56.0 MB（r4 の時点は 57.2 MB）。`index/data/`（読みの辞書・ライセンス）と `lint/textlint_rules/` が gem に入ることを、gem の `metadata` の一覧で確かめた。
 6. 1 に含めた。
+
+### 8.13 SM-12（2026-12-03）
+
+- 技術書典の出品（12/3）の後、1.1.0 の公開（`579aa0cc`）までの 55 コミットを、SM-12〜SM-17 の 6 回に分けて取り込むことにした（ユーザーの指示）。§0・§2.1 の表に行を足した。
+- 衝突は `PLANNED.md`（両方の項目を残した）・`post_process.rb`（v2 の段の表のまま）と、v2 で消した `layout-utils.css`（本と雛形）・`epub_builder.rb`。
+- 狭い列の URL（#192）: 規則は `parts/layout.css` の最後に置いた（並べ方の部品の後ろ。横並べ・表の横の本文の列も同じ規則に並べる）。後処理の `mark_url_links!` は段の表の `split_kbd_combinations` の後（master と同じ位置）。`a.vs-url` を契約 HTML の保証に足した（`HtmlContract`・`theme-contract-spec.md` §2.4 の「行内」の行）。
+- EXIF の向き（#194）: `derived_image.rb`・`common.rb`・`resize.rb` は自動でマージされた。master が `epub_builder.rb` の 4 か所に足した `-auto-orient` は、v2 の `epub/workspace.rb`（運ぶ画像の縮小）・`epub/images.rb`（WebP と Kindle の変換）・`transforms/kindle/compose_pictures.rb`（並べた絵の合成）へ写した。
+- 雛形の画像の変更は無かった。
+- 確かめ: `rake test` 4757 件緑（SM-11 から +5 は、master から来たテストの定義の差と一致）。本書の全体を master（`04345149`）と v2 で組み、PDF は 284 ページのうち違うのが既知の 2 ページ（p4・p221）だけ。SM-11 の v2 と比べても、違うのはビルドの日付（p88）だけ。本書は `a.vs-url` が 22 本あるが、どれも全幅の本文の中で、狭い列には無い。Kindle の 847 要素の計算値も master と一致。ビルドの 🔴・🟡 は両方とも 0。

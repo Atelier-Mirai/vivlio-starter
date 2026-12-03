@@ -114,7 +114,7 @@ module VivlioStarter
                     ['-resize', "#{cell[:width]}x#{layout[:height]}^", '-gravity', 'center',
                      '-extent', "#{cell[:width]}x#{layout[:height]}", '+gravity']
                   end
-            cmd += ['(', cell[:source], '-background', 'white', '-flatten', *fit, ')',
+            cmd += ['(', cell[:source], '-auto-orient', '-background', 'white', '-flatten', *fit, ')',
                     '-geometry', "+#{cell[:x]}+0", '-composite']
           end
           cmd += ['-strip', '-quality', '90', dest]

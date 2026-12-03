@@ -322,3 +322,30 @@ figure.align-center {
   text-align: justify;
   text-indent: 1em;
 }
+
+/* -------------------------------------------------------------
+   狭い列の中の URL のリンク（改善案 #192・1.1.0）
+   ------------------------------------------------------------- */
+/* 狭い列の中のリンクは、URL の途中でも行の終わりで折り返す。
+   URL には `-` の後ろのほかに折り返せる位置がなく、半分の幅の列では丸ごと次の行へ送られて、
+   前の行の字間が大きく開く（実測: 図の横の本文の「公 開 し て い る サ イ ト （」）。
+   overflow-wrap: anywhere では直らない。anywhere が語の途中で折るのは、どこで折っても行から
+   はみ出すときだけで、次の行に収まる URL は今までどおり丸ごと送られる。
+   対象は文字が URL そのもののリンク（後処理 mark_url_links! が .vs-url を付ける）だけ。
+   `[Vivliostyle](https://…)` のような語のリンクは、行の終わりで語が割れるので含めない。
+   全幅の本文には掛けない（既存の本の折り返しとページ数が動く）。インラインコードも対象外
+   （コードの途中で折ると読み違えやすい）。
+   図の横の本文は、後処理が .img-text-body に包む場合と包まない場合があるので、
+   「図以外の子」の中のリンクを選ぶ。横並べ（parts/side-by-side.css）の列も同じ規則に並べる */
+.img-text > :not(img):not(figure) a.vs-url,
+.text-img > :not(img):not(figure) a.vs-url,
+.img-text2 > :not(img):not(figure) a.vs-url,
+.text2-img > :not(img):not(figure) a.vs-url,
+.img-text3 > :not(img):not(figure) a.vs-url,
+.text3-img > :not(img):not(figure) a.vs-url,
+.text-2dan a.vs-url,
+.side-by-side > * a.vs-url,
+.text-table-body a.vs-url,
+.table-text-body a.vs-url {
+  word-break: break-all;
+}

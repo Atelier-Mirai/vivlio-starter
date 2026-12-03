@@ -70,6 +70,10 @@ module VivlioStarter
         # `-trim` が透過を「絵の範囲」の手掛かりに使っており、潰してはならない。
         FLATTEN_OPTIONS = %w[-background white -alpha remove -alpha off].freeze
 
+        # EXIF の向き（magick の %[orientation]）のうち、画素をそのまま見せるもの。
+        # nil は identify が読めなかったとき
+        AS_STORED_ORIENTATIONS = [nil, 'TopLeft', 'Undefined'].freeze
+
         # 派生 1 件。width / height は**素材の**画素数で、縮小しても表示サイズが動かない
         # よう HTML の属性として書き出すために持ち歩く（§3.6 の「懸念は実測で否定された」）。
         Derivative = Data.define(:path, :width, :height)
@@ -112,7 +116,7 @@ module VivlioStarter
         #   true にしなければならない**——白く塗ると、その矩形が地色の上に浮く（実測: コラムの
         #   緑地に絵文字の白い四角が出た）。判定は呼び出し側が HTML の祖先を見て行う。
         def prepare(source, keep_alpha: false)
-          width, height, opaque = probe(source)
+          width, height, opaque, oriented = probe(source)
           return nil unless width.positive?
 
           flatten = !opaque && !keep_alpha
@@ -121,7 +125,7 @@ module VivlioStarter
           # フラット化したものと透過を残したものは**別のファイル**として持つ。同じ絵が
           # 地色のブロックの中と外の両方に出ることがあり、片方で上書きしてはならない。
           shrink_to = shrink_target(width, height)
-          base = derived_base(source, shrink_to, alpha: !flatten && !opaque)
+          base = derived_base(source, shrink_to, alpha: !flatten && !opaque, upright: oriented)
           cached = fresh_derivative(base, source)
           return Derivative.new(path: cached, width:, height:) if cached
 
@@ -279,11 +283,14 @@ module VivlioStarter
         # 素材のパス構造を派生側にも残す。ハッシュ名にすると、PDF が大きいときに
         # 「どの絵が効いているか」を人が追えなくなる。縮小したものは画素数を接尾辞に
         # 持たせ、等倍と共存させる（1 回目は等倍、Step 8 以降は縮小版を使うため）。
-        def derived_base(source, shrink_to = nil, alpha: false)
+        # EXIF の向きを持つ写真は `_upright` を付ける。画素を回さずに作っていた版の派生
+        # （横倒し）が同じ名前で残っていると、素材の日時が古いので使い回されてしまう。
+        def derived_base(source, shrink_to = nil, alpha: false, upright: false)
           relative = source.sub(%r{\A\./}, '').delete_prefix('/')
           stem = relative.sub(/\.[^.]+\z/, '')
           stem = "#{stem}_#{shrink_to}" if shrink_to
           stem = "#{stem}_alpha" if alpha
+          stem = "#{stem}_upright" if upright
           File.join(PDF_DERIVED_DIR, stem)
         end
 
@@ -310,8 +317,10 @@ module VivlioStarter
         end
 
         # 変換して成功したパスを返す。失敗したら nil（呼び出し側は素材のまま使う）。
+        # -strip は EXIF の向きの指定も消すので、先に -auto-orient で画素を回しておく。
+        # 回さないと、向きで横に見せていた写真が横倒しのまま組まれる（改善案.md #194）。
         def run_magick(source, dest, *options)
-          cmd = ['magick', source, '-strip', *options, dest]
+          cmd = ['magick', source, '-auto-orient', '-strip', *options, dest]
           return dest if system(*cmd, out: File::NULL, err: File::NULL) && File.size?(dest)
 
           FileUtils.rm_f(dest)
@@ -324,10 +333,17 @@ module VivlioStarter
         # 透過の判定にアルファチャンネルの有無（`%A`）ではなく `%[opaque]` を使うのは、
         # WebP がチャンネルを持ちながら全画素が不透明なことがあるためである。`%A` だけでは
         # 透過を必要としない絵まで別扱いしてしまう。
+        #
+        # 4 つめの値は、EXIF の向きを持つ写真（向きが TopLeft・Undefined 以外）で true。
+        # 90 度回して見せるものは、派生画像（-auto-orient で画素を回す）と同じく
+        # 幅と高さを入れ替える。測定（measure!）のキーも回した後の寸法なので、これで引ける。
         def probe(path)
-          out = `magick identify -format '%w %h %[opaque]' #{Shellwords.escape(path)} 2>/dev/null`
-          width, height, opaque = out.to_s.split
-          [width.to_i, height.to_i, opaque == 'True']
+          out = `magick identify -format '%w %h %[opaque] %[orientation]' #{Shellwords.escape(path)} 2>/dev/null`
+          width, height, opaque, orientation = out.to_s.split
+          width = width.to_i
+          height = height.to_i
+          width, height = height, width if Common::QUARTER_TURN_ORIENTATIONS.include?(orientation)
+          [width, height, opaque == 'True', !AS_STORED_ORIENTATIONS.include?(orientation)]
         end
 
         def derivable?(source)

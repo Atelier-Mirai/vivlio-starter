@@ -249,7 +249,7 @@ module VivlioStarter
         # 画面幅に対して過剰な画素数はここでも落とす。
         def convert_to_webp(source, dest)
           edge = target_edge_for(source, Epub::Workspace::EPUB_IMAGE_MAX_EDGE)
-          cmd = ['magick', source, '-resize', "#{edge}x#{edge}>", '-strip',
+          cmd = ['magick', source, '-auto-orient', '-resize', "#{edge}x#{edge}>", '-strip',
                  '-quality', '85', '-define', 'webp:method=4', dest]
           system(*cmd, out: File::NULL, err: File::NULL) && File.size?(dest)
         rescue StandardError
@@ -279,9 +279,9 @@ module VivlioStarter
           edge = full ? Epub::Workspace::KINDLE_IMAGE_MAX_EDGE : target_edge_for(source, Epub::Workspace::KINDLE_IMAGE_MAX_EDGE)
           resize = ['-resize', "#{edge}x#{edge}>"]
           cmd = if ext == 'png'
-                  ['magick', source, *resize, '-strip', dest]
+                  ['magick', source, '-auto-orient', *resize, '-strip', dest]
                 else
-                  ['magick', source, '-background', 'white', '-flatten',
+                  ['magick', source, '-auto-orient', '-background', 'white', '-flatten',
                    *resize, '-strip', '-quality', '90', dest]
                 end
           system(*cmd, out: File::NULL, err: File::NULL)
