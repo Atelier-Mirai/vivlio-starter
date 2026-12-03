@@ -203,6 +203,20 @@ module VivlioStarter
         end
       end
 
+      # 本扉の著者は、表紙（{{author}}{{author-mark}}）と同じく名前の後ろに役割の印を置く（改善案 #215）
+      def test_should_put_author_mark_after_author_on_titlepage
+        within_temp_dir do
+          config = YAML.load_file('config/book.yml')
+          config['book'] = config.fetch('book', {}).merge('author' => 'アトリヱ未來')
+          File.write('config/book.yml', config.to_yaml)
+          Common.reload_configuration!(silent: true)
+          capture_io { CreateCommands.execute_titlepage }
+
+          titlepage = File.read(File.join(Common::CACHE_DIR, '_titlepage.md'))
+          assert_includes titlepage, '<p class="author">アトリヱ未來 <span>[著]</span></p>'
+        end
+      end
+
       # _colophon.md が .cache/vs/ に生成されることを確認
       def test_colophon_generated_in_cache_dir
         within_temp_dir do
@@ -215,6 +229,26 @@ module VivlioStarter
                        '奥付の中身は role="doc-colophon" の section で包む（theme-contract-spec.md §2.3）'
           refute File.exist?(File.join(Common::CONTENTS_DIR, '_colophon.md')),
                  '_colophon.md は contents/ に生成されてはならない'
+        end
+      end
+
+      # 空の項目（発行者・著者）の行を残すと、<dl> の中の空白だけの行で HTML のかたまりが切れ、
+      # 続く字下げの <dt> がコードとして組まれる（改善案 #221）。値のある項目だけが、空行なしで並ぶこと
+      def test_should_list_only_filled_colophon_items_without_blank_lines
+        within_temp_dir do
+          [{ author: 'アトリヱ未來', publisher: '' }, { author: '', publisher: '未來出版' }].each do |names|
+            write_colophon_config(**names, contact: 'https://example.com/support/')
+            Common.reload_configuration!
+            capture_io { CreateCommands.execute_colophon }
+
+            content = File.read(File.join(Common::CACHE_DIR, '_colophon.md'))
+            info    = content[%r{<dl class="info-list">\n(.*?)\n</dl>}m, 1]
+            filled  = names.reject { |_key, value| value.empty? }.values
+
+            assert_equal [*filled, 'https://example.com/support/'], info.scan(%r{<dd>(.*?)</dd>}).flatten
+            refute_match(/^\s*$/, info, "<dl> の中に空行が無い（#{names}）")
+            refute_match(/^ {4}/, info, "4 字下げの行が無い（#{names}）")
+          end
         end
       end
 
@@ -268,6 +302,21 @@ module VivlioStarter
       end
 
       private
+
+      def write_colophon_config(author:, publisher:, contact:)
+        File.write('config/book.yml', <<~YAML)
+          directories:
+            config: config
+            contents: contents
+          book:
+            main_title: 奥付の本
+            author: "#{author}"
+            publisher: "#{publisher}"
+            contact: "#{contact}"
+          project:
+            include_version: false
+        YAML
+      end
 
       def update_book_title(title)
         File.write('config/book.yml', <<~YAML)

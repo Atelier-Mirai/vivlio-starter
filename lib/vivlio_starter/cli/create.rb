@@ -27,6 +27,7 @@
 require 'fileutils'
 require_relative 'build/catalog_updater'
 require_relative 'chapter_names'
+require_relative 'titlepage_subtitle'
 require_relative 'token_resolver'
 
 module VivlioStarter
@@ -123,13 +124,14 @@ module VivlioStarter
         author  = fetch_config_value(:book, :author)
         series  = fetch_config_value(:book, :series)
         release = fetch_config_value(:book, :release)
-        subtitle_class = "subtitle subtitle--#{subtitle_style}"
 
+        # 著者は表紙と同じく「名前［著］」の並びにする。表紙や扉では名前の後ろに役割を添えるのが
+        # 一般的で、前に置くと同じ本の表紙と扉で並びが逆になっていた（改善案 #215）
         content = <<~MD
           <h1 class="book-title">#{title}</h1>
-          #{%(<p class="#{subtitle_class}">#{subtitle}</p>) unless subtitle.empty?}
+          #{TitlepageSubtitle.html(subtitle, subtitle_style) unless subtitle.empty?}
 
-          #{%(<p class="author"><span>[著]</span> #{author}</p>) unless author.empty?}
+          #{%(<p class="author">#{author} <span>#{Common::AUTHOR_MARK}</span></p>) unless author.empty?}
 
           #{%(<div class="publication-info">) unless series.empty? && release.empty?}
           #{%(    <p class="series">#{series}</p>) unless series.empty?}
@@ -161,6 +163,14 @@ module VivlioStarter
         subtitle_class = "subtitle subtitle--#{subtitle_style}"
         current_wareki = "令和#{kanji_year(Time.now.year - 2018)}年"
 
+        # 値のある項目だけを並べる。空の項目の行を残すと、空白だけの行を Markdown が空行と読んで
+        # <dl> の HTML のかたまりがそこで切れ、続く字下げの <dt> がコードとして組まれる（改善案 #221）。
+        # 字下げを 4 字未満にしておくのも、かたまりが切れたときにコードにしないため
+        info_items = { '著者' => author, '発行者' => publisher, '連絡先' => contact }
+                     .reject { |_label, value| value.empty? }
+                     .map { |label, value| "  <dt>#{label}</dt>\n  <dd>#{value}</dd>" }
+        info_list  = info_items.empty? ? '' : %(<dl class="info-list">\n#{info_items.join("\n")}\n</dl>)
+
         # 中身を role="doc-colophon" の section で包む。role を付ける最上位の要素が要るため
         # （theme-contract-spec.md §2.3）。body に padding があるので、包んでも h1 の上の空きは変わらない
         content = <<~MD
@@ -171,11 +181,7 @@ module VivlioStarter
 
           #{%(<p class="publication-info">#{release}</p>) unless release.empty?}
 
-          <dl class="info-list">
-              #{%(<dt>著者</dt>\n                <dd>#{author}</dd>) unless author.empty?}
-              #{%(<dt>発行者</dt>\n                <dd>#{publisher}</dd>) unless publisher.empty?}
-              #{%(<dt>連絡先</dt>\n                <dd>#{contact}</dd>) unless contact.empty?}
-          </dl>
+          #{info_list}
 
           <p class="copyright">
               <small>

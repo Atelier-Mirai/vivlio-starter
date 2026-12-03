@@ -56,6 +56,12 @@ Vlissides
 Naur
 Welch
 Shor
+Rivest
+Ronald
+Shamir
+Adi
+Adleman
+Leonard
 
 # Mathematicians
 Gödel
@@ -1057,3 +1063,11 @@ Wybe
 Yann
 Yoshua
 Évariste
+Lindemann
+Lambert
+Lucas
+Édouard
+Zeller
+Machin
+Niven
+Rhind

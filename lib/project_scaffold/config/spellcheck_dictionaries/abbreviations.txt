@@ -81,6 +81,12 @@ WHATWG
 ICC
 FRS
 QED
+ICML
+NAACL
+FAccT
+FSF
+JPL
+UCSD
 
 # Computing
 OS

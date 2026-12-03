@@ -135,8 +135,8 @@ module VivlioStarter
             glossarypage glossary-title glossary-list glossary-list-items glossary-group-header glossary-term
             glossary-definition glossary-body glossary-text-line glossary-backlinks glossary-source glossary-h4
             glossary-h5 glossary-h6
-            subtitle subtitle--wave subtitle--bar subtitle--none author series release-info publication-info
-            info-list copyright powered-by disclaimer trademark twemoji-credit]],
+            subtitle subtitle--wave subtitle--bar subtitle--none subtitle--two-lines subtitle-line
+            author series release-info publication-info info-list copyright powered-by disclaimer trademark twemoji-credit]],
         [:generated_page, :guaranteed, :target, %w[vs-index-item vs-index-items vs-index-refs]],
         [:new_part, :guaranteed, :contract, %w[tcy sesame vs-full-page vs-video vs-open-bracket]]
       ].freeze

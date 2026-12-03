@@ -228,3 +228,9 @@ polygon
 polyhedron
 manifold
 radian
+
+# Named formulas, laws, and programs（改善案 #218）
+BBP
+y-cruncher
+Held-Karp
+KCL
