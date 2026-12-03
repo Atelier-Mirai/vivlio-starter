@@ -373,6 +373,24 @@ module VivlioStarter
         assert_equal %w[https://github.com/yuru7/HackGen https://ja.wikipedia.org/wiki/Alan_Kay_(cropped).jpg],
                      line.scan(Masking::URL)
       end
+
+      # --- 複数行の HTML コメント（改善案 #204） -----------------------------
+
+      # 複数行のコメントを空白にし、行数と位置は保つ。1 行で閉じるコメント（抑止の指示）は残す
+      def test_should_blank_multiline_comments_only
+        md = "本文<!--\nメモ\n-->後ろ\n<!-- no-lint -->\n"
+
+        assert_equal "本文    \n  \n   後ろ\n<!-- no-lint -->\n", Masking.blank_comment_blocks(md)
+        assert_equal Set[1, 2, 3], Masking.comment_block_lines(md)
+      end
+
+      # コードの中の `<!--` はコメントの開きと見ない。書き方を説明する行の先の本文を消さない
+      def test_should_ignore_comment_markers_in_code
+        md = "`<!--` と書きます。\n本文\n```html\n<!--\n```\n本文\n-->\n"
+
+        assert_equal md, Masking.blank_comment_blocks(md)
+        assert_empty Masking.comment_block_lines(md)
+      end
     end
   end
 end

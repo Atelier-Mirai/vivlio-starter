@@ -218,6 +218,30 @@ class TestProseChecker < Minitest::Test
     assert_equal "{子ども|こども}たちと子供の話をします。\n", fixed
   end
 
+  # 複数行の HTML コメント（章末の執筆メモ）の中は、どの規則でも見ない（改善案 #204）。
+  # 区切り線を setext 見出しと取らず、句点の無い箇条書きを一文とみなさない。本文の指摘は今までどおり
+  def test_should_not_check_inside_multiline_comments
+    memo = <<~MD
+      <!--
+      ================================================================
+      確認事項（執筆メモ。紙面には出さない）
+      [ ] ベルヌーイ兄弟は1つの記事にする
+      [ ] 子どもの頃の逸話は、出典を確かめてから#{'あ' * 200}書く
+      -->
+    MD
+
+    assert_empty check("本文です。\n\n#{memo}"), 'メモの中は指摘しない'
+    assert_equal [3], check("本文です。\n\n子どもの話をします。\n\n#{memo}").map(&:line),
+                 '本文の指摘は残り、行番号も変わらない'
+  end
+
+  # --fix もコメントの中を書き換えない。`<!--` と `-->` の行も直さない（行の単位で外す）
+  def test_should_not_fix_inside_multiline_comments
+    body = "子どもの話をします。\n<!--\n子どもの頃のメモ\n-->\n"
+
+    assert_equal "子供の話をします。\n<!--\n子どもの頃のメモ\n-->\n", PC.fix_mazegaki(body)
+  end
+
   # 直すものが無ければ 1 文字も変えない（原稿の mtime を無用に動かさないため）
   def test_should_leave_clean_text_untouched
     body = "楕円の面積を求めます。\n"
@@ -235,6 +259,25 @@ class TestProseChecker < Minitest::Test
     assert_equal PC::AMBIGUOUS_RULE, findings.first.rule
     assert_includes findings.first.label, 'と同様に'
     assert_equal 1, findings.first.line
+  end
+
+  # 人物の言葉は見ない。引用（`>`）とカギかっこの中は、書き手が言い換えられない（改善案 #211）
+  def test_should_not_flag_ambiguous_comparison_in_quotations
+    quote = "> だが、あれと同じような頭は、百年たっても生まれないかもしれない。\n"
+    speech = "ラグランジュは「あれと同じような頭は。百年たっても生まれない」と嘆いた。\n"
+
+    assert_empty check(quote).select { it.rule == PC::AMBIGUOUS_RULE }
+    assert_empty check(speech).select { it.rule == PC::AMBIGUOUS_RULE }, 'かっこの中の句点で文が分かれても外す'
+    assert_equal [1], check("A は B と同じように速くない。\n").select { it.rule == PC::AMBIGUOUS_RULE }.map(&:line)
+  end
+
+  # 除外リストは、比較から否定までを覆う言い回しのときだけ効く。語句一つ（`と同じような`）では消えない
+  def test_should_allow_ambiguous_comparison_only_with_the_whole_construction
+    line = "だが、あれと同じような頭は、百年たっても生まれないかもしれない。\n"
+    whole = [/#{Regexp.escape('あれと同じような頭は、百年たっても生まれない')}/]
+
+    assert_empty check_with_allowlist(line, whole).select { it.rule == PC::AMBIGUOUS_RULE }
+    refute_empty check_with_allowlist(line, [/と同じような/]).select { it.rule == PC::AMBIGUOUS_RULE }
   end
 
   # PC-11: `スレッド**と同様**に` は生の行では `と同様*` になって COMPARISON を
@@ -953,6 +996,24 @@ class TestProseChecker < Minitest::Test
     assert_empty weak_labels("対応するかもしれません。\n", disabled_rules: ['ja-no-weak-phrase'])
   end
 
+  # 除外リストの言い回しは、かぎかっこを含めて書いても効く（改善案 #208）。
+  # 引用を空けた行で照らしていたので、`『算術』…` が `『  』…` と一致しなかった
+  def test_should_allow_weak_phrases_listed_with_quotes
+    line = "ただし、仕事の跡は、『算術』そのものに残っているかもしれない。\n"
+    allowlist = [/#{Regexp.escape('『算術』そのものに残っているかもしれない')}/]
+
+    assert_empty check_with_allowlist(line, allowlist).select { it.rule == 'ja-no-weak-phrase' }
+    refute_empty check_with_allowlist(line, [/『幾何』そのもの/]).select { it.rule == 'ja-no-weak-phrase' }
+  end
+
+  def check_with_allowlist(body, allowlist)
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, 'chapter.md')
+      File.write(path, body)
+      PC.check(path, allowlist: allowlist)
+    end
+  end
+
   # --- 文末の句点（PC-17）---
 
   def period_lines(body, **)
@@ -1180,6 +1241,14 @@ class TestProseChecker < Minitest::Test
     skip 'MeCab が無い環境では名詞の判定をしない' unless VivlioStarter::CLI::Lint::MazegakiScanner.available?
 
     assert_empty ten_labels("赤、青、黄、緑、白の五色を使います。\n")
+  end
+
+  # 数式も名詞と同じく扱う。数式を並べた読点（`$x$、$y$、$z$`）は数えない（改善案 #207）
+  def test_should_treat_inline_math_as_a_noun_when_counting_tens
+    skip 'MeCab が無い環境では名詞の判定をしない' unless VivlioStarter::CLI::Lint::MazegakiScanner.available?
+
+    assert_empty ten_labels("正の整数 $x$、$y$、$z$、$w$ は存在しない。\n")
+    assert_equal 1, ten_labels("ここで、$x$ は、正なので、明らかに、成り立つ。\n").size, '数式の隣でも、名詞に挟まれなければ数える'
   end
 
   # 上流と同じく、見出し・表・引用・画像の代替テキスト・複数行の HTML コメントは数えない
@@ -1501,10 +1570,13 @@ class TestProseChecker < Minitest::Test
   def test_should_allow_spaces_required_by_notation
     assert_empty bracket_labels("## GoF（四人組） @Gang-of-Four\n")
     assert_empty bracket_labels("**<br>賞を渡した人（右） **\n")
+    assert_empty bracket_labels("** 船までの距離を測る（復元案） @ship-distance **\n"), '図の題のラベルの手前（改善案 #205）'
+    assert_empty bracket_labels("** ステヴィンの「数珠の輪」 @stevin **\n")
     assert_empty bracket_labels("本文です。<!-- メモ「題」 の残り -->\n")
     assert_empty bracket_labels("<!--\nメモ「題」 の残り\n-->\n")
     refute_empty bracket_labels("本文（補足） **太字**です。\n")
     refute_empty bracket_labels("## 題（補足） つづき\n")
+    refute_empty bracket_labels("本文（補足） @label のあとに続く文です。\n"), '閉じの ** が無ければ題ではない'
   end
 
   # 「かもしれない」の「ない」は否定ではない

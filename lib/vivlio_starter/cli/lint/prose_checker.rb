@@ -249,7 +249,10 @@ module VivlioStarter
         # @param vertical [Boolean] 縦書きの本か（小説の規則の半角の数字）
         def check(path, disabled_rules: [], allowlist: [], parenthetical_max: nil, sentence_max: nil, index_terms: [],
                   ten_max: nil, web_novel: false, vertical: false)
-          text  = File.read(path, encoding: 'UTF-8')
+          # 複数行の HTML コメント（章末の執筆メモなど）は、どの規則でも見ない（改善案 #204）。
+          # 紙面に出ず、上流の textlint も検査しない。メモの中の区切り線 `====` を setext 見出しと取り、
+          # 句点を打たない箇条書きを一文とみなしていた。行数と位置は保つので、行番号はそのまま
+          text  = Masking.blank_comment_blocks(File.read(path, encoding: 'UTF-8'))
           rules = Array(disabled_rules).map(&:to_s)
           # 文体の規則は、出典の囲み（`:::{.references}`）を見ない（改善案 #196）。記法の誤読を見る規則と
           # 康煕部首（字の誤り。題を PDF から引き写すと紛れ込む）は、出典の中も見るので text を渡す
@@ -257,7 +260,7 @@ module VivlioStarter
 
           findings = []
           findings.concat(mazegaki_findings(prose, allowlist)) unless rules.include?(MAZEGAKI_RULE)
-          findings.concat(ambiguous_findings(prose))           unless rules.include?(AMBIGUOUS_RULE)
+          findings.concat(ambiguous_findings(prose, allowlist)) unless rules.include?(AMBIGUOUS_RULE)
           findings.concat(indented_code_findings(text))        unless rules.include?(INDENTED_CODE_RULE)
           findings.concat(setext_findings(text))               unless rules.include?(SETEXT_RULE)
           findings.concat(multiple_chapter_heading_findings(text)) unless rules.include?(MULTIPLE_CHAPTER_HEADINGS_RULE)
@@ -300,9 +303,11 @@ module VivlioStarter
         #
         # allowlist は「この語句はこのままでよい」という語彙の宣言なので、**語句を指摘する
         # 規則**（交ぜ書き・康煕部首・空白・数の表記・スラッシュ・弱い表現）に効かせる。
-        # 文や記法を見る規則（二通りに読める対比・句点・文の長さ・字下げなど）には効かせない。
+        # 文や記法を見る規則（句点・文の長さ・字下げなど）には効かせない。
         # 一つの語句を書いても、文の組み立ての指摘は消えるべきでないため。
         # それらを外すときは `<!-- no-lint -->` か `lint.disabled_rules` を使う。
+        # 二通りに読める対比は、比較から否定までを覆う言い回しを書いたときだけ効かせる
+        # （語句一つでは消えない・改善案 #211・ambiguous_comparison）。
         def mazegaki_findings(text, allowlist = [])
           authored_prose_lines(text).flat_map do |lineno, line|
             protected_line, = protect_furigana(Masking.protect_code(line).first)
@@ -467,7 +472,7 @@ module VivlioStarter
         # `[[ruby-talk:00382] Re: …](URL)` の 2 件だけだった（2026-11-15）。
         def accidental_index_term_findings(text)
           labels = IndexMarkup.link_labels(text)
-          authored_prose_lines(blank_comment_blocks(text)).flat_map do |lineno, line|
+          authored_prose_lines(text).flat_map do |lineno, line|
             visible = line.gsub(/<!--.*?-->/) { ' ' * it.length }.gsub(Masking::KEYCAP) { "\u0001" * it.length }
             protected_line, = Masking.protect_code(visible)
             protected_line, = IndexMarkup.protect_math(protected_line)
@@ -686,11 +691,13 @@ module VivlioStarter
         # 和文としての長さ。インラインコード・丸かっこの中・欧文は、読む負担が字数に
         # 比例しないので数えない。退避済みの目印（`long-parenthetical` の経路）と、
         # 生のバッククォート（`sentence-length` の経路）の両方を落とす。
+        # 数式の代わりに置いた字（NotationGuard::MATH_STAND_IN）も、欧文と同じく数えない（改善案 #207）
         def japanese_length(part)
           part.gsub(/#{Masking::CODE_SPAN_PLACEHOLDER_PREFIX}\d+__/, '')
               .gsub(Masking::INLINE_CODE_SPAN, '')
               .gsub(PARENTHETICAL, '')
               .gsub(LATIN_RUN, '')
+              .delete(NotationGuard::MATH_STAND_IN)
               .length
         end
         private_class_method :japanese_length
@@ -766,7 +773,7 @@ module VivlioStarter
         # 上限は `.textlintrc.yml` の `max-ten.max` を読む（31 章の説明どおりの場所）。
         # `--fix` はしない（どこで文を切るかは著者が決めること）。
         def ten_findings(text, limit = TEN_MAX)
-          prose_paragraphs(NotationGuard.strip_notation(blank_comment_blocks(text))).flat_map do |paragraph|
+          prose_paragraphs(NotationGuard.strip_notation(text)).flat_map do |paragraph|
             next [] if paragraph[:text].match?(TEN_SKIPPED_BLOCK)
 
             # 画像は文に分ける前に伏せる（代替テキストの句点で画像が途中から切れ、伏せ損なう）
@@ -849,16 +856,6 @@ module VivlioStarter
         end
         private_class_method :blank_quotes
 
-        # 複数行にわたる HTML コメント（執筆メモなど）を空白にする。行数と位置は保つ。
-        # 上流は HTML を検査しないので、メモの中の読点を数えると指摘が増えるだけになる。
-        # 1 行のコメント（`<!-- no-lint -->` などの目印）は残す——抑止の判定が使う
-        COMMENT_BLOCK = /<!--(?:(?!-->).)*\n.*?-->/m
-
-        def blank_comment_blocks(text)
-          text.gsub(COMMENT_BLOCK) { it.gsub(/[^\n]/, ' ') }
-        end
-        private_class_method :blank_comment_blocks
-
         # 名詞と名詞に挟まれた読点の位置（括弧は飛ばして隣を見る）。MeCab が無ければ空。
         def noun_sandwiched_tens(sentence)
           return Set.new unless MazegakiScanner.available?
@@ -870,9 +867,19 @@ module VivlioStarter
 
             before = morphemes[index - 1]
             after  = morphemes[index + 1]
-            start if before&.last == '名詞' && after&.last == '名詞'
+            start if noun_like?(sentence, before) && noun_like?(sentence, after)
           end.to_set
         end
+
+        # 数式の代わりに置いた字（`少年時代 $\frac{x}{6}$、ひげが…`）は、数や式を名指す名詞として扱う
+        # （改善案 #207）。MeCab は記号と読むので、名詞として扱わないと数式を並べた読点まで数えてしまう
+        def noun_like?(sentence, morpheme)
+          return false unless morpheme
+
+          start, finish, pos = morpheme
+          pos == '名詞' || sentence[start...finish] == NotationGuard::MATH_STAND_IN
+        end
+        private_class_method :noun_like?
         private_class_method :noun_sandwiched_tens
 
         # --- かっこの隣の空白 -------------------------------------------------
@@ -897,9 +904,10 @@ module VivlioStarter
 
         BRACKET_SPACE = /[ \t　]+/
 
-        # 空白の後ろがこれなら、記法が求める空白。行末の強調の閉じと、見出しの行では末尾のラベル
+        # 空白の後ろがこれなら、記法が求める空白。行末の強調の閉じと、見出しの行では末尾のラベル。
+        # 図・表の題（`** 題（右） @label **`）は、ラベルの後ろに閉じの `**` が続く（改善案 #205）
         HEADING_LINE         = /\A {0,3}\#{1,6}[ \t]/
-        BRACKET_LINE_TAIL    = /\A[*_~]+[ \t]*\z/
+        BRACKET_LINE_TAIL    = /\A(?:@[-\w]+[ \t]*)?[*_~]+[ \t]*\z/
         BRACKET_HEADING_TAIL = /\A(?:[*_~]+|@[-\w]+)[ \t]*\z/
 
         # インラインコードを埋める文字。私用領域の 1 文字なので原稿には現れず、
@@ -922,7 +930,7 @@ module VivlioStarter
         # 記法が求める空白も見ない（改善案 #196）。見出しのラベル（`## 題（補足） @label`）の手前と、
         # 行末の強調の閉じ（`** …（右） **`）の手前。HTML コメント（紙面に出ないメモ）の中も見ない。
         def bracket_space_findings(text)
-          prose_lines(blank_comment_blocks(text)).flat_map do |lineno, line|
+          prose_lines(text).flat_map do |lineno, line|
             original = line.chomp
             masked   = original.gsub(Masking::INLINE_CODE_SPAN) { BRACKET_CODE_MARK * it.length }
                                .gsub(/<!--.*?-->/) { BRACKET_CODE_MARK * it.length }
@@ -1161,10 +1169,16 @@ module VivlioStarter
           prose_lines(text).flat_map do |lineno, line|
             next [] if line.match?(QUOTE_LINE)
 
-            body = blank_quotes(Masking.protect_code(line).first)
+            # 指摘の場所は引用を空けた行で探し、除外リストとは元の行で照らす（改善案 #208）。
+            # 空けた行で照らすと、`『算術』そのものに残っているかもしれない` のように、かぎかっこを
+            # 含めて書いた除外の言い回しが一致しない。blank_quotes は長さを変えないので、位置はそのまま使える
+            protected_line = Masking.protect_code(line).first
+            body = blank_quotes(protected_line)
             WEAK_PHRASES.filter_map do |pattern, name|
               hits = body.to_enum(:scan, pattern).map { ::Regexp.last_match }
-              next if hits.all? { allowed_at?(body, it.begin(0), it.end(0), allowlist) || it.post_match.match?(REPORTED_TAIL) }
+              next if hits.all? do
+                allowed_at?(protected_line, it.begin(0), it.end(0), allowlist) || it.post_match.match?(REPORTED_TAIL)
+              end
 
               Finding.new(line: lineno, rule: WEAK_PHRASE_RULE,
                           label: "「#{name}」は弱い表現です（言い切れるなら言い切る）")
@@ -1483,8 +1497,13 @@ module VivlioStarter
         # 二通りに読める対比の指摘。
         # 段落単位で見るのは、段落内改行で折り返した文を 1 文として読むため
         # （本書の原稿は 1 文が複数行にまたがる）。
-        def ambiguous_findings(text)
-          prose_paragraphs(text).flat_map { findings_in_paragraph(it) }
+        #
+        # 人物の言葉は見ない（改善案 #211）。引用（`>`）の段落と、カギかっこの中は、書き手が言い換えられない
+        # （弱い表現の規則と同じ扱い）。除外リストに書いた言い回しが比較の表現を覆えば、指摘しない
+        def ambiguous_findings(text, allowlist = [])
+          prose_paragraphs(text).flat_map do |paragraph|
+            paragraph[:text].match?(QUOTE_LINE) ? [] : findings_in_paragraph(paragraph, allowlist)
+          end
         end
 
         # --- 自動修正（--fix） ------------------------------------------------
@@ -1601,10 +1620,14 @@ module VivlioStarter
         # 独自ルールも同じ指示に従わないと、著者から見て「同じコメントが片方にしか効かない」
         # という不可解な振る舞いになる。校正について書いた章は自らの例文が指摘されるため、
         # 抑止の手段は実際に要る。
+        #
+        # 複数行の HTML コメントにかかる行も落とす（改善案 #204）。check は入口でコメントを空白にするので
+        # ここでは何も落ちない。原稿をそのまま渡す --fix のためで、コメントの中のメモを書き換えない。
         def prose_lines(text)
           disabled  = false
           skip_next = false
           lines     = []
+          comments  = Masking.comment_block_lines(text)
 
           Masking.each_prose_line(text) do |line, lineno|
             case line
@@ -1612,7 +1635,7 @@ module VivlioStarter
             when DISABLE_RANGE_OPEN  then disabled  = true
             when DISABLE_RANGE_CLOSE then disabled  = false
             else
-              lines << [lineno, line] unless disabled || skip_next
+              lines << [lineno, line] unless disabled || skip_next || comments.include?(lineno)
               skip_next = false
             end
           end
@@ -1670,13 +1693,16 @@ module VivlioStarter
         private_class_method :prose_paragraphs
 
         # 段落を文へ分け、比較 → 否定の順で現れる文を指摘にする。
-        def findings_in_paragraph(paragraph)
+        # カギかっこは段落で空けてから文へ分ける（かっこの中の句点で、開きと閉じが別の文に分かれる）。
+        # 空けても長さは変わらないので、元の文と同じ位置で照らせる
+        def findings_in_paragraph(paragraph, allowlist = [])
+          visible = blank_quotes(paragraph[:text])
           offset = 0
 
           paragraph[:text].split(SENTENCE_BREAK).filter_map do |sentence|
             start = offset
             offset += sentence.length
-            comparison = ambiguous_comparison(sentence)
+            comparison = ambiguous_comparison(visible[start, sentence.length], sentence, allowlist)
             next unless comparison
 
             Finding.new(line: line_at(paragraph, start), rule: AMBIGUOUS_RULE,
@@ -1686,18 +1712,18 @@ module VivlioStarter
         private_class_method :findings_in_paragraph
 
         # 文の中で「比較表現 → 否定」がこの順に現れれば、その比較表現を返す。
-        def ambiguous_comparison(sentence)
-          found = nil
+        # 探すのはカギかっこを空けた文（visible）、除外リストと照らすのは元の文（sentence）。
+        # 除外リストは、比較から否定までを覆うときだけ効かせる。`と同じように` の語句一つで、
+        # 本全体の対比の指摘が消えないようにするため（mazegaki_findings の説明のとおり、
+        # 文の組み立ての指摘は語句では消さない）
+        def ambiguous_comparison(visible, sentence, allowlist)
+          match = visible.to_enum(:scan, COMPARISON).map { Regexp.last_match }.find do
+            next false unless negative?(it.post_match)
 
-          sentence.scan(COMPARISON) do
-            match = Regexp.last_match
-            next unless negative?(sentence[match.end(0)..].to_s)
-
-            found = match[0]
-            break
+            negation_end = it.end(0) + (it.post_match.match(NEGATION)&.end(0) || 0)
+            !allowed_at?(sentence, it.begin(0), negation_end, allowlist)
           end
-
-          found
+          match&.[](0)
         end
         private_class_method :ambiguous_comparison
 

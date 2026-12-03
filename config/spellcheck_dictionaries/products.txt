@@ -197,6 +197,7 @@ Xcode
 Eclipse
 NetBeans
 Android Studio
+Zed
 
 # Version Control
 Git
@@ -803,6 +804,7 @@ Cursor
 Copilot
 Tabnine
 Codeium
+Codex
 
 # SNS / Community
 Twitter

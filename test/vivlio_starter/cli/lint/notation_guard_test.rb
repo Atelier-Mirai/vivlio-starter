@@ -499,6 +499,14 @@ module VivlioStarter
           assert_includes NotationGuard.mask_for_fix(src, web_novel: false).first, '沢山《たくさん》'
         end
 
+        # 行の中の数式は 1 字を残す。跡形なく消すと、数式の前の空白と閉じかっこが隣り合い、
+        # 原稿に無い「高さ ）」を textlint が読んでいた（改善案 #207）。ディスプレイ数式は今までどおり消す
+        def test_strip_notation_should_leave_a_stand_in_for_inline_math
+          src = "円柱（底の半径 $r$、高さ $2r$）を比べる。\n\n$$\nV = \\pi r^2 h\n$$\n"
+
+          assert_equal "円柱（底の半径 〓、高さ 〓）を比べる。\n\n\n\n\n", NotationGuard.strip_notation(src)
+        end
+
         # データ展開の行（`= 名前 | 条件`）は記法なので、解析パスでは空行にし、修正パスでは退避する。
         # `category=javascript` を `JavaScript` に直されると data/ の値と合わなくなる（改善案 #180）。
         # 地の文の `=` は query-stream の判定に合わないので読む

@@ -27,6 +27,9 @@ module VivlioStarter
           # 行数は保存されるため、以降の行番号は原稿のものと一致したままになる。
           # 出典の囲み（`:::{.references}`）の中は残す。英語の題や人名の綴りは点検したい（改善案 #196）
           content = NotationGuard.strip_notation(content, keep_sources: true)
+          # 複数行の HTML コメント（章末の執筆メモなど）の中は見ない。紙面に出ず、出典の誌名や略語を
+          # 書き留めることが多い（改善案 #204）。1 行の指示（`<!-- no-lint -->`）は残すので、抑止は今までどおり効く
+          content = Masking.blank_comment_blocks(content)
 
           tokens           = []
           in_frontmatter   = false
@@ -117,11 +120,13 @@ module VivlioStarter
           excluded_lines
         end
 
-        # 欧文の単語。アクセント記号の付いた文字（Latin-1 補助と拡張 A・B。× と ÷ は除く）も
+        # 欧文の単語。アクセント記号の付いた文字（Latin-1 補助と拡張 A・B・拡張追加。× と ÷ は除く）も
         # 単語の一部として扱う（改善案.md #63）。ASCII の英字だけで切ると `Håkon` が `kon` に、
         # `Poincaré` が `Poincar` に割れ、辞書に正しい綴りを載せても割れた後の断片が指摘されていた。
         # `\p{Latin}` にしないのは、和文の中の全角英字（Ａ〜Ｚ）まで拾ってしまうため。
-        WORD_LETTER = "a-zA-ZÀ-ÖØ-öø-ɏ"
+        # 拡張追加（U+1E00〜U+1EFF）は、サンスクリット・アラビア語の翻字（`Vargaprakṛti`・`Qusṭā`）と
+        # ベトナム語（`Bảo`）の字（改善案 #210）
+        WORD_LETTER = "a-zA-ZÀ-ÖØ-öø-ɏḀ-ỿ"
 
         # 語は英字で始まり、英字・数字が続く。ハイフンと、英字に挟まれたアポストロフィ
         # （`'`・`’`）でつないだものまでを 1 語とする（改善案 #179）。

@@ -437,9 +437,6 @@ rules:
   - expected: 身をこにして
     patterns: 身をこなにして
     prh: （誤字）
-  - expected: 道理で
-    patterns: どおりで
-    prh: （誤字）
   - expected: 違和感を覚える
     patterns: 違和感を感じる
     prh: （誤字）

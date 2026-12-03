@@ -387,10 +387,23 @@ module VivlioStarter
         # ——`Tokenizer.tokenize` も記法判定を一本化するために strip_notation を通るため
         # （実測: `VSMATH => smith` が本書 21 章で 5 件）。解析パスは復元しないので、
         # 目印を置く必要がない。行数は mask_math が足した改行で保たれる。
+        #
+        # 行の中の数式は、跡形なく消さずに MATH_STAND_IN の 1 字を置く（改善案 #207）。消すと数式の前の
+        # 空白と後ろの閉じかっこが隣り合い、「高さ $2r$）」が「高さ ）」になって、`spellcheck-tech-word` が
+        # 原稿に無い「␣）」を指摘した。行を占めるディスプレイ数式は今までどおり消す（1 字だけの段落が残る）
         def blank_math(text)
           masked, spans = mask_math(text)
-          spans.keys.reduce(masked) { |acc, key| acc.sub(key, '') }
+          spans.reduce(masked) do |acc, (key, original)|
+            acc.sub(key, original.match?(DISPLAY_MATH_OPEN) ? '' : MATH_STAND_IN)
+          end
         end
+
+        # 解析パスで行の中の数式の代わりに置く字。textlint の空白の規則（全角どうしの間・全角と半角の間）、
+        # 不自然な英字の規則、スペルチェックのどれにも当たらないことを実測で選んだ
+        # （`式` は全角どうしの間の空白、`x` は英字とひらがなの間の空白と不自然な英字に当たった）
+        MATH_STAND_IN = '〓'
+        DISPLAY_MATH_OPEN = /\A(?:\$\$|\\\[)/
+        private_constant :DISPLAY_MATH_OPEN
 
         # 投稿サイトの記法を読む本（notation.web_novel）では、ビルドと同じ読み替えを先に通す
         # （novel-vertical-spec.md §5.4「vs lint も、置き換えた後の文で見る」）。`|漢字《かんじ》` は

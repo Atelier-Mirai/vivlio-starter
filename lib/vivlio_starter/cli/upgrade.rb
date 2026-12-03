@@ -95,14 +95,17 @@ module VivlioStarter
       end
 
       # 著者データの整理の計画。book_text は計画を立てたときの book.yml の中身、
-      # comments は直す古い説明コメント（BookCommentFixer・改善案 #187）
-      TidyPlan = Data.define(:book_text, :retired, :orphans, :pages, :dropped, :new_keys, :comments) do
+      # comments・catalog_comments は直す古い説明コメント（BookCommentFixer・改善案 #187・#202）、
+      # catalog_note は分冊の本の catalog.yml の末尾に足す巻ごとの theme: の説明（改善案 #203）
+      TidyPlan = Data.define(:book_text, :retired, :orphans, :pages, :dropped, :new_keys, :comments,
+                             :catalog_comments, :catalog_note) do
         def book_yml? = retired.any? || new_keys&.added&.any? || comments.any?
         def empty? = paths.empty?
 
         # 整理で書き換えるファイル
         def paths
           [(File.join('config', 'book.yml') if book_yml?),
+           (BookCommentFixer::CATALOG_YML if catalog_comments.any? || catalog_note),
            (UnifiedTermsManager::UNIFIED_FILE if orphans.any?),
            *pages, *dropped].compact
         end
@@ -307,7 +310,9 @@ module VivlioStarter
 
         # --- Phase: 計画表示（改名と著者データの整理も、確認の前に見せる） ---
         Common.log_always('📦 この本を 1.x の配置から 2.0 の配置へ移します（1.x の雛形の CSS を片付け、2.0 の CSS とテーマを置きます）') if migrating
-        display_plan(plan, tidy_details(tidy).merge(rename_details(renames)).merge(retire_details(retired)))
+        # 同じファイル（book.yml・catalog.yml）に整理と名前の書き換えが重なれば、両方の行を見せる
+        display_plan(plan, tidy_details(tidy).merge(rename_details(renames)) { |_, tidied, renamed| tidied + renamed }
+                                             .merge(retire_details(retired)) { |_, shown, retiring| shown + retiring })
         if plan.empty?
           Common.log_result('プロジェクトは雛形の最新状態です。', status: :success)
           return SyncResult.new(new_keys: tidy.new_keys, summary: '最新') if cmd.options[:dry_run]
@@ -406,7 +411,8 @@ module VivlioStarter
       # 古い版から持ち越した著者データを、今の版に合わせて片づける計画（改善案.md #114）。
       #   - book.yml の廃止キー（読まれないのに、どのコマンドでも警告が出続ける）
       #   - 雛形で増えた book.yml のキー（scaffold-update-notice-spec.md §10）
-      #   - 雛形で誤りを直した book.yml の説明コメント（改善案 #187）
+      #   - 雛形で誤りを直した book.yml・catalog.yml の説明コメント（改善案 #187・#202）
+      #   - 分冊の本の catalog.yml に、巻ごとに章扉・節絵を変える説明（改善案 #203）
       #   - 原稿の無い章を指す索引辞書の main:（ベータ版の雛形が配った本書の辞書の名残など）
       #   - contents/ に残った、今の版では使わない特別ページ
       #   - 雛形から外したファイル（ScaffoldLock::RETIRED_FILES・改善案.md #149）
@@ -422,7 +428,9 @@ module VivlioStarter
                      pages: stale_system_pages,
                      dropped: retired_scaffold_files,
                      new_keys: ScaffoldUpdates.plan_new_book_keys(lock, scaffold_source:),
-                     comments: BookCommentFixer.corrections(book_text))
+                     comments: BookCommentFixer.corrections(book_text),
+                     catalog_comments: catalog_comment_corrections,
+                     catalog_note: catalog_volume_theme_note)
       end
 
       # 整理で書き換えるファイルを計画の行にする
@@ -457,6 +465,8 @@ module VivlioStarter
 
         # --- Phase: 誤りを直した説明コメント（キーを整理した後の中身を直す） ---
         backup_dir = fix_book_comments!(book_yml, backup_dir) if tidy.comments.any?
+        backup_dir = fix_book_comments!(BookCommentFixer::CATALOG_YML, backup_dir) if tidy.catalog_comments.any?
+        backup_dir = append_catalog_note!(tidy.catalog_note, backup_dir) if tidy.catalog_note
 
         # --- Phase: 索引辞書の main: ---
         if tidy.orphans.any?
@@ -480,12 +490,37 @@ module VivlioStarter
         [backup_dir, new_keys]
       end
 
-      # 雛形で誤りを直した説明コメントを、今の文言に直す（改善案 #187）。値とほかのコメントには触れない
+      # 雛形で誤りを直した説明コメントを、今の文言に直す（改善案 #187・#202）。値とほかのコメントには触れない
+      # @param path [String] BookCommentFixer::BOOK_YML か CATALOG_YML
       # @return [String] バックアップ先
-      def fix_book_comments!(book_yml, backup_dir)
-        backup_dir = backup!(book_yml, backup_dir)
-        text = File.read(book_yml, encoding: 'utf-8')
-        File.write(book_yml, BookCommentFixer.apply(text), encoding: 'utf-8')
+      def fix_book_comments!(path, backup_dir)
+        backup_dir = backup!(path, backup_dir)
+        text = File.read(path, encoding: 'utf-8')
+        File.write(path, BookCommentFixer.apply(text, file: path), encoding: 'utf-8')
+        backup_dir
+      end
+
+      # catalog.yml の直すコメント。catalog.yml の無い本には直すものが無い
+      def catalog_comment_corrections
+        path = BookCommentFixer::CATALOG_YML
+        File.file?(path) ? BookCommentFixer.corrections(File.read(path, encoding: 'utf-8'), file: path) : []
+      end
+
+      # 分冊の本の catalog.yml の末尾に足す説明（改善案 #203）。足さない本は nil
+      def catalog_volume_theme_note
+        path = BookCommentFixer::CATALOG_YML
+        scaffold = File.join(scaffold_source, path)
+        return nil unless File.file?(path) && File.file?(scaffold)
+
+        BookCommentFixer.volume_theme_note(File.read(path, encoding: 'utf-8'), File.read(scaffold, encoding: 'utf-8'))
+      end
+
+      # 説明を catalog.yml の末尾に足す。古いコメントを直した後の中身に足す
+      # @return [String] バックアップ先
+      def append_catalog_note!(note, backup_dir)
+        path = BookCommentFixer::CATALOG_YML
+        backup_dir = backup!(path, backup_dir)
+        File.write(path, BookCommentFixer.append_note(File.read(path, encoding: 'utf-8'), note), encoding: 'utf-8')
         backup_dir
       end
 
@@ -549,7 +584,8 @@ module VivlioStarter
       # 整理の行の下に並べる詳細（ファイルごと）。著者データに手を入れるので、確認の前に見せる
       # @return [Hash{String => Array<String>}]
       def tidy_details(tidy)
-        details = { File.join('config', 'book.yml') => book_yml_details(tidy) }
+        details = { File.join('config', 'book.yml') => book_yml_details(tidy),
+                    BookCommentFixer::CATALOG_YML => catalog_details(tidy) }
         if tidy.orphans.any?
           chapters = tidy.orphans.values.flatten.uniq
           listed = chapters.first(3).join('・') + (chapters.size > 3 ? " ほか #{chapters.size - 3} 章" : '')
@@ -569,8 +605,16 @@ module VivlioStarter
 
         added = tidy.new_keys&.added.to_a
         lines << "新しい設定キーを追加します（#{added.first}#{" ほか #{added.size - 1} 件" if added.size > 1}）" if added.any?
-        lines.concat(tidy.comments.map { "#{it.key} の説明を直します（#{it.old} → #{it.new}）" })
+        lines.concat(tidy.comments.map { comment_detail(it) })
       end
+
+      def catalog_details(tidy)
+        lines = tidy.catalog_comments.map { comment_detail(it) }
+        lines << "末尾に、巻ごとに章扉・節絵を変える説明（#{BookCommentFixer::VOLUME_THEME_HEADING.delete_prefix('# ')}）を足します" if tidy.catalog_note
+        lines
+      end
+
+      def comment_detail(correction) = "#{correction.key} の説明を直します（#{correction.old} → #{correction.new}）"
 
       # @return [Gem::Version, nil] lock が読めない・自分の行が無い・版が壊れていれば nil
       def locked_self_version

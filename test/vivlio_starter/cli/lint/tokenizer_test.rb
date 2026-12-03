@@ -320,6 +320,13 @@ class TestTokenizer < Minitest::Test
     assert_equal %w[CSS Håkon Wium Lie Poincaré Erdős], words
   end
 
+  # ラテン文字拡張追加（ṛ・ṭ・ả）でも単語を割らない（改善案 #210）
+  def test_latin_extended_additional_letters_stay_in_one_word
+    words = T.tokenize("Vargaprakṛti と Kuṭṭaka、Qusṭā ibn Lūqā、Ngô Bảo Châu\n").map { _1[0] }
+
+    assert_equal %w[Vargaprakṛti Kuṭṭaka Qusṭā ibn Lūqā Ngô Bảo Châu], words
+  end
+
   # 英字に挟まれたアポストロフィと、英字に続く数字で語を割らない（改善案 #179）。
   # 引用符として使ったアポストロフィ、数字で始まる部分は今までどおり語に含めない
   def test_should_keep_apostrophes_and_digits_inside_a_word
@@ -343,5 +350,13 @@ class TestTokenizer < Minitest::Test
     tokens = T.tokenize(content)
 
     assert_equal [%w[books 3], %w[is 3], %w[prose 3]], tokens.map { |word, line| [word, line.to_s] }
+  end
+
+  # 複数行の HTML コメント（章末の執筆メモ）の中は読まない。1 行の抑止の指示は今までどおり効く（改善案 #204）
+  def test_should_skip_multiline_comments
+    content = "Before\n<!--\nTohoku Tate SSS\n-->\n<!-- no-lint -->\nSkipped\nAfter\n"
+    tokens = T.tokenize(content)
+
+    assert_equal [['Before', 1], ['After', 7]], tokens
   end
 end
