@@ -513,3 +513,5 @@ yamllint
 yarn
 zoxide
 zsh
+eqn
+sed

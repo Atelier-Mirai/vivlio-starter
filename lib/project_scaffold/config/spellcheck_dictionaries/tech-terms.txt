@@ -145,6 +145,18 @@ CNN
 ResNet
 BERT
 GPT
+ReLU
+DNN
+cGANs
+AlphaFold
+AlphaGo
+AlphaZero
+BigGAN
+LeNet
+Cognitron
+Neocognitron
+ImageNet
+MNIST
 
 # Data Structures
 array
@@ -170,6 +182,7 @@ unionfind
 bitmap
 ringbuffer
 circularqueue
+consing
 
 # Design Patterns（GoF）
 # Creational

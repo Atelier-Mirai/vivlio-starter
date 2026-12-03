@@ -349,3 +349,10 @@ B1〜B5 の比べと移行の予行は SM-10 の後（master `0d99b248`）に行
 - EXIF の向き（#194）: `derived_image.rb`・`common.rb`・`resize.rb` は自動でマージされた。master が `epub_builder.rb` の 4 か所に足した `-auto-orient` は、v2 の `epub/workspace.rb`（運ぶ画像の縮小）・`epub/images.rb`（WebP と Kindle の変換）・`transforms/kindle/compose_pictures.rb`（並べた絵の合成）へ写した。
 - 雛形の画像の変更は無かった。
 - 確かめ: `rake test` 4757 件緑（SM-11 から +5 は、master から来たテストの定義の差と一致）。本書の全体を master（`04345149`）と v2 で組み、PDF は 284 ページのうち違うのが既知の 2 ページ（p4・p221）だけ。SM-11 の v2 と比べても、違うのはビルドの日付（p88）だけ。本書は `a.vs-url` が 22 本あるが、どれも全幅の本文の中で、狭い列には無い。Kindle の 847 要素の計算値も master と一致。ビルドの 🔴・🟡 は両方とも 0。
+
+### 8.14 SM-13（2026-12-03）
+
+- 衝突は `lint.rb`・`lint/notation_guard.rb`・`lint/prose_checker.rb`・`lint_commands_test.rb` の 4 ファイル。`notation_guard.rb` の `strip_notation` は、v2 の `web_novel:`（投稿サイトの記法の読み替え）と master の `keep_sources:`（スペルチェックだけが出典の中を見る）の両方を受ける形にした。`prose_checker.rb` は、master の「文体の規則は出典の囲みを見ない」（`prose`）と、v2 の小説の規則を両方残した。
+- **仕様に無かったので決めたこと: 規則の組が切ったときの `no-mix-dearu-desumasu`。** master の #196 は、上流の `no-mix-dearu-desumasu` を切り、包んだ同梱の規則を `--rulesdir` で読み込む。読み込むかどうかは `.textlintrc.yml` のプリセットと `lint.disabled_rules` を見る。v2 の規則の組 minimal と novel はプリセット `preset-ja-technical-writing` ごと切るが、`--rulesdir` の規則は設定の外で読まれるので、そのままでは同梱の規則だけが働き続ける（§3.5 の `spellcheck-tech-word` と同じ形）。`no_mix_setting` で、切る規則にプリセットの名前があれば読み込まないようにした。master のテストに、組が minimal と novel のときの 2 件を足した。
+- 雛形の画像の変更は無かった。
+- 確かめ: `rake test` 4771 件緑（SM-12 から +14 は、master から来たテストの定義の差と一致）。本書の全体を master（`ae3d704e`）と v2 で組み、PDF は 284 ページのうち違うのが既知の 2 ページ（p4・p221）だけ。Kindle の 847 要素の計算値も master と一致。ビルドの 🔴・🟡 は両方とも 0。`vs lint` は、本書の全章で両方とも指摘 0。文体の混ざり・カギかっこの中の文・数のあとの「日目」・「命令を実行」・顔文字・出典の囲みを書いた試しの章では、master と v2 の指摘が同じだった（`no-mix-dearu-desumasu` が地の文の混ざりを 1 件指摘し、カギかっこの中と出典は指摘しない）。v2 の写しの組を minimal・novel にすると、`no-mix-dearu-desumasu` の指摘は出なかった。

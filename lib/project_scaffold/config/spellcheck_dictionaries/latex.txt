@@ -323,6 +323,7 @@ lrcorner
 lsh
 lstset
 ltimes
+LuaLaTeX
 lvertneqq
 makechapterstyle
 makeheadrule
@@ -428,6 +429,7 @@ phi
 pi
 pitchfork
 plain
+pLaTeX
 pm
 pounds
 pr
@@ -622,6 +624,7 @@ uparrow
 updownarrow
 upharpoonleft
 upharpoonright
+upLaTeX
 uplus
 upshape
 upsilon

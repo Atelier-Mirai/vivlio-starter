@@ -171,6 +171,7 @@ undecidable
 NP-complete
 NP-hard
 polynomial
+Entscheidungsproblem
 
 # Complexity Theory
 constant

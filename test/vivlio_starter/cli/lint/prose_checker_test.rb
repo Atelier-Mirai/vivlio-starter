@@ -1439,4 +1439,79 @@ class TestProseChecker < Minitest::Test
     assert_empty check("[arm64-darwin27] です。\n", disabled_rules: ['accidental-index-term'])
       .select { it.rule == 'accidental-index-term' }
   end
+
+  # --- 引用・出典・記法の所を見ない（改善案 #196）---
+
+  # 出典の囲みの中は、文体の規則が見ない。記法の誤読と康煕部首（字の誤り）は見る
+  def test_should_skip_style_rules_inside_references
+    body = <<~MD
+      :::{.references}
+      - 名著「題」 かもしれない、2つの楕円のだ円、あれを、これを、それを、どれを、見た
+      - ⽇本の題
+      :::
+    MD
+
+    assert_equal %w[kanji-lookalike], check(body).map(&:rule).uniq
+  end
+
+  # --fix も、出典の中の文体を書き換えない（康煕部首は直す）
+  def test_should_not_fix_style_inside_references
+    body = ":::{.references}\n- だ円の⽇本\n:::\n\nだ円です。\n"
+
+    assert_equal ":::{.references}\n- だ円の⽇本\n:::\n\n楕円です。\n", PC.fix_mazegaki(body)
+    assert_includes PC.fix_kanji_lookalike(body), 'だ円の日本'
+  end
+
+  # 人物の言葉と考えは弱い表現として見ない。書き手自身の推量は残す
+  def test_should_not_report_weak_phrases_of_other_people
+    ["> 計算は公共事業になるかもしれない。\n", "彼は「信じられないかもしれないが、『思う。』と言う」と書いた。\n",
+     "大切な道具になるかもしれないと考え、参加を決めた。\n", "偶然ではないかもしれない、と本人は語っている。\n",
+     "取り返しがつかないかもしれない、とベンジオは言う。\n"].each { assert_empty weak_labels(it), it }
+
+    ["本当に「よい」という意味ではないかもしれない。\n", "動くかもしれない、と思った。\n",
+     "それは「よい」かもしれないと思います。\n"].each { refute_empty weak_labels(it), it }
+  end
+
+  # 同じ行に伝聞と書き手の推量があれば、推量を指摘する
+  def test_should_report_weak_phrase_next_to_a_reported_one
+    assert_equal 1, weak_labels("来るかもしれないと考えた。しかし、来ないかもしれない。\n").size
+  end
+
+  # カギかっこの中の読点は、地の文と分けて、同じ上限で数える
+  def test_should_count_tens_inside_quotes_separately
+    assert_empty ten_labels("彼は、「走って、転んで、また走って」と、静かに書いた。\n")
+    assert_match(/\Aカギかっこの中の読点が 4 個あります/,
+                 ten_labels("彼は「走って、転んで、起きて、また走って、休んだ」と書いた。\n").first)
+    assert_match(/\A一文の読点が 4 個あります/,
+                 ten_labels("彼は、走って、転んで、起きて、「休んだ」と書いた。\n").first)
+  end
+
+  # 引いた言葉の句点で開きと閉じが別の文に分かれても、カギかっこの中と分かる
+  def test_should_keep_quote_ranges_across_sentence_breaks
+    assert_empty ten_labels("彼は、「走って、転んだ。起きて、また走って、休んだ」と、静かに、書いた。\n")
+  end
+
+  # 文が数式をはさんで続くときは句点を求めない。次がふつうの段落なら求める
+  def test_should_not_require_period_before_display_math
+    assert_empty period_lines("$x^2 = x$ を変形した\n\n$$\nx(1 - x) = 0\n$$\n\nは、解を持つ。\n")
+    assert_equal [1], period_lines("式を変形した\n\n次の段落である。\n")
+  end
+
+  # 記法が求める空白（見出しのラベルの手前・行末の強調の閉じの手前）と、HTML コメントの中は見ない
+  def test_should_allow_spaces_required_by_notation
+    assert_empty bracket_labels("## GoF（四人組） @Gang-of-Four\n")
+    assert_empty bracket_labels("**<br>賞を渡した人（右） **\n")
+    assert_empty bracket_labels("本文です。<!-- メモ「題」 の残り -->\n")
+    assert_empty bracket_labels("<!--\nメモ「題」 の残り\n-->\n")
+    refute_empty bracket_labels("本文（補足） **太字**です。\n")
+    refute_empty bracket_labels("## 題（補足） つづき\n")
+  end
+
+  # 「かもしれない」の「ない」は否定ではない
+  def test_should_not_read_kamo_shirenai_as_negation
+    ambiguous = ->(body) { check(body).select { it.rule == 'ambiguous-comparison' } }
+
+    assert_empty ambiguous.call("電話と同じように運営されるかもしれない。\n")
+    refute_empty ambiguous.call("電話と同じように運営されないかもしれない。\n")
+  end
 end

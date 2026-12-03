@@ -1142,6 +1142,44 @@ module VivlioStarter
         Common.install_configuration!(original)
       end
 
+      # no-mix-dearu-desumasu も vs の規則に差し替える。点け消しは spellcheck-tech-word と別々で、
+      # 著者の選択肢は、選択肢を埋めた規則のファイルを作って届ける（改善案 #196）
+      def test_should_load_own_no_mix_rule_with_author_options
+        original = Common::CONFIG
+        Dir.mktmpdir do |dir|
+          base = File.join(dir, '.textlintrc.yml')
+          own_rule_args = lambda do |preset, disabled = [], ruleset: 'technical'|
+            Common.install_configuration!(
+              Common.wrap_config(Common.merge_hardcoded_defaults(lint: { disabled_rules: disabled, ruleset: })).freeze
+            )
+            File.write(base, { 'rules' => { 'preset-ja-technical-writing' => preset } }.to_yaml)
+            runner = LintCommands::LintRunner.new([], {})
+            runner.stub(:config_path, base) { runner.send(:own_rule_args) }
+          end
+
+          assert_equal ['--rulesdir', LintCommands::NO_MIX_RULES_DIR], own_rule_args.call(true)
+          assert_equal ['--rulesdir', LintCommands::NO_MIX_RULES_DIR], own_rule_args.call({ 'max-ten' => false })
+          assert_empty own_rule_args.call({ 'no-mix-dearu-desumasu' => false })
+          assert_empty own_rule_args.call(false)
+          assert_empty own_rule_args.call(true, ['no-mix-dearu-desumasu'])
+          assert_empty own_rule_args.call(true, ['ja-technical-writing/no-mix-dearu-desumasu'])
+          # 規則の組がプリセットごと切るときも読み込まない（v2-master-merge-spec.md §8.14）
+          assert_empty own_rule_args.call(true, ruleset: 'novel')
+          assert_empty own_rule_args.call(true, ruleset: 'minimal')
+
+          _, rules_dir = own_rule_args.call({ 'no-mix-dearu-desumasu' => { 'preferInBody' => 'である' } })
+          generated = File.read(File.join(rules_dir, 'no-mix-dearu-desumasu.js'))
+          assert_includes generated, '.withOptions({"preferInBody":"である"})'
+          FileUtils.rm_rf(rules_dir)
+
+          File.write(base, { 'rules' => { 'preset-ja-technical-writing' => true } }.to_yaml)
+          assert_equal false, runtime_config(base).dig('rules', 'preset-ja-technical-writing', 'no-mix-dearu-desumasu'),
+                       '上流の規則は切る'
+        end
+      ensure
+        Common.install_configuration!(original)
+      end
+
       # 上流ルールの取りこぼしは、著者の allowlist ではなく実行時 textlintrc の
       # filters.allowlist.allow で打ち消す。著者の指定は残したまま合算する
       def test_generate_runtime_config_adds_builtin_allowlist

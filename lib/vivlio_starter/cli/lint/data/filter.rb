@@ -89,6 +89,10 @@ polite = kanji_only.reject { it[1].start_with?('御') || it[0].match?(/\A(こち
 # （は種＝「99）は種別」、合し＝「結合し直した」、上でき＝「事実上できない」）。
 # 人が確認した語は Ruby 側（GUARDED / MECAB_ONLY）に置く
 short = polite.reject { it[0].size <= 3 && it[0].count('一-龥々') <= 1 }
+# 接尾語の「たち」を「達」にする語は、交ぜ書きの是正ではなく書き方の選択（改善案 #195）。
+# 子供たち → 子供達・子どもたち → 子供達・あたし達 → 私達。「学生たち」「私たち」は
+# 辞書に無いので、`--fix` で「子供達」だけが漢字になり、同じ本の中で書き方が割れる
+short = short.reject { it[0].match?(/(たち|達)\z/) && it[1].end_with?('達') }
 sets = { '＋御・こちら側を除く' => polite, '＋短い語を除く（出荷案）' => short }
 
 # 出荷用データを書き出す。lib/ に置くのは docs/ が gem に入らないため
@@ -106,7 +110,7 @@ header = <<~HEAD
   # 手で編集しないこと。`rake mazegaki:build` が生成する。
   # 列: 交ぜ書き<TAB>漢字表記
 HEAD
-body = short.sort_by { it[0] }.map { "#{it[0]}\t#{it[1]}" }.join("\n")
+body = short.sort_by { [it[0], it[1]] }.map { "#{it[0]}\t#{it[1]}" }.join("\n")
 File.write(DEST, header + body + "\n")
 puts "\n出荷用データ: #{DEST}（#{short.size} 語）"
 sets.each do |label, list|

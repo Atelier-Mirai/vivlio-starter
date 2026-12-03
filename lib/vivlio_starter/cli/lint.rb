@@ -22,10 +22,13 @@
 #   - Common: ファイル解決・ログ出力
 # ================================================================
 
+require 'json'
 require 'open3'
 require 'shellwords'
 require 'rbconfig'
 require 'tempfile'
+require 'tmpdir'
+require 'fileutils'
 require 'yaml'
 
 require_relative 'common'
@@ -62,6 +65,15 @@ module VivlioStarter
       # 中身と理由は lint/textlint_rules/spellcheck-tech-word.js の冒頭）
       OWN_TEXTLINT_RULES_DIR = File.expand_path('lint/textlint_rules', __dir__)
       SPELLCHECK_TECH_WORD_RULE = 'spellcheck-tech-word'
+
+      # `no-mix-dearu-desumasu` は上流の規則を包み、カギかっこの中を見せず、リードを地の文と別に見るもの
+      # （改善案 #196。理由は lint/textlint_rules/no_mix/no-mix-dearu-desumasu.js の冒頭）。
+      # `--rulesdir` は置き場ごとの読み込みなので、別々に点け消しできるよう置き場を分けてある。
+      # 設定の選択肢（preferInBody など）は `--rulesdir` の規則に届かないので、選択肢を埋めた規則の
+      # ファイルを一時ディレクトリに作って読み込ませる（LintRunner#no_mix_rules_dir）
+      NO_MIX_RULE = 'no-mix-dearu-desumasu'
+      NO_MIX_PRESET = 'preset-ja-technical-writing'
+      NO_MIX_RULES_DIR = File.join(OWN_TEXTLINT_RULES_DIR, 'no_mix')
 
       def self.execute_lint(targets, options = {})
         LintRunner.new(targets, options).call
@@ -146,6 +158,7 @@ module VivlioStarter
           cleanup_temp_files(converted_files) if converted_files
           @runtime_configs.each(&:unlink)
           @runtime_configs.clear
+          FileUtils.rm_rf(@no_mix_dir) if @no_mix_dir
           @trimmed_dictionaries.each(&:unlink)
           @trimmed_dictionaries.clear
         end
@@ -334,8 +347,37 @@ module VivlioStarter
           @own_rule_args ||= begin
             rules = (YAML.safe_load_file(config_path) || {})['rules'] || {}
             enabled = rules[SPELLCHECK_TECH_WORD_RULE] && !disabled_rules.include?(SPELLCHECK_TECH_WORD_RULE)
-            enabled ? ['--rulesdir', OWN_TEXTLINT_RULES_DIR] : []
+            args = enabled ? ['--rulesdir', OWN_TEXTLINT_RULES_DIR] : []
+            no_mix = no_mix_setting(rules)
+            no_mix ? args + ['--rulesdir', no_mix_rules_dir(no_mix)] : args
           end
+        end
+
+        # `.textlintrc.yml` に書いた no-mix-dearu-desumasu の設定。切ってあれば nil。
+        # プリセットだけを書いて規則を書いていなければ true（プリセットの既定値で動く。textlint と同じ）
+        # 規則の組（minimal・novel）がプリセットごと切ったときも nil。設定の側ではプリセットを外すが、
+        # `--rulesdir` の規則は設定の外で読むので、ここで読み込まない（spellcheck-tech-word と同じ。
+        # v2-master-merge-spec.md §8.14）
+        # @return [Hash, true, nil]
+        def no_mix_setting(rules)
+          preset = rules[NO_MIX_PRESET]
+          return nil unless preset
+          return nil if disabled_rules.intersect?([NO_MIX_PRESET, NO_MIX_RULE,
+                                                   "#{NO_MIX_PRESET.delete_prefix('preset-')}/#{NO_MIX_RULE}"])
+
+          setting = preset.is_a?(Hash) ? preset.fetch(NO_MIX_RULE, true) : true
+          setting.is_a?(Hash) || setting == true ? setting : nil
+        end
+
+        # 規則の置き場。選択肢が無ければ（true なら）同梱のまま使い、規則がプリセットの既定値を読む
+        def no_mix_rules_dir(setting)
+          return NO_MIX_RULES_DIR unless setting.is_a?(Hash)
+
+          @no_mix_dir = Dir.mktmpdir('vs-no-mix-')
+          file = "#{NO_MIX_RULE}.js"
+          File.write(File.join(@no_mix_dir, file),
+                     "module.exports = require(#{File.join(NO_MIX_RULES_DIR, file).to_json}).withOptions(#{setting.to_json});\n")
+          @no_mix_dir
         end
 
         # 切る規則の名前。規則の組（lint.ruleset）が切るものと、book.yml の
@@ -707,7 +749,8 @@ module VivlioStarter
         SUPERSEDED_TEXTLINT_RULES = {
           'preset-ja-spacing' => %w[ja-no-space-around-slash ja-no-space-around-parentheses],
           'preset-japanese' => %w[no-kanji-lookalikes sentence-length],
-          'preset-ja-technical-writing' => %w[ja-no-mixed-period sentence-length ja-no-weak-phrase max-ten]
+          'preset-ja-technical-writing' => %w[ja-no-mixed-period sentence-length ja-no-weak-phrase max-ten
+                                              no-mix-dearu-desumasu]
         }.freeze
 
         # 上流ルールの取りこぼしを打ち消す、vs lint 自身の除外リスト。
@@ -798,7 +841,20 @@ module VivlioStarter
           # 「じゃ」を接続詞に切るので、同じ段落に「じゃんけん」が 2 回あると接続詞の連続と読む（改善案 #181）。
           # 「接続詞の後ろにひらがなが続く形」でまとめて外すと、「でもそれは…」のような本物の連続まで
           # 見逃すので、語で書く。4 冊でこの形の誤検出は「じゃんけん」だけだった
-          '/じゃんけん/'
+          '/じゃんけん/',
+          # `ja-no-abusage` の「目に止まる → 目に留まる」が、「100日目に止まった」の「日目」の「目」に
+          # 当たる（改善案 #195）。数のあとの「日目・回目・番目・度目」は順番を表す語で、「目」ではない
+          '/[0-9０-９]+[日回番度]目に止ま/',
+          # `ja-no-redundant-expression` の「命令を実行 → 命令する」。計算機の「命令を実行する」は
+          # CPU が命令を処理することで、「命令する」（指図する）に直すと意味が変わる（改善案 #195）
+          '/命令を実行/',
+          # `no-doubled-conjunction`。「専攻に進み、そこではじめて…。…そこで…」の前の「そこで」は「そこ（場所）＋で」
+          # だが、形態素解析は接続詞と読む（改善案 #196）。文の途中（「、」のすぐ後ろ）の「そこで」より後ろにある
+          # 同じ行の「そこで」だけを外す。語でまとめて外すと、「そこで…。そこで…」の本物の連続まで見逃す
+          '/(?<=、そこで[^\n]*)そこで/',
+          # `no-unmatched-pair`。顔文字の `:-(`。上流は開きのかっこの次の字の位置で指摘するので、次の字まで覆う
+          # （改善案 #196）。鼻の無い `:(` は「例:(補足」の閉じ忘れと見分けられないので入れない
+          '/[:;]-\([\s\S]?/'
         ].freeze
 
         # 上流（technical-word-rules）の「末尾に長音を足す」項目を、`lint.trim_long_vowel` が
@@ -1234,7 +1290,7 @@ module VivlioStarter
         # @param guard [Boolean] VFM 記法を中和するか
         # @return [String] 変換後のMarkdown内容
         def rewrite_vs_lint_to_textlint(source, guard: true)
-          source = Lint::NotationGuard.strip_notation(source) if guard
+          source = Lint::NotationGuard.mark_leads(Lint::NotationGuard.strip_notation(source), source) if guard
           source.lines.map { convert_suppression_line(it) }.join
         end
 
