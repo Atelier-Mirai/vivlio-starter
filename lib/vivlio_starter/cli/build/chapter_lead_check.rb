@@ -43,8 +43,8 @@ module VivlioStarter
         # 縮める字数の丸め
         CUT_UNIT = 10
 
-        # 比べる前に除く字。PDF の文字には行の折り返しと、用語の印「†」が混ざる
-        IGNORED = /[[:space:]†­]/
+        # 比べる前に除く字。PDF の文字には行の折り返しと、用語の印「†」とその前の WORD JOINER（改善案 #224）が混ざる
+        IGNORED = /[[:space:]†\u00AD#{Common::GLOSSARY_GLUE}]/
 
         # 章扉のある章のリード。paragraphs は段落ごとの文字（PDF と照らす）、chapter は見積もりに使う章
         Lead = Data.define(:path, :title, :paragraphs, :chapter)

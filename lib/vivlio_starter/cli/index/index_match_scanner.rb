@@ -815,7 +815,10 @@ end
           }
 
           # 用語集へのリンクを生成（†記号を上付きで表示）
-          %(<a id="#{gls_src_id}" class="glossary-link" href="_glossarypage.html#gls-#{slug}"><sup>#{GLOSSARY_INDICATOR}</sup></a>)
+          # 印の前に WORD JOINER を置き、前の語と印のあいだで行が折れないようにする（改善案 #224）。
+          # sup の中に置くのは、sup の書体が本文の明朝に固定されているから（chapter.css）。
+          # 見出しや表のゴシック体がこの字を持たなくても、別の書体へ逃げない
+          %(<a id="#{gls_src_id}" class="glossary-link" href="_glossarypage.html#gls-#{slug}"><sup>#{Common::GLOSSARY_GLUE}#{GLOSSARY_INDICATOR}</sup></a>)
         end
 
         # 用語集スラッグを生成

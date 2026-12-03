@@ -16,6 +16,7 @@
 #   - 和文と欧文・数字のあいだに 1/8 字のアキ（viv-ts-thin-sp）。空白の字なので行末ではぶら下がる
 #   - 行頭に来られない字（、。」など。小書きのかなと長音記号は来られる）、行末に来られない字
 #     （「（など）を守る。欧文の語の中はハイフンの後でだけ折れる。ASCII の引用符の前後では折れない
+#   - 用語集の印 † は前の字と離れない（印の前に WORD JOINER がある。Common::GLOSSARY_GLUE）
 #   - 数式の画像は、style の ex を本文の書体の x ハイトで字の幅に直す
 #
 # 合わないところ:
@@ -26,6 +27,7 @@
 
 require 'nokogiri'
 require_relative 'font_metrics'
+require_relative '../common'
 
 module VivlioStarter
   module CLI
@@ -35,11 +37,13 @@ module VivlioStarter
         CLOSE = '）」』】〕〉》］｝〙〗”’、。，．'
         # 終わり約物の後ろにこれが続くと、終わり約物を半角にする（Vivliostyle の trim-adjacent）
         MIDDLE = "・：；　·‧"
-        # 行頭に来られない字（line-break: normal。小書きのかなと長音記号は行頭に来られる）。
-        # 用語集の印 † は行頭に来られる（実物で「k平均法／†、ナイーブベイズ」と折れた）
+        # 行頭に来られない字（line-break: normal。小書きのかなと長音記号は行頭に来られる）
         NO_START = "#{CLOSE}！？：；・‥…ゝゞヽヾ々〻".freeze
         # 数式などの画像を表す字
         IMAGE = "￼"
+        # 用語集の印の前の WORD JOINER。幅は無く、前でも後ろでも折れない。
+        # これが無かった頃は「k平均法／†、ナイーブベイズ」と印から次の行が始まった（改善案 #224）
+        GLUE = Common::GLOSSARY_GLUE
 
         # 和文と欧文・数字のあいだのアキ（viv-ts-thin-sp: 0.5em の空白 − 0.375em）
         AUTOSPACE = 0.125
@@ -136,6 +140,7 @@ module VivlioStarter
 
         # 1 字の送り。書体に無い字は本文の書体、コードの書体の順に探し、どれにも無ければ全角 1・半角 0.5
         def char_width(face, char, following, fonts)
+          return 0.0 if char == GLUE
           return GLOSSARY_GAP + (GLOSSARY_SCALE * (fonts.body.advance(char) || 0.5)) if face == :glossary
 
           metrics = { body: fonts.body, bold: fonts.bold || fonts.body, code: fonts.code || fonts.body }[face]
@@ -165,7 +170,7 @@ module VivlioStarter
             break if start >= atoms.size
 
             cut = line_end(atoms, widths, spaces, start, limit, first ? indent : 0.0)
-            lines << atoms[start...cut].map(&:char).join.delete(' ')
+            lines << atoms[start...cut].map(&:char).join.delete(" #{GLUE}")
             start = cut
             first = false
           end
@@ -238,6 +243,7 @@ module VivlioStarter
 
           left = atoms[index - 1].char
           right = atoms[index].char
+          return false if [left, right].include?(GLUE)
           return true if left == ' '
           return false if right == ' ' || NO_START.include?(right) || OPEN.include?(left)
           # ASCII の引用符の前後では折らない（UAX #14 の QU）
@@ -271,14 +277,16 @@ module VivlioStarter
             end
           end
 
-          # 折れない塊にまとめる。文節の後ろの空白は、塊の後ろにぶら下がる空き
+          # 折れない塊にまとめる。文節の後ろの空白は、塊の後ろにぶら下がる空き。
+          # 用語集の印は前の文節と離れない（印の前の WORD JOINER。改善案 #224）
           blocks = []
           segments.each do |segment|
             core = segment.rstrip
             space = segment.size > core.size ? width_of.(' ') : 0.0
             next blocks.last[2] += space if core.empty? && blocks.last
 
-            joined = blocks.last && blocks.last[2].zero? && !title_break?(blocks.last[0][-1], core[0])
+            joined = blocks.last && blocks.last[2].zero? &&
+                     (core == '†' || !title_break?(blocks.last[0][-1], core[0]))
             if joined
               blocks.last[0] += core
               blocks.last[1] += width_of.(core)
