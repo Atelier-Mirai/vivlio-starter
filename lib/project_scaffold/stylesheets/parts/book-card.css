@@ -46,6 +46,23 @@
   border-radius: 8px;
 }
 
+/* 書籍カードは、すぐ前の要素（節の見出しと節リードの箱 .section-topic・節リード・導入の段落）と
+   同じページに組む。カードはページの途中で分かれないので、間で改ページすると、見出しと段落だけが
+   ページの下に残る。前のカードは除く（カードの並び全体がひと続きになり、途中で改ページできなくなる）。
+   KFX は modern な break-* を解さないので legacy を併記する（改善案 #200・1.1.0） */
+:not(.book-card):has(+ .book-card) {
+  break-after: avoid;
+  page-break-after: avoid;
+}
+
+/* 段落の下の余白は 0 なので、段落のすぐ後ろのカードは、表紙の上の端が段落の最後の行に接する。
+   カードの中の表紙と文の間（gap）と同じ 3mm を空ける。カードどうしの間（5mm）にそろえると、
+   節の数だけ積み重なってページが増える（lives-computing の付録で 4 → 5 ページ）。節の箱・節リード・
+   章リードの後ろは、それぞれの下の余白で空くので足さない（改善案 #200） */
+p + .book-card {
+  margin-block-start: 3mm;
+}
+
 .book-card img {
   width: 100%;
   height: auto;
@@ -64,19 +81,25 @@
   row-gap: 3mm;
 }
 
+/* 書名は左にそろえる。両端そろえでは、英字の長い語（`HTML/CSS/JavaScript`）が次の行へ
+   送られたとき、短く残った 1 行目の字間が大きく開く。書名は books.yml などのデータから
+   写すので、語順で避けられない（改善案 #199） */
 .book-title {
   margin-block: 0 1.5mm;
   font-size: 14pt;
+  text-align: start;
 }
 
 /* 書誌（著者・出版社・発行年など）。書名の後に段落が 2 つ以上あるとき、最初の段落がこれになる
    （book-card-bibliography-spec.md §3.2）。説明より一回り小さく薄く。色は var() でなく実際の値で
-   書き、Kindle（var() を解さない）でも同じ色にする。 */
+   書き、Kindle（var() を解さない）でも同じ色にする。書名と同じ理由で左にそろえる（英字の長い
+   著者名が次の行へ送られると、1 行目の字間が開く。改善案 #199） */
 .book-meta {
   margin-block: 0;
   font-size: 10pt;
   line-height: 1.4;
   color: #555;
+  text-align: start;
 }
 
 .book-description {

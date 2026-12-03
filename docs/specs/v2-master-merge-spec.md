@@ -356,3 +356,10 @@ B1〜B5 の比べと移行の予行は SM-10 の後（master `0d99b248`）に行
 - **仕様に無かったので決めたこと: 規則の組が切ったときの `no-mix-dearu-desumasu`。** master の #196 は、上流の `no-mix-dearu-desumasu` を切り、包んだ同梱の規則を `--rulesdir` で読み込む。読み込むかどうかは `.textlintrc.yml` のプリセットと `lint.disabled_rules` を見る。v2 の規則の組 minimal と novel はプリセット `preset-ja-technical-writing` ごと切るが、`--rulesdir` の規則は設定の外で読まれるので、そのままでは同梱の規則だけが働き続ける（§3.5 の `spellcheck-tech-word` と同じ形）。`no_mix_setting` で、切る規則にプリセットの名前があれば読み込まないようにした。master のテストに、組が minimal と novel のときの 2 件を足した。
 - 雛形の画像の変更は無かった。
 - 確かめ: `rake test` 4771 件緑（SM-12 から +14 は、master から来たテストの定義の差と一致）。本書の全体を master（`ae3d704e`）と v2 で組み、PDF は 284 ページのうち違うのが既知の 2 ページ（p4・p221）だけ。Kindle の 847 要素の計算値も master と一致。ビルドの 🔴・🟡 は両方とも 0。`vs lint` は、本書の全章で両方とも指摘 0。文体の混ざり・カギかっこの中の文・数のあとの「日目」・「命令を実行」・顔文字・出典の囲みを書いた試しの章では、master と v2 の指摘が同じだった（`no-mix-dearu-desumasu` が地の文の混ざりを 1 件指摘し、カギかっこの中と出典は指摘しない）。v2 の写しの組を minimal・novel にすると、`no-mix-dearu-desumasu` の指摘は出なかった。
+
+### 8.15 SM-14（2026-12-03）
+
+- 衝突は v2 で消した `components.css`（本と雛形）だけ。書籍カードの直し（#199・#200）を `parts/book-card.css` へ写した。書名と書誌の `text-align: start`、カードの前の要素の `break-after: avoid`（`:not(.book-card):has(+ .book-card)`）、段落のすぐ後ろのカードの上の 3mm。master の「詳細度を上げると custom.css の .book-title より強くなる」の説明は写さなかった（v2 の custom.css は層の外で、詳細度によらず勝つ）。
+- `css_layer_test.rb` の `ALLOWED_KINDLE_DROPS` に 1 行足した。Kindle 用の CSS は `:has()` の規則を落とす（KFX が解さない。§8.7 と同じ扱い）ので、カードの前の改ページを避ける規則は Kindle に届かない。Kindle は読む人の画面で組むので、カードの前で改ページしてもよい。
+- 雛形の画像の変更は無かった。
+- 確かめ: `rake test` 4771 件緑（master から来たテストは無い）。本書の全体を master（`340cc697`）と v2 で組み、PDF は 284 ページのうち違うのが既知の 2 ページ（p4・p221）だけ。SM-11 の v2 と比べると、p250（付録 E の書籍カード。2 行に折れた書名の 1 行目の字間が詰まった）・p141（SM-13 で入った 31 章の原稿の直し）・p88（ビルドの日付）の 3 ページが変わった。Kindle の 847 要素の計算値も master と一致。ビルドの 🔴・🟡 は両方とも 0。

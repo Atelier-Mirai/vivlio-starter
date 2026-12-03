@@ -125,7 +125,10 @@ module VivlioStarter
           { reason: :has, file: 'stylesheets/parts/table.css', rule: /\A(?:body:not\(\.appendix\) )?p:has\(> strong:only-child\):has\(\+ table\)/,
             why: '表の直前の太字だけの段落を表の題として組む。Kindle では太字の段落のまま' },
           { reason: :has, file: 'stylesheets/parts/table.css', rule: /\Athead:(?:has|not\(:has)\(/,
-            why: '短い表の見出しの行で改ページを避ける・空の見出しの行を隠す' }
+            why: '短い表の見出しの行で改ページを避ける・空の見出しの行を隠す' },
+          { reason: :has, file: 'stylesheets/parts/book-card.css', rule: /\A:not\(\.book-card\):has\(\+ \.book-card\)\z/,
+            why: '書籍カードの前の見出し・段落をカードと同じページに組む（master の改善案 #200）。Kindle は ' \
+                 'ページを読む人の画面で組むので、カードの前で改ページしてもよい' }
         ].freeze
 
         # Kindle 用 EPUB の body のクラス（本書の B1。書いていない種類は種類の名前だけ）。
