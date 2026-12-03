@@ -212,8 +212,6 @@ figure:not(.vs-bordered) img.vs-cropped:not(.vs-bordered) {
   border: none;
 }
 
-/* 幅を指定した図の画像は行の中に置く（章はブロックにする）。ブロックにすると、
-   画像の下の行の空きが無くなり、図の高さが変わる */
-figure[style*="width"] > img {
-  display: inline;
-}
+/* 幅を指定した図の画像は、章と同じくブロックにする（parts/figure.css の規則をそのまま受ける）。
+   1.x の前書きは画像を行の中に置き、画像の下に行の空きが残っていたが、1.1.0 で章と同じ組み方に
+   そろえた（master の改善案 #222。v2-master-merge-spec.md §8.18） */

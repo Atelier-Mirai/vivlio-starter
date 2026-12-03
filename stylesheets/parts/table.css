@@ -192,6 +192,19 @@ thead:not(:has(th:not(:empty))) {
   vertical-align: middle;
 }
 
+/* 項見出し（h3）のすぐ後ろの表は、見出しとの間を空けない（記法早見表のように、
+   見出しごとに表を一つ置く付録）。見出しの下の 0.5rlh と表の上の 0.5lh は重なって
+   大きい方だけ空くので、両方を 0 にする。片方だけでは、残った方の余白で同じだけ空く
+   （改善案 #223） */
+h3:has(+ table, + .long-table) {
+  margin-block-end: 0;
+}
+
+h3 + table,
+h3 + .long-table > table {
+  margin-block-start: 0;
+}
+
 /* 結合セル（colspan）は中央寄せ。列整列より結合の視覚的まとまりを優先する */
 th[colspan],
 td[colspan] {

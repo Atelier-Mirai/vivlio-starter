@@ -195,7 +195,7 @@
 
 ### `vs open` — PDF を開く（macOS 専用）
 
-`vs open [ファイル名]`（拡張子 `.pdf` は省略可。省略時は本全体の閲覧用 PDF）
+`vs open [ファイル名|巻の id]`（拡張子 `.pdf` は省略可。省略時は本全体の閲覧用 PDF。分冊の本では最後に組んだ巻か合本）
 
 ### `vs pdf:compress` — PDF の圧縮
 

@@ -92,6 +92,13 @@ class TestChapterLeadCheck < Minitest::Test
     end
   end
 
+  # PDF の文字には、用語集の印「†」とその前の WORD JOINER が混ざる。原稿と照らす前に除く（改善案 #224）
+  def test_should_ignore_glossary_mark_and_its_word_joiner
+    glue = VivlioStarter::CLI::Common::GLOSSARY_GLUE
+
+    assert_equal '索引は用語集', ChapterLeadCheck.normalize("索引#{glue}†は\n用語集")
+  end
+
   # 行の途中に数式の画像があると、pdftotext は画像の前と後ろを別の行として出す。高さのそろった行は
   # 1 行として数える（まとめないと、spiral-ruby の 22 章で 22 行の送りを 24 行と言っていた）
   def test_should_join_line_split_by_image

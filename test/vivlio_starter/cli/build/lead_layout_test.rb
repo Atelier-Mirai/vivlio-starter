@@ -61,11 +61,12 @@ class TestLeadLayout < Minitest::Test
     assert_equal ['あ', 'supercalifragilistic', 'い'], lines('あsupercalifragilisticい', 5)
   end
 
-  # 用語集の印 † の前では折れる。印から次の行が始まる（実物で「k平均法／†、ナイーブベイズ」）
-  def test_should_break_before_glossary_mark
-    mark = %q(<a class="glossary-link" href="#g"><sup>†</sup></a>)
+  # 用語集の印 † は前の字と離れない（印の前の WORD JOINER）。直す前は「k平均法／†、ナイーブベイズ」と
+  # 印から次の行が始まっていた。印の後ろの「、」も行頭に来られないので、「法†、」をまとめて送る（改善案 #224）
+  def test_should_keep_glossary_mark_with_preceding_char
+    mark = %(<a class="glossary-link" href="#g"><sup>#{LeadLayout::GLUE}†</sup></a>)
 
-    assert_equal [%q(ああ法), %q(†、い)], lines("ああ法#{mark}、い", 3.5)
+    assert_equal [%q(ああ), %q(法†、い)], lines("ああ法#{mark}、い", 4.0)
   end
 
   # --- 字の幅 ---
@@ -87,11 +88,11 @@ class TestLeadLayout < Minitest::Test
   def test_should_measure_code_images_and_glossary_marks
     code = LeadLayout.atoms('<code>ab</code>', fonts)
     image = LeadLayout.atoms('<img style="vertical-align: -0.5ex; width: 10ex; height: 2ex;">', fonts)
-    mark = LeadLayout.atoms('<a class="glossary-link" href="#g"><sup>†</sup></a>', fonts)
+    mark = LeadLayout.atoms(%(<a class="glossary-link" href="#g"><sup>#{LeadLayout::GLUE}†</sup></a>), fonts)
 
     assert_in_delta 0.604 * 2, code.sum(&:width), 1e-3
     assert_in_delta 5.14, image.first.width, 1e-9
-    assert_in_delta 0.1 + (0.7 * fonts.body.advance('†')), mark.first.width, 1e-9
+    assert_in_delta 0.1 + (0.7 * fonts.body.advance('†')), mark.sum(&:width), 1e-9, '印の前の WORD JOINER に幅は無い'
   end
 
 # 本文の字間（letter_spacing）は字ごとに足す。インラインコードは CSS で字間を 0 に戻すので足さない
@@ -140,6 +141,12 @@ end
   # 1 行より長い文節は折れずにはみ出す（.vs-nobr は white-space: nowrap）。実物は 2 行だった
   def test_should_not_break_title_segment_longer_than_line
     assert_equal 2, title_lines(%w[相互 参照 （クロスリファレンス）], 10)
+  end
+
+  # 用語集の印は前の文節と離れない。1 行目の「指向」の後ろに印が入らないとき、印だけでなく
+  # 「指向†」を次の行へ送る。直す前は「†ではじめる本」が 2 行目に収まって 2 行だった（改善案 #224）
+  def test_should_keep_glossary_mark_with_preceding_title_segment
+    assert_equal 3, title_lines(['オブジェクト', '指向', '†', 'ではじめる本'], 8.7)
   end
 
   def test_should_count_single_line_title

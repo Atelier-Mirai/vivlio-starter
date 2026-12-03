@@ -105,8 +105,8 @@ module VivlioStarter
         [:footnote, :guaranteed, :target, %w[vs-fn-num]],
         [:footnote, :internal, :contract, %w[footnote-ref page-footnote-print]],
         [:reference, :guaranteed, :contract,
-         %w[cross-ref-link cross-ref-number cross-ref-other-volume pageref glossary-link glossary-backlink main-ref
-            vs-sec-anchor frontmatter]],
+         %w[cross-ref-link cross-ref-number cross-ref-other-volume pageref in-parens glossary-link glossary-backlink
+            main-ref vs-sec-anchor frontmatter]],
         [:reference, :internal, :contract, %w[cross-ref-list cross-ref-table index-term]],
         [:reference, :internal, :target, %w[vs-epub-anchor vs-index-term vs-heading-anchor]],
         [:list, :guaranteed, :contract,

@@ -380,3 +380,13 @@ B1〜B5 の比べと移行の予行は SM-10 の後（master `0d99b248`）に行
 - **仕様に無かったので決めたこと: 縦書きの扉の副題の行の長さ。** master の `TitlepageSubtitle#subtitle_width_mm` は、二行に分けるかを用紙の幅からのどと小口の余白を引いた長さで決める。縦書きの本（v2 の小説）は行が天から地へ進み、CSS の `cqi` も扉の行の向き（高さ）を指すので、用紙の高さから天と地の余白を引いた長さで決めるようにした。横組みの幅で測ると、縦の一行に収まる副題まで二行に分けてしまう。テストを 1 件足した。
 - 雛形の画像の変更は無かった。
 - 確かめ: `rake test` 4800 件緑（SM-15 から +13 は、master から来たテストの 12 件と縦書きの 1 件）。本書の全体を master（`f5dacaa6`）と v2 で組み、PDF は 284 ページのうち違うのが既知の 2 ページ（p4・p221）だけ。SM-15 の v2 と比べると p2（本扉の著者が「名前 [著]」の並びになった）だけが変わった。長い副題（`--set book.subtitle=…`）を書いた写しを master と v2 で組むと、二行に分けた本扉も含めて画素が一致した（違うのは既知の 2 ページ）。`scaffolds/novel/` の写しに長い副題を書くと二行（一行目を天、二行目を地に寄せる）、一行に収まる副題は天から地までの一行に組まれた。Kindle の 847 要素の計算値も master と一致。ビルドの 🔴・🟡 は両方とも 0。
+
+### 8.18 SM-17（2026-12-04）
+
+- 衝突は v2 で消した `chapter-common.css`・`components.css`・`preface.css`（本と雛形）だけ。`table.css` の #223 は、Git が v2 の `parts/table.css` へ自動で当てた。`vs open` の巻の id（`317fd91b`・`pdf.rb`）・用語集の印の WORD JOINER（#224・`Common::GLOSSARY_GLUE`）・括弧の中の参照の印付け（#226・`cross_reference_processor.rb`）・原稿の加筆と詰め・book.yml の `project.version: "1.1.0"`・release の記録は自動で入った。
+- 手で写したもの: `.small`・`.references` の行送りを字と同じ 0.88 倍に（#225）→ `parts/box.css`（変数は v2 の `--book-line-height`。master の Kindle 用の `margin-block: 1lh` の併記は要らない。Kindle の行送りは端末の既定）。括弧の中の参照のページ番号を括弧で包まない（#226）→ `parts/reference.css`。`in-parens` を契約 HTML の保証に足した（`HtmlContract`・`theme-contract-spec.md` §2.4 の「参照」の行）。
+- 前書き・後書きの図の配置（#222）: master は前書き・後書きが `chapter-common.css` を読まないため、配置の規則を `preface.css` に写した。v2 の前書き・後書きは本文と同じ部品（`parts/figure.css`）を読むので、寄せた図はもとから本文の章と同じ位置に置かれる。ただし、v2 のテーマの `themes/standard/preface.css` には、1.x の前書きに合わせて幅を指定した図の画像を行の中に置く打ち消し（`display: inline`）があり、画像の下に行の空き（約 1.3mm）が残っていた。master は #222 でこの画像もブロックにしたので、打ち消しを外した。前書きに寄せた図 3 枚を書いた写しを master と v2 で組み、前書きの PDF の画素が一致した（違うのは章リードの p1 だけ）。本書の前書きの幅を指定した図 4 枚は横並べの箱の中にあり、もとからブロックで組まれるので、本書の紙面は変わらない。
+- `css_layer_test.rb` の `ALLOWED_KINDLE_DROPS` に 2 行（#223 の `h3:has(+ table, + .long-table)`・#225 の行送りの `calc()`）。どちらも master の Kindle でも効かない。
+- 用語集の印の WORD JOINER（#224）: master のセッションの知らせのとおり、太字の中の印の字が本文の太字の書体に無いため、Chrome が代わりの書体 `OTS-derived-font` を 1 つ埋め込む。v2 の PDF でも同じで、埋め込んだ書体の並び（41 書体）は master と同じ、Type 3 は両方とも 0。
+- 雛形の画像の変更は無かった。
+- 確かめ: `rake test` 4808 件緑（SM-16 から +8 は、master から来たテストの定義の差（+9・−1）と一致）。本書の全体を master（`579aa0cc`）と v2 で組み、PDF は 280 ページ（原稿の詰めで 284 から 4 ページ減。出力のファイル名は `vivlio_starter_v1.1.0.pdf`）のうち違うのが既知の 2 ページ（p4 の前書きの章リード・p218 の 46 章の表）だけ。括弧の中の参照と、詰めた章・付録 A は master と画素で一致。Kindle の 847 要素の計算値も master と一致。ビルドの 🔴・🟡 は両方とも 0。

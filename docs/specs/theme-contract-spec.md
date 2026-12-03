@@ -128,7 +128,7 @@ S1 で、保証するクラスの全数の表を `lib/vivlio_starter/cli/html_co
 | 図と表 | `figure`・`figcaption`・`p.table-caption`・`.code-caption`・`figure.vs-foo`（生成資産の型）・`img.vs-emoji` | 後処理 |
 | コード | `pre.line-numbers`・`code.language-*`・Prism のトークン（`span.token.*`） | VFM と後処理 |
 | 脚注 | `a[role=doc-noteref]`・`aside[role=doc-footnote]` と、後処理が付ける脚注のクラス | VFM と後処理 |
-| 参照 | `a.cross-ref-link`・`a.pageref`・`a.glossary-link`・`a.glossary-backlink`・`a.main-ref` | 相互参照・索引 |
+| 参照 | `a.cross-ref-link`・`a.pageref`・括弧の中の参照の `a.pageref.in-parens`（2026-12-04・master の #226）・`a.glossary-link`・`a.glossary-backlink`・`a.main-ref` | 相互参照・索引 |
 | 行内 | `span.vs-nobr`・キーの組み合わせ・リストの型（`vs-list-*`）・文字が URL そのもののリンクの `a.vs-url`（2026-12-03・master の #192） | 後処理 |
 | 会話 | `talk` の部品（`talk-c-*` を除く） | 前処理 |
 | 目次・索引・用語集・奥付・扉・権利ページ・部扉・全巻目次の中の部品 | 各ページの生成が付けるクラス | 各生成器 |

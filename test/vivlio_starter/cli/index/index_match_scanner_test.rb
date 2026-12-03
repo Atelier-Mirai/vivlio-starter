@@ -473,7 +473,7 @@ module VivlioStarter
           tagged = File.read('92-ref.md')
           assert_includes tagged, 'class="cross-ref-link pageref">第5章「Markdown 執筆チュートリアル」</a>',
                           'リンクの文字はそのまま残る'
-          assert_match(%r{<dfn[^>]*>Markdown</dfn><a [^>]*class="glossary-link"[^>]*><sup>†</sup></a> の書き方}, tagged,
+          assert_match(%r{<dfn[^>]*>Markdown</dfn><a [^>]*class="glossary-link"[^>]*><sup>#{Common::GLOSSARY_GLUE}†</sup></a> の書き方}, tagged,
                        '†はリンクの外の出現に付く')
         end
 
@@ -495,7 +495,7 @@ module VivlioStarter
           heading = tagged.lines.find { it.start_with?('## ') }
           assert_match(/class="index-term"[^>]*>Kindle</, heading, '見出しの語も索引に載る')
           refute_match(/glossary-link/, heading, '見出しには † を付けない')
-          assert_match(%r{>Kindle</span><a [^>]*class="glossary-link"[^>]*><sup>†</sup></a> では}, tagged,
+          assert_match(%r{>Kindle</span><a [^>]*class="glossary-link"[^>]*><sup>#{Common::GLOSSARY_GLUE}†</sup></a> では}, tagged,
                        '† は本文の最初の出現に付く')
           assert_equal 1, tagged.scan(/class="glossary-link"/).size
         end

@@ -24,7 +24,7 @@ module VivlioStarter
           option '-h/--help', 'このコマンドの使い方を表示', key: :help
         end
 
-        one :target, 'PDFファイル名（省略時はビルド生成物を自動選択）', required: false
+        one :target, 'PDFファイル名か分冊の巻の id（省略時はビルド生成物を自動選択）', required: false
 
         def call
           if options[:help]
@@ -55,12 +55,13 @@ module VivlioStarter
             Usage: vs open [TARGET] [-h/--help]
 
             引数:
-              TARGET  PDFファイル名（拡張子 .pdf は省略可）
-                      省略時はビルド生成物を自動選択
+              TARGET  PDFファイル名（拡張子 .pdf は省略可）、または分冊の巻の id
+                      省略時はビルド生成物を自動選択（分冊の本では最後に組んだ巻か合本）
                       プロジェクトルート → sources/ の順で探索
 
             例:
               vs open                    # ビルド生成物を自動選択
+              vs open vol1               # 巻 vol1 の PDF を開く（vs build vol1 で組んだもの）
               vs open 01-quickstart      # 01-quickstart.pdf を開く
               vs open 01-quickstart.pdf  # 同上
               vs open quickstart         # sources/quickstart.pdf を開く

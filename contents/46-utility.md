@@ -45,9 +45,10 @@ vivlio-starter 1.0.0
 ```bash
 vs open                # 本全体の閲覧用 PDF を開く
 vs open 11-intro       # 11-intro.pdf を開く（.pdf は省略可）
+vs open upper          # 分冊の本で、上巻（id が upper）の PDF を開く
 ```
 
-引数を省略すると、本全体の閲覧用 PDF（`mybook_v0.1.0.pdf`）を開きます。圧縮版（`mybook_v0.1.0_compressed.pdf`）もあるときは、更新日時の新しいほうを開きます。ファイル名を指定したときは、プロジェクト直下、`sources/` の順に探します。
+引数を省略すると、本全体の閲覧用 PDF（`mybook_v0.1.0.pdf`）を開きます。圧縮版（`mybook_v0.1.0_compressed.pdf`）もあるときは、更新日時の新しいほうを開きます。ファイル名を指定したときは、プロジェクト直下、`sources/` の順に探します。分冊の本では、巻の id を指定するとその巻の PDF を開き、引数を省略すると、合本と各巻のうち最後に組んだ PDF を開きます。
 
 ビルドの後と同じく、`close_existing_windows` が `true` なら、開く前にプレビューのウィンドウをすべて閉じます（@chapref:ch-build）。
 

@@ -135,7 +135,6 @@ vs lint 11-intro --fix   # 章を指定して直す
 | 長すぎる丸かっこの補足（既定 60 字） | `long-parenthetical` | — |
 | 英数字の直後の `*`・`_` による強調（`A*探索`） | `accidental-emphasis` | — |
 | 索引の印と読まれる角かっこ（`[arm64-darwin27]`） | `accidental-index-term` | — |
-| かっこの隣の空白 | `space-around-brackets` | — |
 | 4 スペースの字下げ（コードブロックにならない） | `indented-code-block` | — |
 | 直前の行に続く `---`（見出しになる） | `setext-heading` | — |
 | 1 ファイルに二つ目の章見出し（`#`） | `multiple-chapter-headings` | — |
@@ -157,6 +156,7 @@ vs lint 11-intro --fix   # 章を指定して直す
 | 数と「つ」の表記（`2 つ` → `二つ`） | `kansuji-counter-suffix` | — |
 | 和文の間の半角スラッシュ（`前書き/後書き`） | `slash-between-japanese` | — |
 | 断定を避ける言い回し（`かもしれません`） | `ja-no-weak-phrase` | — |
+| かっこの隣の空白 | `space-around-brackets` | — |
 
 意図して書いた表記が指摘されたときは、次のように残します。
 
@@ -189,6 +189,8 @@ vs lint 11-intro --fix   # 章を指定して直す
 <!-- no-lint-end -->
 
 指摘するのは「と同じように」「と同様に」「と同じく」のように、比較の「と」を伴う形だけです。
+
+引用（`>`）とかぎかっこの中は指摘しません。意図して残す対比は、その文の比較から否定までを allowlist に書いて許可します。比較の語句だけを書いても、指摘は残ります。
 
 ### 文末の句点の打ち忘れ
 
@@ -240,7 +242,7 @@ htmx はサーバーとの通信を HTML 属性で記述できるライブラリ
 
 書名や引用の中の表記は、揺れていても著者の表記ではないので直しません。ここに書いて許可します。
 
-allowlist で許可できるのは、修正候補の語句を指摘する規則です（@pageref:lint-rules）。
+allowlist で許可できるのは、修正候補の語句を指摘する規則と、二通りに読める対比（`ambiguous-comparison`）です（@pageref:lint-rules）。
 
 行を指摘する規則（文の長さ・句点の打ち忘れなど）の指摘は、`<!-- no-lint -->` でその行を検査から除外します。
 

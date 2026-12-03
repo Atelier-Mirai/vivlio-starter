@@ -128,7 +128,13 @@ module VivlioStarter
             why: '短い表の見出しの行で改ページを避ける・空の見出しの行を隠す' },
           { reason: :has, file: 'stylesheets/parts/book-card.css', rule: /\A:not\(\.book-card\):has\(\+ \.book-card\)\z/,
             why: '書籍カードの前の見出し・段落をカードと同じページに組む（master の改善案 #200）。Kindle は ' \
-                 'ページを読む人の画面で組むので、カードの前で改ページしてもよい' }
+                 'ページを読む人の画面で組むので、カードの前で改ページしてもよい' },
+          { reason: :has, file: 'stylesheets/parts/table.css', rule: /\Ah3:has\(\+ table, \+ \.long-table\)\z/,
+            why: '項見出しのすぐ後ろの表との間を詰める（master の改善案 #223）。Kindle では見出しの下の余白が残る' },
+          { reason: :calc, file: 'stylesheets/parts/box.css',
+            rule: /\A\.small, \.references \{ line-height: calc\(var\(--book-line-height\) \* 0\.88\) \}\z/,
+            why: '.small・.references の行送りを字と同じ 0.88 倍に詰める（master の改善案 #225）。Kindle の行送りは ' \
+                 '端末の既定（targets/kindle-tokens.css の normal）で、掛け算ができない' }
         ].freeze
 
         # Kindle 用 EPUB の body のクラス（本書の B1。書いていない種類は種類の名前だけ）。
