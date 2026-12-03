@@ -264,3 +264,54 @@ table {
   text-align: left !important;
   text-indent: 0 !important;
 }
+
+/* 図版の配置（chapter-common.css の「図版」から写した規則。改善案 #222）。
+   前書き・後書きは chapter-common.css を読まないので、`{width=40% align=center}` の図が
+   layout-utils.css の .align-center（text-align: center）だけを受け、幅 40% の箱が左に寄っていた。
+   chapter-common.css を丸ごと読むと前書きの見出し・段落の組み方まで変わるので、配置の規則だけを置く。
+   chapter-common.css の規則を変えたら、ここも合わせること */
+figure:not(.align-center):not(.align-right) {
+  margin-inline-start: 0;
+  margin-inline-end: auto;
+}
+
+figure.align-center {
+  margin-inline: auto;
+}
+
+figure.align-right {
+  margin-inline-start: auto;
+  margin-inline-end: 0;
+}
+
+/* KFX は margin-inline の auto を 0 に解く。物理プロパティで書き直す。 */
+body.vs-kindle figure.align-center {
+  margin-left: auto;
+  margin-right: auto;
+}
+body.vs-kindle figure.align-right {
+  margin-left: auto;
+  margin-right: 0;
+}
+
+/* layout-utils.css の .align-*（margin-block: 0.5em）に、図版の上下の 4mm を負けさせない */
+figure:is(.align-left, .align-center, .align-right) {
+  margin-block: 4mm;
+}
+
+figure.align-center:not([style*="width"]),
+figure.align-right:not([style*="width"]) {
+  inline-size: fit-content;
+}
+
+figure.align-right:not([style*="width"]) > img {
+  display: block;
+  margin-inline-start: auto;
+  margin-inline-end: 0;
+}
+
+figure[style*="width"] > img {
+  display: block;
+  width: 100%;
+  height: auto;
+}

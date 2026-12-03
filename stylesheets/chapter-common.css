@@ -571,6 +571,9 @@ figure {
   margin-block: 4mm;
 }
 
+/* ここから「width スタイルを持つ図版の画像」までの配置の規則は、前書き・後書きのために
+   preface.css にも写してある（改善案 #222）。変えたら、あちらも合わせること */
+
 /* デフォルト（および align-left）: 左寄せ。幅は style="width: .." で制御 */
 figure:not(.align-center):not(.align-right) {
   margin-inline-start: 0;
