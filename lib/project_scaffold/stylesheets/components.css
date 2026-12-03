@@ -665,6 +665,25 @@ a.pageref.frontmatter::after {
   content: "（p." target-counter(attr(href url), page, lower-roman) "）";
 }
 
+/* 全角の括弧の中に置いた参照（`（@chapref:ch-build）`）は、ページ番号を括弧で包まずに添える。
+   包むと「（第7章「ビルド」（p.123））」と括弧が二重になる（改善案 #226）。in-parens は前処理が付ける。
+   章・見出しの参照は鉤括弧で終わるのでそのまま続け、図表番号（「図 1-1」）の後ろは半角の空白で区切る */
+a.pageref.in-parens::after {
+  content: "p." target-counter(attr(href url), page);
+}
+
+a.pageref.in-parens.cross-ref-number::after {
+  content: " p." target-counter(attr(href url), page);
+}
+
+a.pageref.frontmatter.in-parens::after {
+  content: "p." target-counter(attr(href url), page, lower-roman);
+}
+
+a.pageref.frontmatter.in-parens.cross-ref-number::after {
+  content: " p." target-counter(attr(href url), page, lower-roman);
+}
+
 /* 見出しラベル（`## タイトル @id`）と章題（暗黙の章ラベル）が残すアンカー。紙面には何も出さない。 */
 .vs-sec-anchor {
   display: inline;
