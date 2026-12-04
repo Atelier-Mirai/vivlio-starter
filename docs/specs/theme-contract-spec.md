@@ -516,11 +516,13 @@ parts_styles:                # ページの種類ごとに、vs の部品の後�
 | :--- | :--- | :--- |
 | 層の位置 | 公式テーマの CSS は、ほかのテーマと同じく `theme` 層に入れる。vs の部品（`parts` 層）はその下にある | 本文・見出し・表など共通の要素の見た目はテーマが決め、vs に固有の部品（索引・用語集・囲み・行番号・相互参照など。公式テーマは触れない）は vs の部品の規則が効く |
 | 名前 | パッケージの名前 `@vivliostyle/theme-<x>` から `vivliostyle-<x>` を作る（`theme-bunko` は `vivliostyle-bunko`）。`theme.yml` の `name:` もこの名前にする | 同梱の `novel` と、本の `themes/` の中で名前がぶつからない（`novel-vertical-spec.md` §3.1） |
-| 取り込みの時点 | `vs theme:add @vivliostyle/theme-bunko` で、本の `themes/` へ複製するときに変換する。ビルドのたびに npm から解決しない | `v2-architecture-spec.md` §7.2 の「本の中に実体を置く」。ビルドがそのマシンの `node_modules` の中身に左右されない |
-| 取り込みのときの変換 | (1) `@import '@vivliostyle/theme-base…'` を、複製した先の相対パスに書き換える。(2) `theme.yml` を生成する（`contract: 1`・`supports:` は下の表・`license:` は `package.json` から）。(3) 変数の対応表（§6.3）を `bridge.css` として生成する | |
+| 取り込みの時点 | `vs theme:add @vivliostyle/theme-bunko` で、本の `themes/` へ複製するときに変換する。ビルドのたびに npm から解決しない。`book.yml` に `theme.name: vivliostyle-bunko` と書いた本にテーマが無ければ、ビルドは 🔴 で止め、打つ 1 行（`vs theme:add @vivliostyle/theme-bunko`）を示す | `v2-architecture-spec.md` §7.2 の「本の中に実体を置く」。ビルドがそのマシンの `node_modules` の中身に左右されない |
+| 取り込み元 | npm のパッケージ（`vs theme:add` が `npm pack` で取得する）と、手元のパッケージのディレクトリ（`node_modules/@vivliostyle/theme-bunko` など）。git のリポジトリ（`vivliostyle/themes`）からは取り込まない | 公式テーマの git のリポジトリには `theme-base` の組み立て済みの CSS（`css/`）が無く、`src/` を postcss で変換して作る。組み立て済みの CSS は npm のパッケージにだけある（2026-12-04 に確かめた） |
+| 取り込みのときの変換 | (1) `@import '@vivliostyle/theme-base…'` を、依存のパッケージを写した先（`vendor/theme-base/`）の相対パスに書き換える（パッケージの `exports` で解く）。(2) `theme.yml` を生成する（`contract: 1`・`supports:` は下の表・`license:` は `package.json` から）。(3) 変数の対応表（§6.3）と vs の部品の読み直しを `bridge.css` として生成する。写すのは、入口の CSS から `@import` と `url()` でたどれるファイルと、`LICENSE`・`LICENSES/`・`README.md` だけ（見本の原稿や `templates/` は写さない） | 入れ子の書き方（`basic.css` の 14 の規則）は変換しない。vs が平らな CSS を作るときに開く（`css-layer-restructure-spec.md` §10.11） |
 | 対応する出力先 | `supports.targets: [pdf, print_pdf, epub]`。**`kindle` は含めない** | `:is()` と `:has()` を使った規則は KFX が捨てる（`kindle-css-compatibility-notes.md` §2）。`:has()` は生成でも展開できない |
 | 判型 | vs の `page.use`（判型のプリセット）が決める。公式テーマの判型の計算（`--vs-page--width` など）は、対応表で vs の値を渡して上書きする | 判型は著者の設定で、入稿の寸法に関わる |
-| 対応を確かめるテーマ | 2.0 では `theme-bunko` だけを確かめる。ほかの公式テーマは、取り込めるが結果は保証しない、と文書に書く | 確かめる面を増やさない |
+| 結果の保証 | 「CSS を写すだけで、結果は保証しない」（2026-11-18 ユーザー決定）。そのうえで、変換でできるだけ公式テーマに近い紙面にする | 公式テーマの規則と vs の部品の規則は、層の順と詳細度で勝ち負けが分かれる（`v2-feasibility-notes.md` §8.3・§8.6） |
+| 対応を確かめるテーマ | `theme-bunko` で組めることを確かめる。CSS の構成・CSS を処理する部品・ビルドの段の並びを大きく変えるときと、公式テーマの新しい版を取り込むときに組んで確かめる（毎回の `rake test` には入れない）。ほかの公式テーマは、取り込めるが確かめていない、と文書に書く | 確かめる面を増やさない（2026-11-18 ユーザー決定） |
 
 `supports:` の生成:
 
@@ -553,7 +555,8 @@ parts_styles:                # ページの種類ごとに、vs の部品の後�
 ```
 
 - `bridge.css` は公式テーマの CSS の後に読み、同じ `theme` 層に入れる。
-- 対応させる変数は、書体・文字の大きさ・行送り・文字の色・余白・組方向の 15 種ほどに限る。一覧は S7 の実験（§9）で確定する。
+- 対応させる変数は、書体・文字の大きさ・行送り・版面と余白・組方向と、番号の表示に限る。色と飾りは渡さない。一覧は §11.17 に書いた（S7b で決めた）。
+- `bridge.css` の先頭で、vs の部品の CSS（`parts/` のうち、見出し `heading.css` と段落 `prose.css` を除くもの）をもう一度読み込む。同じ `theme` 層の中では詳細度で勝ち負けが決まるので、クラスで書いた vs の部品の規則が、要素で書いた公式テーマの規則に勝ち、囲み・表・図の枠が PDF でも出る（`v2-feasibility-notes.md` §8.6 の D2）。見出しと段落は公式テーマの見た目になる。
 - 対応表は生成物だが、取り込んだ後は本の中のファイルなので、著者が手で直せる。
 
 ### 6.4 小説の既定のテーマは vs が書く
@@ -605,7 +608,8 @@ parts_styles:                # ページの種類ごとに、vs の部品の後�
 - 配布の形は「テーマのディレクトリ」だけを決め、経路は限定しない。git のリポジトリ・zip・npm のどれで配っても、`vs theme:add` が本の中へ複製する。配る側は、ディレクトリを公開するだけでよい。
 - `vs theme:add` が外から取得するのは CSS・画像・書体・YAML だけで、スクリプトは実行しない（npm のパッケージは `npm pack` で取得し、`install` のスクリプトを走らせない）。
 - テーマの一覧の場所（探すための登録簿）は 2.0 では作らない。
-- **経路と段階（`v2-s6-consultation.md` §4.8）。** 同梱のテーマの名前・手元のディレクトリ・手元の zip は S6、git の URL と npm のパッケージ名は S7 で作る（git は S7 の入口の実験の結果に依らず作る）。ネットワークから取得する経路は、git と npm で同じ土台（一時ディレクトリへ取得する・取得したものを信用しない）を使う。
+- **経路と段階（`v2-s6-consultation.md` §4.8）。** 同梱のテーマの名前・手元のディレクトリ・手元の zip は S6、git の URL と npm のパッケージ名は S7b で作る。ネットワークから取得する経路は、git と npm で同じ土台（一時ディレクトリへ取得する・取得したものを信用しない）を使う。
+- **npm の経路（S7b）。** `@<scope>/<名前>[@<版>]` の形を npm のパッケージ名として読む。一時ディレクトリで `npm pack --ignore-scripts` を走らせて `.tgz` を取得し、展開は vs が Ruby で行う（`npm install` は走らせない。中のパスが展開先の外を指す項目・リンクの項目があれば、展開せずに 🔴）。パッケージに `theme.yml` があれば vs の形のテーマとしてそのまま複製の決まりを通し、無くて `package.json` に `vivliostyle.theme` があれば公式テーマの形として §6.2 の変換を通す。依存のパッケージ（`theme-base`）は、CSS の `@import` が名前で指すものだけを、`package.json` の `dependencies` の版で同じように取得する。手元のパッケージのディレクトリを指定したときは、依存を上の階層の `node_modules/` から探し、ネットワークへは出ない。
 - `book.yml` に書く行を示すときは、テーマの値を覆っている `theme:` 節の行と、空欄にする書き方も一緒に示す（§3.2）。
 
 **複製の決まり。** どの経路も、取得した後は同じ決まりを通る。
@@ -743,7 +747,9 @@ S6 の範囲に入れないもの: `vs theme:add` の git と npm の経路（S7
 - **S7a と S7b に分ける**（2026-11-17・`v2-migration-plan.md` §2.1・§2.2）。S7a は下の入口の実験だけで、製品のコードを足さず、S8 の前に行う（vs の部品が縦書きでどう崩れるかを最初に見せる）。S7b は「作るもの」の全部（git と npm の経路・§6.2 の変換・`bridge.css`）で、S8 の後に行う。実験が通らない場合の手は `v2-migration-plan.md` §2.4 の 1。
 - 入口の実験（S7a。実装の前に行う）: 本書の章を 2 つ選び、`role` 属性の付いた契約 HTML に、`theme-bunko` と `theme-base` を §6.2 の形（`theme` 層・`bridge.css`）で当てて、Vivliostyle で PDF と EPUB を組む。確かめる点は次の四つ。(a) 縦書き・右綴じで組める。(b) 見出し・段落・ルビが `theme-bunko` の見た目になる。(c) vs の部品（脚注・囲み・図）が崩れない。(d) 判型が vs の `page.use` の値になる。あわせて、実験の本の EPUB で、層を外すと勝ち負けが変わる組（要素ごとの判定）の数と中身を記録する（`v2-s6-10-consultation.md` §4.6）。結果を `v2-feasibility-notes.md` に追記する。
 - 実験で (a)〜(d) のどれかが成り立たない場合: 取り込みを「CSS を写すだけで、結果は保証しない」に下げ、`vs theme:add` の npm の経路は 2.0 に含めない、という判断をユーザーに仰ぐ。小説の既定のテーマは vs が書く（§6.4）ので、2.0 の小説の出力はこの実験の結果に左右されない。
-- 作るもの: `vs theme:add` の git の URL の経路（入口の実験の結果に依らず作る）と npm の経路、§6.2 の変換、§6.3 の `bridge.css` の生成。どちらの経路も、取得した後は §7.2 の複製の決まりを通る。
+- **S7b の範囲（2026-12-04 に書き直した）。** S7a で (c) が成り立たず、11/18 にユーザーが「写すだけ・保証しない」を選んだ。npm の経路は、S7b の最初に経緯を確かめ直し、2.0 に含めると決めた（§11.17）。
+- 作るもの: `vs theme:add` の git の URL の経路と npm の経路（§7.2）、手元のパッケージのディレクトリからの取り込み、§6.2 の変換、§6.3 の `bridge.css` の生成。どの経路も、取得した後は §7.2 の複製の決まりを通る。`theme.name` に `vivliostyle-<x>` と書いた本にテーマが無いときの 🔴 に、打つ 1 行を添える。
+- npm の経路の確かめ方: テストはネットワークを使わない。`npm pack` を差し替え、テストの中で作った `.tgz`（公式テーマの形の材料・展開先の外を指す項目・リンクの項目）を返す。実物の `theme-bunko` は、手で 1 回取得して組む（完了の条件）。
 - git の経路の確かめ方（`v2-s6-consultation.md` §4.8）:
   - 取得は、一時ディレクトリへ `git -c core.hooksPath=/dev/null clone --depth 1 --no-recurse-submodules <URL>` で行う。その後は複製の決まりだけを通し、取得したディレクトリの中でコマンドを走らせない（`bundle`・`npm`・`rake`・`make` を呼ばない）。
   - テストは、手元に作った材料のリポジトリ（`file://` の URL）で行う。材料には、`package.json`（`scripts.postinstall` が、決めた場所に印のファイルを作る）・`Rakefile`・`Makefile`・実行できる `.sh`・`.git/hooks/post-checkout` を入れる。`vs theme:add` の後で、(a) 本の `themes/<名前>/` に許可の表の拡張子のファイルしか無い、(b) 印のファイルができていない、(c) 一時ディレクトリが消えている、の三つを検査する。ネットワークは使わない。
@@ -756,7 +762,7 @@ S6 の範囲に入れないもの: `vs theme:add` の git と npm の経路（S7
 | # | 論点 | 答えが要る時点 | 設計での扱い |
 | :--- | :--- | :--- | :--- |
 | 1 | 小説と絵本の既定のテーマの名前 | 決定済み（2026-11-17） | `novel`・`picture-book`。公式テーマを取り込んだものは `vivliostyle-<名前>`（`v2-s8-novel-consultation.md` §4.5・`v2-s9-picture-book-consultation.md` §4.9・`v2-plan-review-consultation.md` §4.6 の 5）。この仕様書の中の `bunko`・`picture` は `novel`・`picture-book` へ直した（2026-11-17。実装記録の中は当時の名前のまま） |
-| 2 | 対応表（`bridge.css`）に載せる変数の一覧 | S7b | S7a の結果を見て、S7b で Opus が決める。軸: 公式テーマと vs の両方が定義し、判型・余白・書体・本文の字の大きさと行送りに効くものだけ。色と飾りは載せない。20 を超えるなら、載せすぎを疑う（`v2-plan-review-consultation.md` §4.6 の 6） |
+| 2 | 対応表（`bridge.css`）に載せる変数の一覧 | 決定済み（2026-12-04・§11.17） | S7a の結果を見て、S7b で Opus が決める。軸: 公式テーマと vs の両方が定義し、判型・余白・書体・本文の字の大きさと行送りに効くものだけ。色と飾りは載せない。20 を超えるなら、載せすぎを疑う（`v2-plan-review-consultation.md` §4.6 の 6） |
 | 3 | テーマを探すための一覧（登録簿）を持つか | 2.0 の後 | 2.0 では作らない |
 | 4 | `theme-epub3j` を土台にしたテーマを同梱するか（電書協の様式を求める著者向け） | 決定済み（2026-11-17） | 同梱しない（`v2-plan-review-consultation.md` §4.6 の 5） |
 | 5 | 部品に残した飾りの規則（§4 の「部品に残す飾り」）を `standard` へ移す範囲 | S8-5（済み） | 前書きの見た目（`parts/preface.css` の、表の行頭寄せを除く全部）と Kindle の前書きの規則を移した（§3.1 の「`parts_styles:`」・`novel-vertical-spec.md` §10.5）。S6 では見出しの 2 枚だけを移す。S8-5 で Opus が決める。軸: `novel` で打ち消しが要った規則だけを移す。いちばんの候補は前書きの見た目（`parts/preface.css`）。移すたびに本書を基準と比べる（`v2-s8-novel-consultation.md` §4.3） |
@@ -1300,3 +1306,52 @@ B1（`pdf`・`epub`・`kindle`、Kindle の記録つき・`--log=debug`）・B2�
 - §10 の論点 7: 公式テーマの組は 301 組（重なりを除く）。多く、`reset.css` と `basic.css` を部品より下の層に置く変換で 47 組まで減る（`v2-feasibility-notes.md` §8.3）。知らせる形は、取り込みの範囲が決まってから S7b で決める。
 - **追加の実験（同日）**: `bridge.css` の先頭で vs の部品の CSS（見出しと段落を除く 15 ファイル）を読み直すと、`theme` 層の中で詳細度が勝ち負けを決めるので、本文のページの (c) が PDF で戻る。組は 337 → 104（章 15・付録 13。残りの 89 は用語集・索引・奥付のページの CSS との組）。見出し・段落・ルビ・柱は `theme-bunko` の見た目のまま（`v2-feasibility-notes.md` §8.6）。
 - **ユーザーの決定（2026-11-18）**: 取り込みは「CSS を写すだけで、結果は保証しない」とし、npm の名前で取り込む経路は 2.0 に含めない。そのうえで、できるだけ公式テーマに近い出力になるよう、取り込みのときの変換（`@import` の書き換え・`theme.yml`・`bridge.css`）は行う。著者がテーマを指定する書き方（`book.yml` に名前を書くだけ、など）とコマンドは後で決める。動作の確かめは、CSS とビルドの経路を大きく変えるときに行う。§6.2・§9 の S7 の書き直しは S7b の最初に行う。
+- **上の記録の訂正（2026-12-04・S7b の最初）**: 「npm の名前で取り込む経路は 2.0 に含めない」は、ユーザーの決定ではなく Opus の勧め（計画の §2.4 の 1 の手）だった。ユーザーの答えは「書き方はもっと簡単にしたい（例: `book.yml` に bunko と書くだけ）。書き方とコマンドは後で決める」で、npm を外すことは選んでいない。§11.17 で決め直した。
+
+### 11.17 S7b の着手: npm の経路を 2.0 に含める（2026-12-04）
+
+- **前提の食い違い**: 11/18 に示した著者の手順は「`npm pack` か、公式テーマの git のリポジトリ（`vivliostyle/themes`）で手元に置く」だった。ところが git のリポジトリには `theme-base` の組み立て済みの CSS（`css/`）が無い（`src/` を postcss の `postcss-variable-theming` で変換して作る）。組み立て済みは npm のパッケージにだけある。npm の経路が無いと、著者が自分で `npm pack` か `npm install` をすることになり、「`book.yml` に書くだけ」から最も遠い。
+- **前提の変化**: npm の経路を外す理由は「S7a の (c) が成り立たない」だったが、同じ日の追加の実験（D2）で、bunko と他の 4 テーマのどれも囲み・表・図の枠が戻った（`v2-feasibility-notes.md` §8.6・§8.7）。
+- **ユーザーの決定（2026-12-04）**: npm の経路を入れる。経緯の確かめと勧めを見て選んだ。
+- 書き直した節: §6.2（取り込みの時点・取り込み元・変換・保証・確かめる頻度）・§6.3（`bridge.css` の部品の読み直し）・§7.2（npm の経路）・§9 の S7・§10 の論点 2。
+
+#### 作ったもの
+
+- `vs theme:add` の git の URL の経路と npm の経路（`theme/remote.rb`・`theme/install.rb`）。git は `core.hooksPath=/dev/null`・`--depth 1`・`--no-recurse-submodules`・端末への問い合わせなしで clone する。npm は `npm pack --ignore-scripts` で `.tgz` を取り、Ruby で展開する（`Theme::Tarball`。リンクの項目と展開先の外を指すパスがあれば、何も書かずに 🔴）。
+- 公式テーマの形のパッケージの変換（`theme/import.rb`）。入口の CSS から `@import` と `url()` でたどれるファイルだけを写し、名前で指す `@import` を `vendor/<パッケージ>/` への相対パスに書き換え、`theme.yml` と `bridge.css` を作る。手元のパッケージのディレクトリは依存を上の階層の `node_modules/` から読み、npm と git の経路は依存を npm から取る。
+- 公式テーマから変換したときの `vs theme:add` の表示: 何を変換したか（本体と土台の版）・保証しないこと・Kindle に使えないことを 💡 で示し、検査の 🟡 は件数の 1 行にする（§10 の論点 7）。
+- `theme.name` に `vivliostyle-<x>` と書いた本にテーマが無いときの 🔴 に、`vs theme:add @vivliostyle/theme-<x>` の 1 行を添える（`Theme.load_named`）。
+- `stylesheets/base/vertical.css` に vs の内部の変数 `--_writing-mode: vertical-rl` を足した（下の 6）。
+
+#### `bridge.css` に載せたもの（§10 の論点 2）
+
+| 渡すもの | 公式テーマの変数・規則 | vs の値 |
+| :--- | :--- | :--- |
+| 本文・見出し・コードの書体 | `--vs-font-family`・`--vs--heading-font-family`・`--vs-font-family-monospace`・`--vs--monospace-font-family`、変数を持たないテーマ向けに `html, body`・`h1`〜`h6`・`code, kbd, pre, samp` の `font-family` | `--book-font-body`・`--book-font-heading`・`--book-font-code` |
+| 字の大きさ | `--vs-font-size` | `--book-font-size` |
+| 行送りと 1 行の空き | `--vs-line-height`・`--vs-spacing-rlh`（テーマが自分で決めていれば渡さない） | `--book-line-height` |
+| 組方向 | `--vs-writing-mode` | `--_writing-mode`（無ければ横） |
+| 版面と余白 | `--vs-page--width`・`--vs-page--height`（紙 − 余白）・`--vs-page--margin-top`・`-bottom`・`@page :left`・`:right` の `-left`・`-right` | `--page-width`・`--page-height`・`--book-page-margin-*` |
+| 番号の表示 | `--vs-<appendix など 9 つ>--marker-display: none` | 番号は vs が HTML に書く |
+| ページの名前とノンブル | `html`・`body` の `page:`（最初の章 `body-start`・前書きと目次 `front`）・`@page body-start:nth(1)` の `--vs-document-first-page-counter-reset: page 0`・前付けのノンブルをローマ数字に・本扉・権利ページ・奥付・部扉の余白の箱を空に | vs の `pages/` の決まり |
+
+色と飾りは渡さない。変数は 22 種（番号の表示の 9 つと余白の箱の 30 の位置を除く）。
+
+#### 仕様に無かったので決めたこと
+
+1. **行送りは倍率を足さずに長さで渡す。** `v2-feasibility-notes.md` §8.7 の 1 は「公開する変数に倍率が無いので S7b で足すか決める」としていた。`theme-base` が `--vs-line-height` を使うのは `line-height` と、1 行の空きの計算（`--vs-spacing-rlh: calc(var(--vs-line-height) * 1rem)`）だけなので、空きも `--book-line-height` で直に渡せば倍率は要らない。公開する変数を増やさずに済む。`theme-bunko` は空きを 0 にしているので、テーマが `--vs-spacing-rlh` を自分で書いていれば渡さない。
+2. **ページの名前とノンブルを `bridge.css` で戻す。** S7a では見ていなかった。`theme-base` は章と目次の `html`・`body` に文書の名前（`chapter-document`・`toc-document`）を、`@page :nth(1)` に `counter-reset` を `theme` 層で書く。そのため vs の `page: body-start`・`page: front` と、最初の章でノンブルを 1 に戻す指定が層の順で負け、本文のノンブルが前付けから続いた。文書の最初のページの名前は `html` の指定で決まる（`body` だけに書き直しても、前書きと目次の 1 ページ目は戻らなかった）。`revert-layer` は Vivliostyle で効かなかった。
+3. **本扉・権利ページ・奥付・部扉の余白の箱を空にする。** `theme-base` の柱とノンブルは上の余白の箱にあり、vs が名前付きのページで消している箱（右上と下）と別の位置にあるため、「27 _titlepage」のような柱が出た（S7a の「前付けのノンブル」）。
+4. **部品の読み直しは `parts/` の本文の部品から、見出しと段落を除いたもの。** 縦書きのテーマ（`supports.writing_mode: [vertical]`）には `parts/vertical.css` を最後に足す。並びは `Css::EntryWriter::BODY_PARTS` を取り込みのときに読む。
+5. **写すのはたどれるファイルだけ。** `theme-base` の `example/`、`theme-bunko` の `templates/`・`vivliostyle.config.js` は写さない。`theme-base` の `LICENSES/*.txt` は、許可の表（`LICENSE*`）に合う名前 `LICENSES/LICENSE-<名前>` で写す（Apache-2.0 の写しは配るときに要る）。
+6. **組方向を `--_writing-mode` で渡す。** `theme-base` は `html` の組方向を `theme` 層で `--vs-writing-mode` から書くので、`theme-bunko` の `vertical-rl` のままだと横に組むページ（奥付・権利ページ）も縦になる（S7a の権利ページの白紙 12 ページ）。vs が縦に組むページだけが読む `base/vertical.css` に内部の変数を置き、`bridge.css` がそれを渡す。N1 の EPUB の CSS に 1 行ずつ増える（紙面は変わらない）。
+7. **パッケージ名からテーマの名前。** `@<scope>/theme-<x>` → `<scope>-<x>`、`@<scope>/<x>` → `<scope>-<x>`（§6.2 の `vivliostyle-<x>` を一般にした）。依存は `vendor/<パッケージ名の後半>/` に置く。
+8. **npm のパッケージ名の形は `@<scope>/<名前>[@<版>]` だけ。** scope の無い名前は同梱のテーマの名前と見分けられないので受けない。git の URL は https・ssh・git・file の URL、`git@host:path`、`.git` で終わるもの。
+9. **既存のテスト `test_should_explain_sources_it_cannot_take_yet` を書き換えた。** git と npm をまだ受けないことを確かめるテストで、経路を作ったので役目を終えた（そのままだと本物の npm に出る）。見つからない名前の案内だけを確かめる形にした。
+
+#### 確かめた結果
+
+- テスト: `theme_import_test.rb` を足した（7 件。npm の変換・空きを決めたテーマ・展開しない `.tgz` 2 種・`node_modules/` から読む・git の材料のスクリプトと hooks が走らない・テーマが無いときの案内・名前の作り方）。ネットワークは使わない。`rake test` 4815 件で失敗 0（skip 1 は今回のものではない）。`bundle exec rubocop` 指摘 0。
+- 完了の条件: 小説の雛形の写しで `vs theme:add @vivliostyle/theme-bunko`（実物の npm。`theme-bunko` 3.1.1・`theme-base` 3.1.0。ファイル 28 個）→ `theme.name: vivliostyle-bunko` で `pdf`・`print_pdf`・`epub` が組めた（29 ページ・🟡 0・Type 3 0）。紙面は明朝の見出し・1 字下げ・ルビ・横組みの柱の `theme-bunko` の見た目で、前付けのノンブルは i〜iii、本文は 1 から（`novel` と同じ番号）。本扉・権利ページ・奥付に柱は出ない。目次は `novel` より 1 ページ長い（2 ページ）。EPUB は組めたことだけを確かめ、画面は見ていない。
+- `targets` に `kindle` があると 🔴「テーマ vivliostyle-bunko はKindle（output.targets: kindle）に対応していません」で止まり、対応するテーマ（novel・standard）を示す。テーマを消した本では 🔴 に `vs theme:add @vivliostyle/theme-bunko` が出る。
+- 基準 r5 との比べ（N1。変えたのは縦書きの経路の 1 行だけなので B1〜B5 は組んでいない。`v2-migration-plan.md` §4.1）: PDF・印刷用 PDF とも 30 ページで差 0。EPUB と Kindle 用の EPUB は、どちらも 4 ファイルに `--_writing-mode: vertical-rl;` の 1 行ずつ（上の 6）。Kindle の計算値の差 0（要素 704）。

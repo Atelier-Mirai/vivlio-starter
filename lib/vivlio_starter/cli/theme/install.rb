@@ -8,7 +8,11 @@
 #   ThemeCommands が行い、ここは誤りを Theme::Error で上げる。
 #
 # 経路（§7.2 の「経路と段階」）:
-#   同梱のテーマの名前・手元のディレクトリ・手元の zip は S6。git の URL と npm のパッケージ名は S7 で作る。
+#   同梱のテーマの名前・手元のディレクトリ・手元の zip は S6。git の URL と npm のパッケージ名は S7b
+#   （取得は Theme::Remote、.tgz の展開は Theme::Tarball）。
+#   公式テーマの形のパッケージ（theme.yml が無く package.json に vivliostyle.theme がある）は、
+#   Theme::Import が vs のテーマの形へ変換してから、下の決まりを通す（§6.2）。依存のパッケージは、
+#   npm と git の経路では npm から、手元のディレクトリでは上の階層の node_modules/ から読む
 #
 # 複製の決まり（どの経路も同じ）:
 #   1. テーマのディレクトリは、theme.yml のあるディレクトリ（指定した場所の直下か、その下の 1 階層）
@@ -22,9 +26,14 @@
 
 require 'fileutils'
 require 'open3'
+require 'pathname'
+require 'rubygems/package'
 require 'yaml'
+require 'zlib'
 require_relative 'manifest'
 require_relative 'contract'
+require_relative 'import'
+require_relative 'remote'
 
 module VivlioStarter
   module CLI
@@ -33,6 +42,16 @@ module VivlioStarter
       module Install
         # 写すファイルの拡張子（§7.2 の 2）。README.md と LICENSE* は名前で許す
         ALLOWED_EXTENSIONS = %w[.yml .css .webp .png .jpg .jpeg .svg .avif .ttf .otf .woff .woff2].freeze
+
+        # npm のパッケージ名（`@vivliostyle/theme-bunko`・`@vivliostyle/theme-bunko@3.1.1`）
+        NPM_SPEC = %r{\A@[a-z0-9][a-z0-9._~-]*/[a-z0-9][a-z0-9._~-]*(?:@[^\s/]+)?\z}i
+
+        # git の URL（https・ssh・git・file の URL、git@host:path、.git で終わるもの）
+        GIT_URL = %r{\A(?:(?:https?|ssh|git|file)://\S+|git@[^:\s]+:\S+|\S+\.git)\z}i
+
+        # 取得の結果。dir は theme.yml のあるディレクトリ、converted は公式テーマの形から変換したときの
+        # Import::Converted（そうでなければ nil）
+        Fetched = Data.define(:dir, :converted)
 
         # 一時ディレクトリに写したテーマ。dir は写した先（<一時>/themes/<名前>）、skipped は写さなかったもの
         Staged = Data.define(:name, :dir, :manifest, :skipped)
@@ -45,34 +64,60 @@ module VivlioStarter
 
         module_function
 
-        # 指定からテーマのディレクトリを得る（zip は work の下へ展開する）
-        # @param source [String] 同梱のテーマの名前・ディレクトリ・zip のパス
+        # 指定からテーマのディレクトリを得る（zip・.tgz・git の取得は work の下で行う）
+        # @param source [String] 同梱のテーマの名前・ディレクトリ・zip のパス・git の URL・npm のパッケージ名
         # @param work [String] 一時ディレクトリ
-        # @return [String] theme.yml のあるディレクトリ
+        # @param remote [#git_clone, #npm_pack] 取得役（テストはネットワークを使わないものに差し替える）
+        # @return [Fetched]
         # @raise [Theme::Error]
-        def fetch(source, work, root:, bundled_root: BUNDLED_ROOT)
+        def fetch(source, work, root:, bundled_root: BUNDLED_ROOT, remote: Remote)
           text = source.to_s.strip
           bundled = File.join(bundled_root, DIR, text)
-          return bundled if text.match?(Manifest::NAME_PATTERN) && File.file?(File.join(bundled, Manifest::FILE))
+          return Fetched.new(dir: bundled, converted: nil) if text.match?(Manifest::NAME_PATTERN) && File.file?(File.join(bundled, Manifest::FILE))
 
           path = File.expand_path(text, root)
-          return theme_directory(path, text) if File.directory?(path)
-          return theme_directory(extract_zip(path, File.join(work, 'zip'), text), text) if File.file?(path) && zip?(path)
+          return theme_or_package(path, text, work, ->(name, _range) { node_modules_package(path, name) }) if File.directory?(path)
+          return Fetched.new(dir: theme_directory(extract_zip(path, File.join(work, 'zip'), text), text), converted: nil) if File.file?(path) && zip?(path)
 
-          if remote?(text)
-            raise Error.new("#{text} からの追加は、この版ではまだできません",
-                            detail: 'テーマのディレクトリか zip を手元に置いて、そのパスを指定してください')
-          end
+          from_npm = ->(name, range) { npm_package("#{name}@#{range}", work, remote) }
+          return theme_or_package(npm_package(text, work, remote), text, work, from_npm) if text.match?(NPM_SPEC)
+          return theme_or_package(remote.git_clone(text, File.join(work, 'git')), text, work, from_npm) if text.match?(GIT_URL)
 
           names = Dir.glob("*/#{Manifest::FILE}", base: File.join(bundled_root, DIR)).map { File.dirname(it) }.sort
           raise Error.new("テーマ #{text} が見つかりません",
-                          detail: ["同梱のテーマ: #{names.join('・')}", 'ディレクトリか zip なら、パスを確かめてください'])
+                          detail: ["同梱のテーマ: #{names.join('・')}", 'ディレクトリか zip なら、パスを確かめてください',
+                                   'git の URL（https://…）か npm のパッケージ名（@vivliostyle/theme-bunko）も指定できます'])
         end
 
-        # git の URL・npm のパッケージ名の形か（S7 で作る経路）
-        def remote?(text) = text.match?(%r{\A[a-z][a-z0-9+.-]*://}i) || text.start_with?('git@', '@') || text.end_with?('.git')
-
         def zip?(path) = File.extname(path).casecmp?('.zip')
+
+        # 取得した場所が公式テーマの形のパッケージなら変換し、そうでなければ theme.yml のある場所を探す
+        # @param dependency [#call] 依存のパッケージの読み方（Import.convert へ渡す）
+        def theme_or_package(path, label, work, dependency)
+          return Fetched.new(dir: theme_directory(path, label), converted: nil) unless Import.package?(path)
+
+          name = Import.theme_name(Import.read_package(path)['name'])
+          converted = Import.convert(path, File.join(work, 'converted', name), dependency:)
+          Fetched.new(dir: converted.dir, converted:)
+        end
+
+        # npm のパッケージを取得して展開し、package.json のあるディレクトリを返す
+        def npm_package(spec, work, remote)
+          dest = File.join(work, 'npm', spec.delete_prefix('@').tr('/@', '--'))
+          tgz = remote.npm_pack(spec, File.join(dest, 'pack'))
+          Tarball.extract(tgz, File.join(dest, 'files'), spec)
+        end
+
+        # 手元のパッケージの依存を、上の階層の node_modules/ から探す（npm install した本の形）
+        def node_modules_package(path, name)
+          Pathname.new(File.expand_path(path)).ascend do |dir|
+            candidate = dir.join('node_modules', *name.split('/'))
+            return candidate.to_s if candidate.join(Import::PACKAGE_JSON).file?
+          end
+          example = Import.read_package(path)&.fetch('name', nil) || '@vivliostyle/theme-bunko'
+          raise Error.new("#{File.basename(path)} が読む #{name} が、手元の node_modules/ に見つかりません",
+                          detail: "npm のパッケージ名で入れると、依存も一緒に取得します（vs theme:add #{example}）")
+        end
 
         # theme.yml のあるディレクトリ（直下か、その下の 1 階層。§7.2 の 1）
         def theme_directory(path, label)
@@ -173,6 +218,54 @@ module VivlioStarter
           FileUtils.rm_rf(dest)
           FileUtils.mkdir_p(File.dirname(dest))
           FileUtils.cp_r(staged.dir, dest)
+        end
+      end
+
+      # npm のパッケージ（.tgz）を検査してから展開する（§7.2 の 3・「npm の経路」）。展開は tar の道具に頼らず
+      # Ruby で行い、普通のファイルとディレクトリだけを書く。展開先の外を指すパスとリンクの項目があれば、
+      # 何も書かずに止める
+      module Tarball
+        # tar の項目の種類（POSIX の typeflag）。1 はハードリンク、2 はシンボリックリンク
+        LINK_TYPES = %w[1 2].freeze
+        FILE_TYPES = ['0', "\0", ''].freeze
+
+        module_function
+
+        # @return [String] 展開したパッケージのディレクトリ（npm の .tgz は package/ の下に入っている）
+        # @raise [Theme::Error]
+        def extract(path, dest, label)
+          problems = each_entry(path).filter_map do |name, type|
+            if LINK_TYPES.include?(type) then "#{name}（リンク）"
+            elsif ZipInspector.unsafe?(name) then "#{name}（展開先の外を指すパス）"
+            end
+          end
+          raise Error.new("#{label} は展開しません（中に、展開先の外を指すパスかリンクがあります）", detail: problems.first(10)) unless problems.empty?
+
+          FileUtils.mkdir_p(dest)
+          each_entry(path) do |name, type, entry|
+            next unless FILE_TYPES.include?(type)
+
+            file = File.join(dest, name)
+            FileUtils.mkdir_p(File.dirname(file))
+            File.binwrite(file, entry.read.to_s)
+          end
+          tops = Dir.children(dest).reject { it.start_with?('.') }
+          tops.size == 1 && File.directory?(File.join(dest, tops.first)) ? File.join(dest, tops.first) : dest
+        end
+
+        # [名前, 種類, 項目] を順に渡す（ブロックが無ければ [名前, 種類] の並びを返す）
+        def each_entry(path)
+          found = []
+          Zlib::GzipReader.open(path) do |gzip|
+            Gem::Package::TarReader.new(gzip).each do |entry|
+              name = entry.full_name.to_s.dup.force_encoding(Encoding::UTF_8).scrub
+              type = entry.header.typeflag.to_s
+              block_given? ? yield(name, type, entry) : found << [name, type]
+            end
+          end
+          found
+        rescue Zlib::Error, Gem::Package::Error, EOFError
+          raise Error.new("#{File.basename(path)} は .tgz として読めません")
         end
       end
 

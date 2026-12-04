@@ -7,9 +7,14 @@
    組方向を書くのは vs で、テーマではない（テーマは theme.yml の supports: で対応を宣言するだけ）。
    EPUB の閲覧ソフトと Kindle 向けの接頭辞つきの書き方を、標準の書き方の前の行に書く
    （書き方は theme-epub3j の電書協の CSS と同じ）。
-   横組みの箱として置く部品は parts/vertical.css（部品の大きさと余白に勝つため、parts 層の最後に読む）。 */
+   横組みの箱として置く部品は parts/vertical.css（部品の大きさと余白に勝つため、parts 層の最後に読む）。
+
+   --_writing-mode は、このページの組方向をテーマへ渡す vs の内部の変数。公式テーマを取り込んだテーマの
+   bridge.css が、公式テーマの組方向の変数（--vs-writing-mode）へ渡す（theme-contract-spec.md §6.3）。
+   公式テーマは html の組方向を theme 層で書くので、渡さないと横に組むページ（奥付・権利ページ）も縦になる */
 
 :root {
+  --_writing-mode: vertical-rl;
   -webkit-writing-mode: vertical-rl;
   -epub-writing-mode: vertical-rl;
   writing-mode: vertical-rl;

@@ -84,6 +84,21 @@ module VivlioStarter
         report.errors.empty? ? 0 : 1
       end
 
+      # 公式テーマから変換したテーマの検査。🔴 は全部示し、🟡 は件数の 1 行にし、💡（層を外したときの組）は出さない。
+      # 🟡 は公式テーマの CSS が vs の HTML に無いクラスを選んでいる、などで、著者が直すものではない
+      # （theme-contract-spec.md §10 の論点 7）
+      def check_converted(name, root:, config:)
+        report = Theme::Check.run(name, root:, config:)
+        report.errors.each { Common.log_error(it.message, detail: it.detail) }
+        unless report.warnings.empty?
+          Common.log_always("💡 公式テーマの CSS に、vs の HTML に当たらない規則などが #{report.warnings.size} 件あります（一覧は vs theme:check #{name}）")
+        end
+        return 0 if report.errors.empty?
+
+        Common.log_result("テーマ #{name} は使えません（🔴 #{report.errors.size} 件）", status: :failure)
+        1
+      end
+
       def print_report(report)
         report.findings.each do |finding|
           case finding.level
@@ -108,13 +123,17 @@ module VivlioStarter
       # ================================================================
 
       # テーマを本の themes/ へ複製し、検査して、book.yml に書く行を示す
-      # @param source [String] 同梱のテーマの名前・ディレクトリ・zip のパス
+      # @param source [String] 同梱のテーマの名前・ディレクトリ・zip のパス・git の URL・npm のパッケージ名
       # @param input [IO] 置き換えの確認の答えを読む先
+      # @param remote [#git_clone, #npm_pack] git と npm からの取得役（Theme::Install.fetch へ渡す）
       # @return [Integer] 終了コード
-      def add(source, root: Dir.pwd, config: Common::CONFIG, input: $stdin, bundled_root: Theme::BUNDLED_ROOT)
+      def add(source, root: Dir.pwd, config: Common::CONFIG, input: $stdin, bundled_root: Theme::BUNDLED_ROOT,
+              remote: Theme::Remote)
         Dir.mktmpdir('vs-theme-add') do |work|
           # --- Phase: 取得と、許可の表のファイルだけの複製（一時ディレクトリへ） ---
-          from = Theme::Install.fetch(source, work, root:, bundled_root:)
+          fetched = Theme::Install.fetch(source, work, root:, bundled_root:, remote:)
+          from = fetched.dir
+          report_converted(fetched.converted)
           stage_root = File.join(work, 'book')
           staged = [Theme::Install.stage(from, stage_root)]
           base_note = stage_base(staged, stage_root, root, bundled_root)
@@ -137,7 +156,7 @@ module VivlioStarter
           # --- Phase: 検査と、book.yml に書く行（土台が無ければテーマを読めないので省く） ---
           next 0 if base_note
 
-          status = check(staged.first.name, root:, config:)
+          status = fetched.converted ? check_converted(staged.first.name, root:, config:) : check(staged.first.name, root:, config:)
           print_usage_lines(staged.first.name, root, config)
           status
         end
@@ -174,6 +193,16 @@ module VivlioStarter
         end
         # 次の vs upgrade の三方向のマージの祖先も、lock と一緒に進める（ScaffoldBase の冒頭）
         ScaffoldBase.sync!(root, scaffold_source: bundled_root, lock_files: files) if files
+      end
+
+      # 公式テーマの形のパッケージから変換したこと（何を取得したかと、保証の範囲）
+      def report_converted(converted)
+        return unless converted
+
+        main, *deps = converted.packages.map { |name, version| "#{name} #{version}" }
+        base = deps.empty? ? '' : "（土台: #{deps.join('・')}）"
+        Common.log_always("💡 Vivliostyle のテーマ #{main} を、vs のテーマ #{converted.name} に変換しました#{base}")
+        Common.log_always("#{Common::DETAIL_INDENT}CSS を写したもので、見た目は vs が保証しません。Kindle には使えません")
       end
 
       def report_skipped(staged)

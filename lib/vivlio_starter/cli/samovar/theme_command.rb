@@ -7,7 +7,7 @@
 #   Samovar CLI の theme 系コマンド（theme-contract-spec.md §7.2）。
 #
 #   - vs theme                        : 本のテーマと、選ばれているテーマ、本に無い同梱のテーマの一覧
-#   - vs theme:add <名前|パス>         : テーマを本の themes/ へ複製する（book.yml は書き換えない）
+#   - vs theme:add <名前|パス|URL|npm> : テーマを本の themes/ へ複製する（book.yml は書き換えない）
 #   - vs theme:check [名前]            : テーマの検査
 #   - vs theme:new <名前> [--extends]  : 配色のテーマか組版のテーマの雛形を作る
 #
@@ -47,7 +47,7 @@ module VivlioStarter
           option '-h/--help', 'このコマンドの使い方を表示', key: :help
         end
 
-        one :source, '同梱のテーマの名前、テーマのディレクトリか zip のパス', required: false
+        one :source, '同梱のテーマの名前、テーマのディレクトリか zip のパス、git の URL、npm のパッケージ名（@vivliostyle/theme-bunko）', required: false
 
         def call
           return print_usage if options[:help] || source.nil?

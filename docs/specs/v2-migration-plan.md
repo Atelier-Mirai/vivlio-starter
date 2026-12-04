@@ -50,7 +50,7 @@
 | **S7a** | 公式テーマの入口の実験 | `theme-contract-spec.md` §9 の S7 | S6 | 同じ（製品のコードを足さない） | |
 | **S8** | 縦書きの小説（S8-1〜S8-7） | `novel-vertical-spec.md`・`v2-architecture-spec.md` §7.1 | S6・S7a | 同じ | 完了の後に **r4**（＋ N1） |
 | **SM** | master（1.1.0・改善案 #146〜#188）の取り込み（SM-1〜SM-10）。2026-11-28 にユーザーが S7b・S9 より先に行うと決定 | `v2-master-merge-spec.md` | S8 | **変わる**（master の紙面の直しと原稿・見出しの折り返し） | 完了の後に **r5** |
-| **S7b** | 公式テーマの取り込みの残り（`vs theme:add` の git と npm の経路・`bridge.css`） | `theme-contract-spec.md` §6・§9 | S7a・S8 | 同じ | |
+| **S7b** | 公式テーマの取り込みの残り（`vs theme:add` の git と npm の経路・`bridge.css`）。npm の経路は 2026-12-04 に含めると決め直した（`theme-contract-spec.md` §11.17） | `theme-contract-spec.md` §6・§9 | S7a・S8 | 同じ | |
 | **S8b** | 背表紙とくるみ表紙 | `cover-spread-spec.md` | S5 | 同じ | |
 | **S8c** | `vs furigana` | `furigana-spec.md` | — | 同じ | |
 | **S9** | 絵本（S9-0〜S9-7）。S9-0（KDP の確かめ）は S8 の間に行ってよい | `picture-book-spec.md`・`v2-architecture-spec.md` §3.5・§4.2 | S8 | 同じ | 完了の後に **r6**（＋ P1） |
@@ -793,3 +793,11 @@ S4 に入る前に、§3.2 の決まりで基準を作り直した。置き場�
 ### 8.20 S8-2 行内の属性・傍点・縦中横・全面の挿絵（2026-11-19）
 
 記録は `novel-vertical-spec.md` §10.2。本書の契約 HTML がバイト単位で同じ（組むたびに変わる showcase の SVG を除く）・PDF の画素・EPUB の計算値・Kindle の中間生成物とも差 0。`vs upgrade` の 🟡 の文面を確定した（§5.2。場所だけを示し、直し方は添えない。ユーザーの判断）。著者に見える名前（`{.full-page}`・`figure.vs-full-page`）は了承待ち。
+
+### 8.21 S7b 公式テーマの取り込みの残り（2026-12-04）
+
+記録は `theme-contract-spec.md` §11.17。最初に、npm の経路を外した 11/18 の決定の経緯を確かめ直した（Opus の勧めを決定と誤って記録していた・公式テーマの git のリポジトリには組み立て済みの CSS が無い）。ユーザーが npm の経路を入れると決めた。
+
+- 作ったもの: `vs theme:add` の git の URL と npm のパッケージ名の経路、手元のパッケージのディレクトリからの取り込み、公式テーマの形の変換（`@import` の書き換え・`theme.yml`・`bridge.css`）。
+- 完了の条件: 小説の雛形の写しで、実物の `theme-bunko` を取り込んで `pdf`・`print_pdf`・`epub` が組めた。`kindle` は 🔴 で止まる。
+- 比べ: 変えたのは縦書きの経路の 1 行（`base/vertical.css` の `--_writing-mode`）だけなので、N1 だけを組んだ。PDF・印刷用 PDF の差 0、EPUB は 4 ファイルに 1 行ずつ（説明のつく差）、Kindle の計算値の差 0。

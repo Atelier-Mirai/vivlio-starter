@@ -228,6 +228,14 @@ EPUB/Kindle/PDF の実機確認フィードバック（スクリーンショッ�
 - **もう一つの性質**: 横組みの箱は、縦書きの流れでは行の向き（縦）に分けられない。版面の高さを超える箱（長いコード・行の多い表）は下が切れる。
 - **見つけ方**: `pdftotext -bbox` で、紙の端から 5pt 以内に掛かる語を数える（ページ数ではなく、はみ出しを直接数える）。
 
+### 2.26 文書の最初のページの名前は `html` の `page` で決まる・`revert-layer` は効かない
+
+- **症状**（2026-12-04・Vivliostyle cli 11.6.0。S7b の小説の写しに `theme-bunko` を当てた本）: `theme-base` が章と目次の `:is(html, body)` に `page: chapter-document`・`page: toc-document` を `theme` 層で書くので、vs の `body.chapter-first { page: body-start }`・`body.toc { page: front }`（`pages` 層）が負け、本文のノンブルが前付けから続いた。
+- **切り分け**: 同じ `theme` 層に `body.toc { page: front }` を書き直すと、目次の 2 ページ目からは `@page front` が効いたが、1 ページ目は効かなかった。`html:has(> body.toc) { page: front }` も書くと 1 ページ目も効いた。文書の最初のページの名前は `body` でなく `html` の `page` から決まる。`page: revert-layer`（下の層の値へ戻す）は何も変えなかった。
+- **もう一つ**: `@page :nth(1)` に `counter-reset` を書く規則が上の層にあると、vs の `@page body-start:nth(1) { counter-reset: page 0 }` は負ける。`theme-base` の規則は値を `var(--vs-document-first-page-counter-reset,)` で読むので、`@page body-start:nth(1)` にその変数を書いて渡した。
+- **扱い**: 取り込みで作る `bridge.css` が、`html` と `body` の両方にページの名前を書き直す（`theme-contract-spec.md` §11.17 の「仕様に無かったので決めたこと」の 2）。
+- **見つけ方**: `pdftotext -bbox -f N -l N` で、上の余白の箱の語（ノンブル）の座標と字を拾う。
+
 ## 3. 今回確立した実装パターン
 
 | パターン | 実装箇所 | 用途 |

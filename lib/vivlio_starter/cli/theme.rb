@@ -255,6 +255,9 @@ module VivlioStarter
           bundled = root != BUNDLED_ROOT && name.to_s.match?(Manifest::NAME_PATTERN) &&
                     File.file?(File.join(BUNDLED_ROOT, dir, Manifest::FILE))
           detail = ["同梱のテーマなので、vs theme:add #{name} で本に入れられます", detail] if bundled
+          # 公式テーマを取り込んだときの名前（vivliostyle-<x>）なら、取り込む 1 行を示す（§6.2 の「取り込みの時点」）
+          official = name.to_s[/\Avivliostyle-([a-z0-9][a-z0-9-]*)\z/, 1]
+          detail = ["Vivliostyle の公式テーマなので、vs theme:add @vivliostyle/theme-#{official} で本に入れられます", detail] if official && !bundled
           raise Error.new("#{wanted_by} のテーマ #{name} が、本の #{DIR}/ にありません", detail:)
         end
 

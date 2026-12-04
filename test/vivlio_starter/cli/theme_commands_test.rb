@@ -239,18 +239,15 @@ module VivlioStarter
         end
       end
 
-      # git の URL と npm のパッケージ名は、まだ受けない（S7）。見つからない名前は同梱のテーマを示す
-      def test_should_explain_sources_it_cannot_take_yet
+      # 見つからない名前は、同梱のテーマと、git の URL・npm のパッケージ名の書き方を示す
+      # （git と npm の経路そのものは theme_import_test.rb。S7b）
+      def test_should_explain_sources_it_cannot_find
         with_book do |root|
-          out, = capture_io do
-            assert_equal 1, ThemeCommands.add('https://github.com/example/theme.git', root:)
-            assert_equal 1, ThemeCommands.add('@vivliostyle/theme-bunko', root:)
-            assert_equal 1, ThemeCommands.add('bunko', root:)
-          end
+          out, = capture_io { assert_equal 1, ThemeCommands.add('bunko', root:) }
 
-          assert_equal 2, out.scan('この版ではまだできません').size
           assert_includes out, 'テーマ bunko が見つかりません'
           assert_includes out, '同梱のテーマ: novel・standard'
+          assert_includes out, 'npm のパッケージ名（@vivliostyle/theme-bunko）'
         end
       end
 
