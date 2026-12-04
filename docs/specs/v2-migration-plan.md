@@ -801,3 +801,4 @@ S4 に入る前に、§3.2 の決まりで基準を作り直した。置き場�
 - 作ったもの: `vs theme:add` の git の URL と npm のパッケージ名の経路、手元のパッケージのディレクトリからの取り込み、公式テーマの形の変換（`@import` の書き換え・`theme.yml`・`bridge.css`）。
 - 完了の条件: 小説の雛形の写しで、実物の `theme-bunko` を取り込んで `pdf`・`print_pdf`・`epub` が組めた。`kindle` は 🔴 で止まる。
 - 比べ: 変えたのは縦書きの経路の 1 行（`base/vertical.css` の `--_writing-mode`）だけなので、N1 だけを組んだ。PDF・印刷用 PDF の差 0、EPUB は 4 ファイルに 1 行ずつ（説明のつく差）、Kindle の計算値の差 0。
+- 了承: 著者に見える名前と文面（`vs theme:add @vivliostyle/theme-bunko`・`vivliostyle-bunko`・取り込みの表示・🟡 を件数の 1 行にする扱い）と bunko の紙面（目次が 2 ページ）を、2026-12-04 にユーザーが了承した。`theme-contract-spec.md` を archives へ移した。
