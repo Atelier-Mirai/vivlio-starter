@@ -18,6 +18,7 @@ require 'fileutils'
 require 'nokogiri'
 require 'tmpdir'
 require 'vivlio_starter/cli/pre_process/math_transformer'
+require 'vivlio_starter/cli/build/font_maxp_check'
 
 class MathTransformerTest < Minitest::Test
   MT = VivlioStarter::CLI::PreProcessCommands::MathTransformer
@@ -321,6 +322,91 @@ class MathTransformerTest < Minitest::Test
 
       refute_includes body, '@font-face'
       assert_includes body, 'font-family="serif"', '埋め込めないなら汎用名のまま残す'
+    end
+  end
+
+  # 字を書体で描く SVG は、字の組の作り方の印を持たなければ描き直す（改善案 #227）。
+  # #139 より前に作った SVG は、Acrobat で字が抜ける字の組（maxp が小さい）を抱いたまま
+  # キャッシュに残っていた。印は中身で見るので、日本語を含まない式（上付きの数字）にも効く。
+  class CountingTextRenderer < TextBearingRenderer
+    attr_reader :batches
+
+    def initialize
+      super
+      @batches = []
+    end
+
+    def render_batch(items)
+      @batches << items.map { it[:latex] }
+      super
+    end
+  end
+
+  def test_should_rerender_a_cached_text_svg_made_before_the_subset_revision
+    in_tmp do
+      renderer = CountingTextRenderer.new
+      MT.transform("$x¹²$\n", chapter_slug: 'old', renderer:)
+      cached = Dir.glob(File.join(VivlioStarter::CLI::PreProcessCommands::GeneratedAssetCache.dir('math'), '*.svg')).first
+      File.write(cached, File.read(cached).sub(/ data-vs-text-font="[^"]*"/, ''))
+
+      MT.transform("$x¹²$\n", chapter_slug: 'old', renderer:)
+
+      assert_equal 2, renderer.batches.size, '印の無い SVG は描き直す'
+      assert_includes File.read(cached), 'data-vs-text-font="maxp-source|', '描き直した SVG は印を持つ'
+    end
+  end
+
+  def test_should_reuse_a_cached_text_svg_that_carries_the_current_stamp
+    in_tmp do
+      renderer = CountingTextRenderer.new
+      MT.transform("$$下限$$\n", chapter_slug: 'jp', renderer:)
+      MT.transform("$$下限$$\n", chapter_slug: 'jp', renderer:)
+
+      # 書体を解決できない環境（in_tmp）でも印は付くので、ビルドのたびに描き直さない
+      assert_equal 1, renderer.batches.size
+    end
+  end
+
+  # 技術書典の審査で否承認になった本のキャッシュにあった SVG そのもの（fixtures/maxp/README.md）。
+  # 2025-10-29 に作られ、maxp の小さい字の組（輪郭 10 本の「高」に maxContours 5）を抱いていた。
+  # これをキャッシュに置いて組むと描き直され、新しい字の組の maxp は字を収める
+  STALE_SVG = File.expand_path('../../fixtures/maxp/stale-math-6649a79a.svg', __dir__)
+
+  # 同じ式を MathJax が描いた形（書体を抱く前・汎用名の serif）を返す
+  class StaleFormulaRenderer
+    attr_reader :batches
+
+    def initialize
+      @batches = []
+    end
+
+    def render_batch(items)
+      @batches << items
+      raw = File.read(STALE_SVG, encoding: 'utf-8').sub(%r{<style>.*?</style>}m, '').gsub('font-family="vs-math-cjk"', 'font-family="serif"')
+      items.to_h { [it[:id], raw] }
+    end
+  end
+
+  def test_should_rebuild_the_cached_svg_whose_subset_acrobat_rejected
+    font_dir = File.expand_path('../../../../stylesheets', __dir__)
+    skip '本文書体の実体が無い' unless File.exist?(File.join(font_dir, 'fonts/Noto_Serif_JP/NotoSerifJP-Regular.ttf'))
+
+    check = VivlioStarter::CLI::Build::FontMaxpCheck
+    embedded_font = ->(path) { File.read(path, encoding: 'utf-8')[/base64,([^"]+)"/, 1].unpack1('m') }
+    in_tmp do
+      File.symlink(font_dir, 'stylesheets') # 本文書体を引けるようにする（リポジトリのキャッシュは使わない）
+      renderer = StaleFormulaRenderer.new
+      MT.transform("$$高さメートル$$\n", chapter_slug: 'stale', renderer:)
+      cached = Dir.glob(File.join(VivlioStarter::CLI::PreProcessCommands::GeneratedAssetCache.dir('math'), '*.svg')).first
+      FileUtils.cp(STALE_SVG, cached) # 直す前のキャッシュに戻す
+
+      refute_nil check.shortfall(embedded_font.(cached)), '前提: 置いた SVG の字の組は maxp が足りない'
+
+      MT.transform("$$高さメートル$$\n", chapter_slug: 'stale', renderer:)
+
+      assert_equal 2, renderer.batches.size, '直す前のキャッシュは描き直す'
+      assert_includes File.read(cached), 'data-vs-text-font="maxp-source|'
+      assert_nil check.shortfall(embedded_font.(cached)), '描き直した SVG の字の組は maxp が字を収める'
     end
   end
 

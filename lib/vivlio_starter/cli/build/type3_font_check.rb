@@ -73,6 +73,9 @@ module VivlioStarter
         # 知らせに載せる、組めなかった式の長さの上限
         MATH_EXCERPT_LENGTH = 60
 
+        # qpdf の終了コードのうち、警告付きで読めたもの（qpdf_read?）
+        QPDF_EXIT_WARNING = 3
+
         # 知らせるページの上限。絵文字を本文に多用した本でも、警告が画面を埋めないように
         MAX_LISTED_PAGES = 20
 
@@ -155,7 +158,8 @@ module VivlioStarter
         def type3_texts(pdf_path, pages)
           Dir.mktmpdir('vs-type3') do |dir|
             extracted = File.join(dir, 'pages.pdf')
-            unless system('qpdf', '--empty', '--pages', pdf_path, pages.join(','), '--', extracted, out: File::NULL, err: File::NULL)
+            system('qpdf', '--empty', '--pages', pdf_path, pages.join(','), '--', extracted, out: File::NULL, err: File::NULL)
+            unless qpdf_read?(Process.last_status)
               Common.log_warn("[pdf] Type 3 書体で描かれた字を取り出せませんでした（qpdf が失敗）: #{File.basename(pdf_path)}")
               return pages.map { ['', nil, ''] }
             end
@@ -168,11 +172,16 @@ module VivlioStarter
           end
         end
 
+        # qpdf が PDF を読めたか。終了コード 3 は「警告付きで読めた」で、出力（JSON・抜き出した PDF）は
+        # できている。失敗とみなすと、少し傷のある PDF の書体を調べずに通す（改善案 #227）。
+        # maxp の検査（FontMaxpCheck）も同じ判定を使う
+        def qpdf_read?(status) = status && [0, QPDF_EXIT_WARNING].include?(status.exitstatus)
+
         # qpdf の JSON（構造・ページ・しおり）。ストリームの中身は読まないので大きな PDF でも軽い
         def read_structure(pdf_path)
           out, status = Open3.capture2('qpdf', pdf_path, '--json=2', '--json-key=qpdf', '--json-key=pages',
                                        '--json-key=outlines', '--json-stream-data=none', err: File::NULL)
-          return JSON.parse(out) if status.success?
+          return JSON.parse(out) if qpdf_read?(status)
 
           Common.log_warn("[pdf] Type 3 書体の有無を調べられませんでした（qpdf が失敗）: #{File.basename(pdf_path)}")
           nil
@@ -189,12 +198,13 @@ module VivlioStarter
           return [] if type3.empty?
 
           document['pages'].each_with_index.filter_map do |page, index|
-            index + 1 if uses_type3?(page_resources(resolve.(page['object']), resolve), resolve, type3, {})
+            index + 1 if uses_font?(page_resources(resolve.(page['object']), resolve), resolve, type3, {})
           end
         end
 
-        # 書体の辞書に Type 3 があるか。Form XObject（図など）の中へも降りる
-        def uses_type3?(resources, resolve, type3, visited)
+        # 書体の辞書に type3（`12 0 R` の集合）のどれかがあるか。Form XObject（図など）の中へも降りる。
+        # maxp の検査（FontMaxpCheck）も、不良の書体を使うページを引くのに使う
+        def uses_font?(resources, resolve, type3, visited)
           resources = resolve.(resources)
           return false unless resources.is_a?(Hash)
           return true if (resolve.(resources['/Font']) || {}).each_value.any? { type3.include?(it) }
@@ -204,7 +214,7 @@ module VivlioStarter
 
             visited[ref] = true
             xobject = resolve.(ref)
-            xobject.is_a?(Hash) && xobject['/Subtype'] == '/Form' && uses_type3?(xobject['/Resources'], resolve, type3, visited)
+            xobject.is_a?(Hash) && xobject['/Subtype'] == '/Form' && uses_font?(xobject['/Resources'], resolve, type3, visited)
           end
         end
 

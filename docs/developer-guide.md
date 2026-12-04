@@ -192,6 +192,7 @@ full モードのステップは、条件つきの 1 枚の表として宣言さ
 | pdf | `compress and rename` | 他ターゲット併存のとき |
 | pdf | `print pdf` | `print_pdf` ターゲット |
 | pdf | `check type 3 fonts` | PDF 系ターゲットのとき |
+| pdf | `check font maxp` | PDF 系ターゲットのとき |
 | epub | `generate epub` | `epub` / `kindle` ターゲット |
 | join | `final clean` | 掃除を延期したとき |
 
@@ -493,6 +494,8 @@ Chromium は字を書体の並び（`font-family`）の順に探し、どれに�
 
 - **組む前**: `GlyphCoverageCheck` が、原稿と図の字を書体の並びと照合し、行を添えて警告します。`vs preflight` と単章ビルドでも実行します
 - **組んだ後**: 全章ビルドの `check type 3 fonts` で、`Type3FontCheck` が仕上がった PDF を検査し、ページと字を報告します。ページは PDF の通し番号で、かっこの中にそのページの章や節の題を添えます。`GlyphCoverageCheck` が報告した字は重ねて報告しません
+
+続く `check font maxp` では、`FontMaxpCheck` が PDF に埋め込んだ TrueType の書体の `maxp` を `glyf` の実際の字と比べます。値が字より小さい書体は、使うページを添えて 🔴 で報告します。Adobe Acrobat はそうした書体の字を描きません。プレビュー・Chrome・`pdffonts` は `maxp` を見ないので、ほかの検査では見つかりません（改善案 #138・#139・#227）。
 
 ### 章扉のリード
 
