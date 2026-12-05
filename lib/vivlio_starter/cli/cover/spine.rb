@@ -117,7 +117,7 @@ module VivlioStarter
         # @return [Array<String>]
         def summary_lines(result)
           first = case result.source
-                  in :book_yml then "背幅 #{mm(result.width_mm)}（book.yml の値）"
+                  in :book_yml then "背幅 #{mm(result.width_mm)}（#{width_origin} の値）"
                   in :paper
                     "背幅 #{mm(result.width_mm)}（本文 #{result.body_pages} ページ・" \
                       "紙 #{mm(result.settings.paper)} で計算）"
@@ -137,12 +137,12 @@ module VivlioStarter
           case result
           in { source: :provisional }
             [['くるみ表紙の背幅は、紙を決める前の仮の値です',
-              "→ 印刷所と紙を決めたら、印刷所の背幅の計算の値を config/book.yml の output.print_pdf.spine に書いてください\n" \
+              "→ 印刷所と紙を決めたら、印刷所の背幅の計算の値を #{place} に書いてください\n" \
               "  spine: { width: <計算の値>, pages: #{now} }"]]
           in _ if result.drifted?
             [["くるみ表紙の背幅 #{mm(result.width_mm)} は、#{result.settings.pages} ページ（表紙込み）で計算した値です。" \
               "今は #{now} ページです",
-              "→ 印刷所の背幅の計算に #{now} ページを入れ直し、config/book.yml の output.print_pdf.spine を書き直してください\n" \
+              "→ 印刷所の背幅の計算に #{now} ページを入れ直し、#{place} を書き直してください\n" \
               "  spine: { width: <新しい値>, pages: #{now} }"]]
           else []
           end
@@ -184,6 +184,22 @@ module VivlioStarter
 
           ["表紙込み #{with_cover} ページです。無線綴じは #{MIN_PERFECT_PAGES} ページ未満を受けない印刷所があります（ねこのしっぽ）",
            '→ 申し込む印刷所の、無線綴じの最少のページ数を確かめてください']
+        end
+
+        # --- 書く場所 ---
+
+        # 背の値を書く場所。分冊の巻を組むときは、catalog.yml のその巻（ページ数が巻で違うので、背幅も巻ごと。§4.6）
+        def place
+          volume = Build::Volumes.current
+          volume ? "config/catalog.yml の巻 #{volume.id} の spine" : 'config/book.yml の output.print_pdf.spine'
+        end
+
+        # 使った width を書いた場所（巻に width を書いたか、book.yml の値を全巻で使っているか）。
+        # 巻に空欄で書いた width は上書きしない（apply_config! の決まり）ので、book.yml の値とする
+        def width_origin
+          volume = Build::Volumes.current
+          written = volume && !volume.spine_overrides['width'].to_s.strip.empty?
+          written ? "catalog.yml の巻 #{volume.id}" : 'book.yml'
         end
 
         # --- 読み取りの補助 ---

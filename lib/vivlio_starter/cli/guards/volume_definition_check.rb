@@ -83,9 +83,11 @@ module VivlioStarter
                     detail: ["巻の設定: #{Build::Volumes::VOLUME_KEYS.join('・')}",
                              "書誌情報（book.yml の book: と同じ名前）: #{Build::Volumes::BOOK_KEYS.join('・')}",
                              "章扉・節絵: #{Build::Volumes::THEME_KEY}（#{Build::Volumes::THEME_KEYS.join('・')}）",
+                             "くるみ表紙の背: #{Build::Volumes::SPINE_KEY}（#{Build::Volumes::SPINE_KEYS.join('・')}）",
                              "目次の区分: #{Build::CatalogLoader::SECTION_KEYS.join('・')}"])
           end
           warnings.concat(theme_warnings(entry[Build::Volumes::THEME_KEY], index)) if entry.key?(Build::Volumes::THEME_KEY)
+          warnings.concat(spine_warnings(entry[Build::Volumes::SPINE_KEY], index))
           start = entry['chapter_start']
           if start && !start.is_a?(Integer)
             warnings << warning("#{index + 1} 番目の巻の chapter_start: #{start} は数ではないので、前の巻から続けます",
@@ -117,6 +119,18 @@ module VivlioStarter
                              "→ #{key} は config/book.yml の theme: に書き、本全体で一つにします"])
           end
           unknown + missing_image_warnings(theme.slice(*allowed), label)
+        end
+
+        # 巻の spine:（cover-spread-spec.md §4.6）。書けるのは book.yml の output.print_pdf.spine と同じキー。
+        # 節でない形と値の誤りは BookbindingCheck が 🔴 で止めるので、ここでは知らないキーだけを知らせる
+        def spine_warnings(spine, index)
+          return [] unless spine.is_a?(Hash)
+
+          allowed = Build::Volumes::SPINE_KEYS
+          (spine.keys - allowed).map do |key|
+            warning("#{index + 1} 番目の巻の spine の #{key} は、spine に書けるキーではありません（使われません）",
+                    detail: "巻の spine: に書けるのは #{allowed.join('・')} です。")
+          end
         end
 
         def missing_image_warnings(images, label)

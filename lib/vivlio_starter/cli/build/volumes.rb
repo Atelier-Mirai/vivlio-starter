@@ -41,8 +41,13 @@ module VivlioStarter
         THEME_KEY  = 'theme'
         THEME_KEYS = %w[frontispiece ornament].freeze
 
+        # 巻で上書きできる book.yml の output.print_pdf.spine（くるみ表紙の背。cover-spread-spec.md §4.6）。
+        # 背幅はページ数で決まり、ページ数は巻で違うので、印刷所の計算の値（width・pages）を巻ごとに書く
+        SPINE_KEY  = 'spine'
+        SPINE_KEYS = %w[width pages paper cover_paper title author].freeze
+
         # 巻に書ける小文字のキーすべて
-        SETTING_KEYS = (VOLUME_KEYS + BOOK_KEYS + [THEME_KEY]).freeze
+        SETTING_KEYS = (VOLUME_KEYS + BOOK_KEYS + [THEME_KEY, SPINE_KEY]).freeze
 
         # 巻の id。ファイル名と、コマンドの引数（vs build lower）に使う。英字で始め、数字は末尾だけにするので、
         # 章の番号（21）や範囲（21-23）と読み分けられる。大文字と小文字は区別しない（list が小文字にそろえる）
@@ -63,6 +68,13 @@ module VivlioStarter
           def theme_overrides
             theme = settings[THEME_KEY]
             theme.is_a?(Hash) ? theme.slice(*THEME_KEYS) : {}
+          end
+
+          # 巻に書いた背（book.yml の output.print_pdf.spine を上書きする値）。書けないキーは VolumeDefinitionCheck、
+          # 値の誤りは BookbindingCheck が知らせる
+          def spine_overrides
+            spine = settings[SPINE_KEY]
+            spine.is_a?(Hash) ? spine.slice(*SPINE_KEYS) : {}
           end
         end
 
@@ -360,14 +372,18 @@ module VivlioStarter
 
         # --- 巻の設定（§4.1） ---
 
-        # 巻に書いた書誌情報（書名・ISBN・発行日・表紙など）を book.yml の book: に、章扉・節絵を theme: に
-        # 重ねた CONFIG にする。値を空欄にしたキー（nil）は、book.yml と同じく上書きしない（deep_merge_config の決まり）
+        # 巻に書いた書誌情報（書名・ISBN・発行日・表紙など）を book.yml の book: に、章扉・節絵を theme: に、
+        # 背を output.print_pdf.spine に重ねた CONFIG にする。値を空欄にしたキー（nil）は、book.yml と同じく
+        # 上書きしない（deep_merge_config の決まり）
         def apply_config!(volume)
           book  = volume.book_overrides
           theme = volume.theme_overrides
-          return if book.empty? && theme.empty?
+          spine = volume.spine_overrides
+          return if book.empty? && theme.empty? && spine.empty?
 
-          config = Common.deep_merge_config(Common.load_config, { book: book.transform_keys(&:to_sym) })
+          overrides = { book: book.transform_keys(&:to_sym) }
+          overrides[:output] = { print_pdf: { spine: spine.transform_keys(&:to_sym) } } unless spine.empty?
+          config = Common.deep_merge_config(Common.load_config, overrides)
           config = merge_theme_images(config, theme) unless theme.empty?
           Common.install_configuration!(Common.wrap_config(config).freeze)
         end

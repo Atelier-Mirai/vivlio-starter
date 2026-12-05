@@ -763,6 +763,65 @@ module VivlioStarter
           end
         end
 
+        # --- くるみ表紙の背の上書き（cover-spread-spec.md §4.6） ---
+
+        SPINE_BOOK_YML = <<~YAML
+          output:
+            print_pdf:
+              binding: perfect
+              spine:
+                width: 5.3mm
+                pages: 104
+                cover_paper: 0.25mm
+        YAML
+
+        # 背幅はページ数で決まり、ページ数は巻で違う。巻に書いた背の値で組み、書かないキーは book.yml の値を使う。
+        # 文面は値を書く場所として、その巻の spine を示す
+        def test_should_override_spine_written_in_volume
+          catalog = CATALOG.sub("    id: upper\n",
+                                "    id: upper\n    spine:\n      width: 4.1mm\n      pages: 80\n      title: 上の背\n")
+          with_project(catalog:, book_yml: SPINE_BOOK_YML) do
+            original = Common::CONFIG
+            spine = CoverCommands::Spine
+
+            Volumes.select!(Volumes.find('upper'))
+            Volumes.apply_config!(Volumes.current)
+            settings = spine.settings
+            assert_equal [4.1, 80, 0.25], [settings.width, settings.pages, settings.cover_paper], 'cover_paper は book.yml の値'
+            assert_equal '上の背', Common::CONFIG.dig(:output, :print_pdf, :spine, :title)
+            assert_equal '背幅 4.1mm（catalog.yml の巻 upper の値）', spine.summary_lines(spine.resolve(76, settings)).first
+            assert_includes spine.warnings(spine.resolve(84, settings)).first.last,
+                            '→ 印刷所の背幅の計算に 88 ページを入れ直し、config/catalog.yml の巻 upper の spine を書き直してください'
+
+            # spine を書かない巻は book.yml の値で組み、書き直す場所はその巻の spine と示す（ページ数が巻で違うため）
+            Common.install_configuration!(Common.wrap_config(Common.load_config).freeze) # 巻の値を重ねない book.yml の値
+            Volumes.select!(Volumes.find('lower'))
+            Volumes.apply_config!(Volumes.current)
+            settings = spine.settings
+            assert_equal [5.3, 104], [settings.width, settings.pages]
+            assert_equal '背幅 5.3mm（book.yml の値）', spine.summary_lines(spine.resolve(100, settings)).first
+            assert_includes spine.warnings(spine.resolve(60, settings)).first.last, 'config/catalog.yml の巻 lower の spine'
+          ensure
+            Volumes.select!(nil)
+            Common.install_configuration!(original)
+          end
+        end
+
+        def test_should_check_spine_written_in_volume
+          catalog = CATALOG.sub("    id: upper\n", "    id: upper\n    spine:\n      width: 4.1mm\n      colour: red\n")
+                           .sub("    id: lower\n", "    id: lower\n    spine:\n      paper: 95\n")
+                           .sub("    id: middle\n", "    id: middle\n    spine: 5mm\n")
+          with_project(catalog:) do
+            warnings = Guards::VolumeDefinitionCheck.new.validate
+            assert_equal ['1 番目の巻の spine の colour は、spine に書けるキーではありません（使われません）'], warnings.map(&:message)
+            assert_equal '巻の spine: に書けるのは width・pages・paper・cover_paper・title・author です。', warnings.first.detail
+
+            errors = Guards::BookbindingCheck.new.validate.map(&:message)
+            assert_equal ['config/catalog.yml の巻 middle の spine は、width などのキーを並べる節です: 5mm',
+                          'config/catalog.yml の巻 lower の spine.paper が、紙の厚さとして読めません: 95'], errors
+          end
+        end
+
         def test_should_accept_book_keys_written_in_volume
           catalog = CATALOG.sub("    id: middle\n", "    id: middle\n    release: 令和九年\n    cover: middle\n    isbn: \"\"\n")
           with_project(catalog:) { assert_empty Guards::VolumeDefinitionCheck.new.validate }

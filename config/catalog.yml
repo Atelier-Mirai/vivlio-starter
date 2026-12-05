@@ -220,6 +220,16 @@ POSTFACE:
 #       frontispiece: ajisai   # 同梱の画像。stylesheets/images/ の独自画像も指定できます。
 #       ornament: ajisai
 #
+# 【巻ごとに背幅を書く】
+# くるみ表紙（book.yml の output.print_pdf.binding: perfect）の背幅は本文のページ数で決まるので、巻ごとに違います。
+# 印刷所の背幅の計算の値は、各巻の spine: に書きます。書けるキーは book.yml の output.print_pdf.spine と同じです。
+#
+#   - name: 上巻
+#     id: upper
+#     spine:
+#       width: 5.3mm   # 印刷所の背幅の計算で出した値
+#       pages: 104     # その計算に入れたページ数（表紙込み）
+#
 # 【巻を組む】
 # vs build upper のように id を指定すると、その巻だけを組みます。
 # vs build all を実行すると、全巻を巻の順に一巻ずつ組みます。
