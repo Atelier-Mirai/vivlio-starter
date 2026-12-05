@@ -9,6 +9,7 @@ require_relative 'build/nombre_stamper'
 require_relative 'build/print_geometry'
 require_relative 'cover/svg_cover'
 require_relative 'cover/spine'
+require_relative 'cover/template_image'
 
 module VivlioStarter
   module CLI
