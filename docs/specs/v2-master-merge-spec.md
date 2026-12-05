@@ -429,7 +429,7 @@ r5 と S8b の後に、master の 1.1.1 の公開と改善案 #227〜#232（`21c
   - `rake test` 4,912 件緑。S8b の後の 4,869 件 ＋ master の定義の差（＋43・−1）＋ 足した 1 件と一致。
   - 本書を master（`21c2e923`）と v2 で組み、閲覧用 PDF 280 ページ・入稿用 PDF 278 ページとも、違うのは既知の 2 ページ（前書きの章リード・46 章の表）だけ。ビルドの 🔴 は両方とも 0。
   - 塗り足しごと組む（`full_bleed: true`）中綴じの写しの本（本文 46 ページ）: 製本の白紙 2 枚と奥付前の白紙が、ほかのページと同じ 606.6 × 819.2pt になった（取り込みの前は白紙だけ 515.9 × 728.5pt）。
-- 落とし穴: master の木（`git archive`）に master の作業ツリーの `node_modules`（Vivliostyle CLI 11.6.0）を繋いで組むと、v2 の `node_modules`（11.3.3。基準 r1〜r5 と同じ）で組んだ v2 と 243 ページが違った。master の木には `node_modules` を置かず、`build_copy.rb` に v2 のものを使わせる（SM-17 までと同じ）。
+- 落とし穴: master の木（`git archive`）に master の作業ツリーの `node_modules`（Vivliostyle CLI 11.6.0）を繋いで組むと、v2 の `node_modules`（11.3.3。基準 r1〜r5 と同じ）で組んだ v2 と 243 ページが違った。master の木には `node_modules` を置かず、`build_copy.rb` に v2 のものを使わせる（SM-17 までと同じ）。この後、v2 の `node_modules` も 11.6.0 に上げ、基準 r5.1 を作った（`v2-migration-plan.md` §8.23）。
 
 #### 気づいたこと（直していない）
 
