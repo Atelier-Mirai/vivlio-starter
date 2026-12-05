@@ -31,6 +31,9 @@ module VivlioStarter
         # 背の字を天と地から離す量（mm）。断裁のずれ（3mm）より内へ取り、面の文字を置ける線（5mm）と並びをそろえる
         SPINE_END_MM = 10.0
 
+        # 背と面の境目に下の地が細い筋で見えないよう、背の地を面の下へ潜らせる幅（mm）
+        SPINE_UNDERLAP_MM = 0.5
+
         # 背の字の大きさの上限（§4.3・§6 の 6。約 20pt）
         MAX_LETTER_MM = 7.0
 
@@ -164,15 +167,22 @@ module VivlioStarter
           # --- Phase: 面の並び（左綴じは表 4・表 1、右綴じは表 1・表 4） ---
           left_side, right_side = rtl ? %w[front back] : %w[back front]
           bleed_px = (face_pixels(trim, geo.bleed).first - trim.width) / 2
-          # 地の色は表 1 の背の側の端（仕上がりの最初の列）から取る。表 1 が無ければ表 4 の背の側の端から
-          color_side = faces.key?('front') ? 'front' : 'back'
-          edge_x = color_side == left_side ? bleed_px + trim.width - 1 : bleed_px
-          background = edge_color(faces[color_side], edge_x, bleed_px, trim.height)
+          # 背の地は表 1 の背の側の端（仕上がりの最初の列）から取る。表 1 が無ければ表 4 の背の側の端から
+          edge_side = faces.key?('front') ? 'front' : 'back'
+          edge_x = edge_side == left_side ? bleed_px + trim.width - 1 : bleed_px
+          background = edge_color(faces[edge_side], edge_x, bleed_px, trim.height)
+
+          # --- Phase: 背の地（無線綴じだけ。面の下に敷く） ---
+          parts = [%(<rect width="#{n(geo.width)}" height="#{n(geo.height)}" fill="#{background}"/>)]
+          spine_image = spine && Common.cover_raster_path("spine_#{theme}")
+          if spine && !spine_image
+            parts << (spine_ground(theme, geo, faces[edge_side], edge_x) ||
+                      %(<rect data-vs-spine="" x="#{n(geo.bleed + geo.trim_w)}" y="0" width="#{n(geo.spine)}" height="#{n(geo.height)}" fill="#{background}"/>))
+          end
 
           # --- Phase: 面（背の側の塗り足しは捨てる） ---
           face_w = geo.trim_w + (geo.bleed * 2)
           panel_w = geo.trim_w + geo.bleed
-          parts = [%(<rect width="#{n(geo.width)}" height="#{n(geo.height)}" fill="#{background}"/>)]
           [[left_side, 0.0, 0.0], [right_side, geo.width - panel_w, geo.bleed]].each do |side, x, view_x|
             next unless faces[side]
 
@@ -182,33 +192,43 @@ module VivlioStarter
                      %(xlink:href="#{File.basename(faces[side])}"/></svg>)
           end
 
-          # --- Phase: 背（無線綴じだけ） ---
-          parts << spine_part(theme, geo, spine, background) if spine
-          parts.join("\n")
+          # --- Phase: 背の中身（著者の背の画像か、vs が組む書名と著者名） ---
+          parts << spine_content(theme, geo, spine, spine_image, background) if spine
+          parts.compact.join("\n")
         end
 
-        # 背。covers/spine_<テーマ>.png があれば背の大きさに合わせて置き、字は載せない（著者が字ごと描いたもの）。
-        # 無ければ地の色で塗り、書名と著者名を縦に組む（背幅が 3mm に満たなければ字を入れない）
-        def spine_part(theme, geo, spine, background)
+        # 背の地。表 1 の背の側の端の列（塗り足しを含む高さ）を背の幅へ伸ばして敷く。金の帯やグラデーションが、
+        # 背を通って表 1 から表 4 まで続く（cover-spread-spec.md §4.3）。列を切り出せなければ nil（呼び出し側が地の色で塗る）
+        # data-vs-spine は vs が背を描いた印（背に字を入れなかった 💡 を出すかの判定に使う）
+        def spine_ground(theme, geo, face, edge_x)
+          convert = CoverCommands.imagemagick_convert_command or return nil
+          name = "spine_#{theme}_edge.png"
+          ok = system(*convert, face, '-crop', "1x#{Common.image_size(face).last}+#{edge_x}+0", '+repage',
+                      File.join(Common.cover_cache_dir, name), out: File::NULL, err: File::NULL)
+          return nil unless ok
+
+          x = geo.bleed + geo.trim_w - SPINE_UNDERLAP_MM
+          %(<image data-vs-spine="" x="#{n(x)}" y="0" width="#{n(geo.spine + (SPINE_UNDERLAP_MM * 2))}" ) +
+            %(height="#{n(geo.height)}" preserveAspectRatio="none" xlink:href="#{name}"/>)
+        end
+
+        # 背の中身。covers/spine_<テーマ>.png があれば背の大きさに合わせて置き、字は載せない（著者が字ごと描いたもの）。
+        # 無ければ書名と著者名を縦に組む（背幅が 3mm に満たなければ字を入れない）
+        def spine_content(theme, geo, spine, spine_image, background)
           x = geo.bleed + geo.trim_w
-          image = Common.cover_raster_path("spine_#{theme}")
-          if image && (source = stage_png(image, "spine_#{theme}_source.png"))
+          if spine_image && (source = stage_png(spine_image, "spine_#{theme}_source.png"))
             return %(<image x="#{n(x)}" y="0" width="#{n(geo.spine)}" height="#{n(geo.height)}" ) +
                    %(preserveAspectRatio="none" xlink:href="#{source}"/>)
           end
-
-          # data-vs-spine は vs が背を描いた印（背に字を入れなかった 💡 を出すかの判定に使う）
-          rect = %(<rect data-vs-spine="" x="#{n(x)}" y="0" width="#{n(geo.spine)}" height="#{n(geo.height)}" fill="#{background}"/>)
-          return rect unless spine.lettering?
+          return nil unless spine.lettering?
 
           # 目安で組んだときは、狭い側（上質紙 70kg）の背に収まる大きさにする（型紙の背の字の線と同じ）
           width = (spine.range&.first || spine.width_mm) - (TemplateImage::SPINE_SAFE_MM * 2)
           title = Common.plain_title(Common::CONFIG.dig(:book, :main_title)).to_s.strip
           author = Common::CONFIG.dig(:book, :author).to_s.strip
-          lettering = spine_lettering(title, author, center_x: geo.center, top: geo.bleed + SPINE_END_MM,
-                                                     bottom: geo.bleed + geo.trim_h - SPINE_END_MM, width:,
-                                                     color: text_color(theme, background))
-          "#{rect}\n#{lettering}"
+          spine_lettering(title, author, center_x: geo.center, top: geo.bleed + SPINE_END_MM,
+                                         bottom: geo.bleed + geo.trim_h - SPINE_END_MM, width:,
+                                         color: text_color(theme, background))
         end
 
         # 背の書名と著者名の <text> を組む。書名は天寄せ、著者名は地寄せ。収まらなければ両方を同じ比で縮める

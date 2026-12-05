@@ -135,7 +135,8 @@ module VivlioStarter
         end
       end
 
-      # 面の並び（§4.2）と背の地の色（表 1 の背の側の端の色・§4.3）。表 1 を赤、表 4 を青で描いて見分ける
+      # 面の並び（§4.2）と背の地（表 1 の背の側の端の列を背の幅へ伸ばし、面の下に敷く・§4.3）。
+      # 表 1 を赤、表 4 を青で描いて見分ける
       def test_should_order_the_faces_by_the_binding_direction
         skip_unless_tools
         { 'horizontal' => %w[back front], 'vertical' => %w[front back] }.each do |writing_mode, order|
@@ -144,7 +145,12 @@ module VivlioStarter
 
             svg = File.read(Dir['.cache/**/spreadcover_master_b5_6.0mm.svg'].first)
             assert_equal order, svg.scan(/xlink:href="(front|back)cover_master_b5_bleed\.png"/).flatten, writing_mode
-            assert_match(/<rect data-vs-spine="" [^>]*fill="#ff0000"/, svg, '背の地は表 1 の端の色')
+            ground = svg.index('<image data-vs-spine="" ')
+            assert ground, '背の地は端の列の画像'
+            assert_operator ground, :<, svg.index('cover_master_b5_bleed.png'), '面より先に（下に）敷く'
+            edge = Dir['.cache/**/spine_master_edge.png'].first
+            assert_equal [1, Common.image_size(Dir['.cache/**/frontcover_master_b5_bleed.png'].first).last], Common.image_size(edge), '塗り足しを含む高さの 1 列'
+            assert_equal '#ff0000', Spread.edge_color(edge, 0, 0, 3_000), '表 1 の端の列'
           end
         end
       end
