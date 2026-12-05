@@ -244,6 +244,41 @@ module VivlioStarter
           assert_equal %w[00-preface 01-intro 91-books 99-postface], ImportCommands.catalog_chapters
         end
       end
+
+      # ================================================================
+      # all という名前の章（改善案 #230）
+      # ================================================================
+      # 取り込んだ原稿はそのまま残し、vs build all と重なる名前の章に、改名のコマンドを添えて知らせる
+      def test_should_suggest_renaming_an_imported_chapter_named_all
+        Dir.mktmpdir('import_test') do |dir|
+          Dir.chdir(dir) do
+            FileUtils.mkdir_p(%w[config contents])
+            File.write('config/catalog.yml', "CHAPTERS:\n  - 01-intro\n  - 03-all\n")
+            %w[01-intro 03-all].each { File.write("contents/#{it}.md", "# #{it}\n") }
+
+            out, err = capture_io { ImportCommands.warn_reserved_chapter_names }
+
+            assert_includes out + err, '🟡 all という名前の章は、vs build all（本全体、分冊の本では全巻を組む指定）と重なります'
+            assert_includes out + err, '- contents/03-all.md'
+            assert_includes out + err, '→ vs rename 03-all 03-all-chapters'
+            assert_path_exists 'contents/03-all.md'
+          end
+        end
+      end
+
+      def test_should_say_nothing_without_a_chapter_named_all
+        Dir.mktmpdir('import_test') do |dir|
+          Dir.chdir(dir) do
+            FileUtils.mkdir_p(%w[config contents])
+            File.write('config/catalog.yml', "CHAPTERS:\n  - 01-intro\n  - 02-all-in-one\n")
+            %w[01-intro 02-all-in-one].each { File.write("contents/#{it}.md", "# #{it}\n") }
+
+            out, err = capture_io { ImportCommands.warn_reserved_chapter_names }
+
+            assert_empty out + err
+          end
+        end
+      end
     end
   end
 end

@@ -128,6 +128,22 @@ module VivlioStarter
           end
         end
       end
+
+      # 手で改名した原稿や取り込んだ原稿の all の章を挙げ、重ならない名前への改名のコマンドを添える（改善案 #230）
+      def test_should_list_chapters_named_all_with_rename_commands
+        Dir.mktmpdir('vs-chapter-names') do |dir|
+          Dir.chdir(dir) do
+            FileUtils.mkdir_p(%w[config contents])
+            File.write('config/catalog.yml', "CHAPTERS:\n  - 11-intro\n  - 12-all\n  - 13-all-chapters\n")
+            %w[11-intro 12-all 13-all-chapters 14-ALL].each { File.write("contents/#{it}.md", "# #{it}\n") }
+
+            assert_equal %w[12-all 14-ALL], ChapterNames.reserved_chapters, 'catalog.yml に無い原稿も、大文字の名前も挙げる'
+            assert_equal ['- contents/12-all.md', '  → vs rename 12-all 12-all-chapters-2',
+                          '- contents/14-ALL.md', '  → mv contents/14-ALL.md contents/14-all-chapters-3.md'],
+                         ChapterNames.reserved_chapter_lines
+          end
+        end
+      end
     end
   end
 end

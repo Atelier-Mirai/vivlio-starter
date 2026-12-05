@@ -6,6 +6,7 @@ require 'yaml'
 require_relative 'common'
 require_relative 'build/catalog_loader'
 require_relative 'build/catalog_updater'
+require_relative 'chapter_names'
 require_relative 'import/image_processor'
 require_relative 'import/yaml_processor'
 require_relative 'import/re_parser'
@@ -79,6 +80,7 @@ module VivlioStarter
         copy_source_to_codes!
         Import::YamlProcessor.convert_catalog!(@starter_dir)
         convert_config_with_cover!
+        warn_reserved_chapter_names
 
         # 実績を添えて既定ログレベルでも報告する（vs build からは呼ばれない独立コマンド）
         chapters = Dir.glob(File.join(Common::CONTENTS_DIR, '*.md')).size
@@ -88,6 +90,16 @@ module VivlioStarter
         Common.log_error("インポート中にエラーが発生しました: #{e.message}")
         Common.log_error(e.backtrace.join("\n")) if ENV['VS_DEBUG']
         1
+      end
+
+      # 取り込んだ章に all という名前の章があれば、改名を勧める（改善案 #230）。
+      # 原稿はそのまま取り込み、改名は原稿・catalog.yml・画像・参照をまとめて直す vs rename に任せる
+      def warn_reserved_chapter_names
+        lines = ChapterNames.reserved_chapter_lines
+        return if lines.empty?
+
+        Common.log_warn('all という名前の章は、vs build all（本全体、分冊の本では全巻を組む指定）と重なります',
+                        detail: lines)
       end
 
       # 取り込み元の検証。

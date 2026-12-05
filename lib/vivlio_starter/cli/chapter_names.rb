@@ -35,6 +35,21 @@ module VivlioStarter
 
       def reserved_slug?(slug) = RESERVED_SLUGS.include?(slug.to_s.downcase)
 
+      # 使えないスラッグを持つ今ある章（手で改名した原稿や vs import で取り込んだ原稿）
+      # @return [Array<String>] basename
+      def reserved_chapters = existing_basenames.select { reserved_slug?(slug_of(it)) }
+
+      # 使えないスラッグを持つ章ごとに、改名を勧める行（「- contents/13-all.md」と「→ vs rename 13-all 13-all-chapters」）
+      # @return [Array<String>]
+      def reserved_chapter_lines
+        taken = existing_basenames
+        reserved_chapters.flat_map do |basename|
+          suggested = suggestion(basename, taken)
+          taken << suggested if suggested
+          ["- contents/#{basename}.md", *(suggested && "  → #{rename_command(basename, suggested)}")]
+        end
+      end
+
       # 著者が打った章の名前を決まりの形に整える（「5-Intro_Guide」→「05-intro-guide」）。
       # 整えるのは番号の 0 埋め・大文字・`_` だけで、点・空白・日本語を含む名前は整えずに nil を返す（§2.2）
       # @return [String, nil]

@@ -79,11 +79,8 @@ module VivlioStarter
           self.targets = [] if volume_token
           return run_all_volumes if volume_token == Build::Volumes::ALL
 
-          # 巻の無い本の all は、引数を付けない vs build と同じく本全体を組む（改善案 #230）
-          if Build::Volumes.all_token?(targets)
-            Common.log_info('巻の無い本なので、本全体を組みます')
-            self.targets = []
-          end
+          # 巻の無い本の all は、all の章があればその章を、無ければ本全体を組む（改善案 #230）
+          read_all_in_book_without_volumes! if Build::Volumes.all_token?(targets)
 
           volume = volume_token && Build::Volumes.find!(volume_token)
 
@@ -280,6 +277,8 @@ module VivlioStarter
         # 全巻を巻の順に、一巻ずつ別のプロセスで組む（§4.2）。設定や章の並びの記録は
         # プロセスの中に残るので、同じプロセスで巻を切り替えると前の巻の値が混ざる
         def run_all_volumes
+          return refuse_all_with_reserved_chapter if ChapterNames.reserved_chapters.any?
+
           volumes = Build::Volumes.list
           # VOLUMES はあるが読める巻が一つも無い本は、書き方を案内して止める（VOLUMES の無い本はここへ来ない）
           Build::Volumes.find!(Build::Volumes::ALL) if volumes.empty?
@@ -299,6 +298,27 @@ module VivlioStarter
           0
         rescue Build::Volumes::SelectionError => e
           Common.log_error(e.message, detail: e.detail)
+          1
+        end
+
+        # 巻の無い本の vs build all（改善案 #230）。all の章（手で改名した原稿や vs import で取り込んだ原稿）があれば、
+        # 章の指定としてその章だけを組み、本全体と取り違えないよう一行添える。無ければ、引数を付けない vs build と同じく
+        # 本全体を組む
+        def read_all_in_book_without_volumes!
+          chapter = ChapterNames.reserved_chapters.first
+          if chapter
+            Common.log_always("💡 #{chapter} の章だけを組みます（本全体は vs build で組みます）")
+          else
+            Common.log_info('巻の無い本なので、本全体を組みます')
+            self.targets = []
+          end
+        end
+
+        # 分冊の本の vs build all に all の章があれば、全巻とその章のどちらを指すか決められないので止める（改善案 #230）
+        def refuse_all_with_reserved_chapter
+          Common.log_error('all という名前の章があるので、vs build all が全巻とその章のどちらを指すか決められません',
+                           detail: [*ChapterNames.reserved_chapter_lines,
+                                    '章の名前を変えると、vs build all で全巻を組めます。'])
           1
         end
 
