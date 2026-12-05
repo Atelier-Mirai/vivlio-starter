@@ -28,9 +28,10 @@ module VivlioStarter
     # @!attribute whole_toc             全巻目次を載せる巻である（分冊）
     # @!attribute frontispiece          章扉の扉絵（テーマの組み込みの機能。theme-contract-spec.md §3.4）
     # @!attribute ornament              節見出しの節絵（同）
+    # @!attribute bookbinding           製本の方式（output.print_pdf.binding。:perfect・:saddle・nil。cover-spread-spec.md §2.1）
     BuildFeatures = Data.define(:index, :techbook_post_process, :web_novel,
                                 :print_full_bleed, :pdf_cover, :epub_cover, :whole_toc,
-                                :frontispiece, :ornament)
+                                :frontispiece, :ornament, :bookbinding)
 
     # 出力先・軸・機能の組。段の表の条件の列が読む、ただ一つの材料
     BuildPlan = Data.define(:targets, :traits, :features) do
@@ -53,7 +54,8 @@ module VivlioStarter
               epub_cover: Common.epub_embed?,
               whole_toc: Build::WholeTocGenerator.needed?,
               frontispiece: Theme::Features.active?(:frontispiece, config),
-              ornament: Theme::Features.active?(:ornament, config)
+              ornament: Theme::Features.active?(:ornament, config),
+              bookbinding: Common.bookbinding
             ))
       end
 

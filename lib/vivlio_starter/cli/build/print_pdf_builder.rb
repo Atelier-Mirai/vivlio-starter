@@ -6,6 +6,7 @@ require_relative 'vivliostyle_config_writer'
 require_relative 'crop_marks_overlay'
 require_relative 'print_geometry'
 require_relative 'destination_names'
+require_relative 'plan'
 
 module VivlioStarter
   module CLI
@@ -234,6 +235,8 @@ module VivlioStarter
 
           # 奥付が偶数ページ（左ページ）に来るよう空白ページ挿入判定
           existing = Build::PdfMerger.insert_blank_page_before_colophon(existing)
+          # 製本の方式（無線綴じ・中綴じ）の倍数へそろえる。くるみ表紙の背幅はそろえた後のページ数で求める
+          existing = Build::PdfMerger.pad_for_bookbinding(existing, BuildPlan.current.features.bookbinding)
           base = Build::PdfMerger.base_pdf_for(existing)
 
           if Build::PdfMerger.merge_pdfs_with_qpdf!(existing, output: output_print_pdf, base_pdf: base)

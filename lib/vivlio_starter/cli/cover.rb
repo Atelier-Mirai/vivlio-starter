@@ -8,6 +8,7 @@ require_relative 'build/crop_marks_overlay'
 require_relative 'build/nombre_stamper'
 require_relative 'build/print_geometry'
 require_relative 'cover/svg_cover'
+require_relative 'cover/spine'
 
 module VivlioStarter
   module CLI

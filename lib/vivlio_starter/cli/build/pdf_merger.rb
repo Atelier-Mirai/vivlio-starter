@@ -234,6 +234,48 @@ module VivlioStarter
           end
         end
 
+        # 製本の方式の倍数（無線綴じは偶数・中綴じは 4 の倍数）へ、白紙のページを足してそろえる
+        # （cover-spread-spec.md §4.7）。入稿用の本文だけに使い、閲覧用の PDF には足さない。
+        #
+        # 足す場所は奥付の前（無ければ最後）。奥付を最後のページに保つためで、奥付は
+        # insert_blank_page_before_colophon が偶数ページに置いた後なので、足すのは 0 か 2 枚になり、
+        # 奥付の左右は変わらない。白紙は原稿（Markdown）で書けないので、著者に直させずに vs が足す。
+        #
+        # @param segments [Array<Segment>] 入稿用の本文の区間（存在確認済み）
+        # @param bookbinding [Symbol, nil] :perfect・:saddle・nil（そろえない）
+        # @return [Array<Segment>]
+        def pad_for_bookbinding(segments, bookbinding)
+          return segments unless bookbinding
+
+          # 数えられない区間があると合計が狂い、そろえたつもりで奇数の本を入稿してしまう
+          if segments.any? { it.pages.to_i <= 0 }
+            Common.log_warn('[print pdf] 入稿用の本文のページ数を数えられなかったので、製本の方式に合わせたページのそろえを行いませんでした',
+                            detail: '→ vs build をもう一度実行してください')
+            return segments
+          end
+
+          total = segments.sum(&:pages)
+          added = CoverCommands::Spine.blank_pages_needed(total, bookbinding)
+          padded = added.zero? ? segments : insert_blanks(segments, added)
+          report_bookbinding_pages(added, total + added, bookbinding)
+          padded
+        end
+
+        # 白紙を奥付の前（無ければ最後）へ added 枚。同じ 1 ページの PDF を区間として繰り返す
+        def insert_blanks(segments, added)
+          blank = Build::Utilities.ensure_blank_page_pdf(File.join(Common::BUILD_PDF_DIR, '_blank_for_bookbinding.pdf'))
+          at = segments.index { it.role == :colophon } || segments.size
+          blanks = Array.new(added) { Segment.new(role: :blank, path: blank, range: '1-z', pages: 1) }
+          segments.dup.insert(at, *blanks)
+        end
+
+        def report_bookbinding_pages(added, total, bookbinding)
+          Common.log_always("💡 #{CoverCommands::Spine.padding_notice(added, total, bookbinding)}") if added.positive?
+
+          message, detail = CoverCommands::Spine.too_few_pages_warning(total, bookbinding)
+          Common.log_warn(message, detail:) if message
+        end
+
         # 値の正規化と不正値の警告は BookSettingsCss が唯一の実装。ここは判定だけ借りる。
         def chapter_pagebreak_any?
           return false unless Common.configured?

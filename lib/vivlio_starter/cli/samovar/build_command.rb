@@ -87,6 +87,7 @@ module VivlioStarter
           Guards::Guard.run!(
             Guards::ProjectRootCheck.new,
             Guards::TraitCombinationCheck.new,
+            Guards::BookbindingCheck.new,
             Guards::CatalogFileCheck.new,
             Guards::CatalogEntriesCheck.new,
             Guards::ChapterFileNameCheck.new,

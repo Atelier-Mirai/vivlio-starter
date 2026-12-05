@@ -1356,6 +1356,17 @@ module VivlioStarter
       # 塗り足しを復元できないため、入稿用 PDF を個別レンダリングする（既定 false = 導出）。
       def print_pdf_full_bleed? = truthy?(CONFIG&.output&.print_pdf&.full_bleed)
 
+      # 製本の方式（output.print_pdf.binding）として書ける値（cover-spread-spec.md §2.1）
+      BOOKBINDINGS = %i[perfect saddle].freeze
+
+      # 製本の方式。:perfect（無線綴じ）・:saddle（中綴じ）・nil（書いていない）。
+      # 綴じの向き（traits.binding の左綴じ・右綴じ）と紛れないよう、コードでは bookbinding と呼ぶ。
+      # 知らない値は nil として読み、Guards::BookbindingCheck が 🔴 で示す
+      def bookbinding
+        raw = CONFIG&.dig(:output, :print_pdf, :binding).to_s.strip.downcase
+        BOOKBINDINGS.find { it.to_s == raw }
+      end
+
       # 節見出し（h2）が CSS で自動改ページするか（page.section_pagebreak）。
       # truthy? を使えないのは**既定が true** だからで、未設定は「改ページする」に倒す。
       # 二重改ページの正規化（PostProcessCommands::PageBreakNormalizer）と、原稿の

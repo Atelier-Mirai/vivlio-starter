@@ -107,6 +107,12 @@ module VivlioStarter
       %i[output print_pdf full_bleed]                 => Spec[default: false],
       %i[output print_pdf cover_bleed]                => Spec[default: "scale"],
       %i[output print_pdf icc_profile]                => Spec[default: nil],
+      # 製本の方式と背幅（cover-spread-spec.md §2.1）。書かなければ今のまま（そろえず、表と裏を別々に）
+      %i[output print_pdf binding]                    => Spec[default: nil],
+      %i[output print_pdf spine width]                => Spec[default: nil],
+      %i[output print_pdf spine pages]                => Spec[default: nil],
+      %i[output print_pdf spine paper]                => Spec[default: nil],
+      %i[output print_pdf spine cover_paper]          => Spec[default: "0.23mm"],
       %i[output epub embed]                           => Spec[default: true],
       %i[output kindle embed]                         => Spec[default: false],
 

@@ -212,6 +212,16 @@ output:
     icc_profile: # CMYK 変換用の ICC プロファイルのパス
                  # 空なら press-ready 同梱の Japan Color 2001 Coated
                  # 例: icc_profile: /path/to/JapanColor2001Coated.icc
+    binding: # 製本の方式（印刷所へ申し込む綴じ方）
+             # perfect: 無線綴じ。偶数ページにそろえ、裏表紙・背・表紙を 1 枚にした「くるみ表紙」を作る
+             # saddle:  中綴じ。4 の倍数ページにそろえ、背の無い 1 枚の表紙を作る
+             # 空なら、ページ数はそろえず、表紙と裏表紙を別々に作る
+    spine: # 背幅（binding: perfect のとき）。何も書かなければ、上質紙 70〜110kg の目安を示す
+      width: # 印刷所の背幅の計算で出した値（例: 5.3mm）。書けば下の paper より優先する
+      pages: # その計算に入れたページ数（表紙込み）。今のページ数と違えば知らせる
+      paper: # 本文の紙 1 枚の厚さ（例: 0.095mm。印刷所の用紙の表の 95μ なら 0.095mm）
+             # 日光企画の係数（1 ページあたり）は紙 1 枚の半分なので、width を使ってください
+      cover_paper: 0.23mm # 表紙の紙の厚さ（paper で計算するときに足す）
 
   # ------- EPUB設定（楽天Kobo / Apple Books 向けクリーン EPUB） -------
   epub:
