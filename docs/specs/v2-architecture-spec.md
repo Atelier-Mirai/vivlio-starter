@@ -213,7 +213,7 @@ end
 | `generate epub` | epub | 変えない | 中身は `OutputTarget` ごとの流れになる（§4） |
 | **`build page spreads`**（新） | shared | `traits.fixed?` | 絵本のページの HTML を作る（§3.5）。`preprocess sections`・`convert sections html`・後処理に替わる |
 | 前付（本扉・権利ページ）の生成・回転した表の画像 | — | `!traits.fixed?` | 固定レイアウトの本で載らない段の一覧は `picture-book-spec.md` §6。`index scan and build`・`backlink dedup` は上の行の `features.index` のまま（固定レイアウトでは索引を作らない。§2.5）。`prepare theme images`・`check chapter leads` は、`picture-book` が `features:` を持たないので上の行の条件で載らない |
-| **`build cover spread`**（新） | pdf | 表紙の形のキーが「くるみ」（`cover-spread-spec.md`） | `traits.binding` とページ数から背幅を求める。結合の後に走る |
+| **`build cover spread`**（新） | pdf | `output.print_pdf.binding`（製本の方式）を書いた本（`cover-spread-spec.md` §2.1） | `traits.binding`（綴じの向き）とページ数から背幅を求める。入稿用の本文の結合の後に走る |
 
 縦書きで増える処理（縦中横の自動判定など）は、段を足さずに L3 の後処理の中の一段として入れる（§7.1）。
 
