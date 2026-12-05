@@ -802,3 +802,12 @@ S4 に入る前に、§3.2 の決まりで基準を作り直した。置き場�
 - 完了の条件: 小説の雛形の写しで、実物の `theme-bunko` を取り込んで `pdf`・`print_pdf`・`epub` が組めた。`kindle` は 🔴 で止まる。
 - 比べ: 変えたのは縦書きの経路の 1 行（`base/vertical.css` の `--_writing-mode`）だけなので、N1 だけを組んだ。PDF・印刷用 PDF の差 0、EPUB は 4 ファイルに 1 行ずつ（説明のつく差）、Kindle の計算値の差 0。
 - 了承: 著者に見える名前と文面（`vs theme:add @vivliostyle/theme-bunko`・`vivliostyle-bunko`・取り込みの表示・🟡 を件数の 1 行にする扱い）と bunko の紙面（目次が 2 ページ）を、2026-12-04 にユーザーが了承した。`theme-contract-spec.md` を archives へ移した。
+
+### 8.22 S8b 背表紙とくるみ表紙（2026-12-05〜06）
+
+記録は `cover-spread-spec.md` §8.1〜§8.4。製本の方式のキー `output.print_pdf.binding: perfect | saddle` を 2026-12-05 にユーザーが決めた（倍数のキーでなく方式のキー）。
+
+- 作ったもの: 背幅の計算と目安（S8b-1）・型紙（S8b-2）・1 枚の表紙と段 `build cover spread`（S8b-3）・分冊の巻の `spine:`（S8b-4）。
+- 完了の条件: 技術書（左綴じ）と小説（右綴じ）の写しで無線綴じと中綴じの表紙を組み、寸法と背の字の位置を数で見た。ねこのしっぽの PSD（B5・A5 の背幅 6mm と中綴じ）と日光企画のトンボに、vs の型紙とくるみ表紙の寸法・背の折り目が 0.1mm 以内で合う。
+- 比べ: 基準 r5 の 6 冊を組み、違いは `@today` の日付と S7b の `--_writing-mode` の 1 行だけ（`binding` を書かない本は出力が変わらない）。
+- 了承: `cover-spread-spec.md` §6 の 1〜12（キー・名前・既定値・文面・背の記法・巻の `spine:`）を、2026-12-05〜06 にユーザーが了承した。`cover-spread-spec.md` を archives へ移した。
