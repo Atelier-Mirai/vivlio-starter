@@ -126,6 +126,20 @@ module VivlioStarter
         end
       end
 
+      # 変更先の名前に all は使えない（改善案 #230）
+      def test_rename_refuses_the_reserved_slug_all
+        within_temp_dir do
+          executor = build_rename_executor
+          setup_single_chapter_fixture('31-beta')
+
+          out, = capture_io { assert_raises(SystemExit) { executor.call('31-beta', '31-all') } }
+
+          assert File.exist?(File.join(Common::CONTENTS_DIR, '31-beta.md'))
+          assert_includes out, 'スラッグ all は、本全体を組む vs build all と見分けられません'
+          assert_includes out, '→ vs rename 31-beta 31-all-chapters'
+        end
+      end
+
       # 変更先の名前が決まりの外（点を含む）なら止め、直した名前のコマンドを示す
       def test_rename_refuses_a_name_outside_the_rule
         within_temp_dir do

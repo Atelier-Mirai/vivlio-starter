@@ -288,18 +288,19 @@ module VivlioStarter
       end
 
       # 番号か名前を別の章が使っているとき（§4.1）。番号だけなら同じ区分の空いている番号を、名前だけなら
-      # その章を読み直すコマンドと別の名前を示す
+      # その章を読み直すコマンドと別の名前を示す。使えないスラッグ（all）なら、使える名前を示す
       def conflict_message(basename, problems, taken)
         number = CLI::ChapterNames.number_of(basename)
         slug = CLI::ChapterNames.slug_of(basename)
         others = taken - [basename]
         number_owner = others.find { CLI::ChapterNames.number_of(it) == number }
         slug_owner = others.find { CLI::ChapterNames.slug_of(it) == slug }
-        free = free_number_for(number, taken) if number_owner && !slug_owner
+        reserved = CLI::ChapterNames.reserved_slug?(slug)
+        free = free_number_for(number, taken) if number_owner && !slug_owner && !reserved
 
         hints = if free
                   ["→ 空いている#{section_name(number)}の番号: #{free}", "→ #{retyped(chapter: "#{free}-#{slug}")}"]
-                elsif slug_owner && !number_owner
+                elsif slug_owner && !number_owner && !reserved
                   ["→ その章を読み直すなら: #{retyped(chapter: slug_owner, force: markdown_exists?(slug_owner))}",
                    "→ 別の章として読むなら: #{retyped(chapter: "#{number}-#{CLI::ChapterNames.free_slug(slug, taken)}")}"]
                 else

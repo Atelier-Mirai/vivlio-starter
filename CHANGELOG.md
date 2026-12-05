@@ -18,6 +18,12 @@
 - 表紙のテーマ名にハイフンを使えるようにした（`cover: my-floral`）。
 ```
 
+## [Unreleased]
+
+### Fixed
+- 分冊でない本の `vs build all` が「指定した章が見つかりません」で止まっていたのを直した。引数を付けない `vs build` と同じく、本全体を組む。
+- `vs create`・`vs rename`・`vs pdf:read` で、章のスラッグに `all` を使えないようにした。`vs build all` と見分けられないため、代わりに `all-chapters` などを勧める。
+
 ## [1.1.1] - 2026-12-04
 
 ### Added

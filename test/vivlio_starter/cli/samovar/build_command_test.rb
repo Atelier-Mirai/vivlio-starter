@@ -301,7 +301,49 @@ module VivlioStarter
           end
         end
 
+        # --- 巻の無い本の vs build all（改善案 #230） ---
+
+        # 巻の無い本の all は、引数を付けない vs build と同じく本全体を組む。all という名前の章があっても、その章だけにしない
+        def test_should_build_the_whole_book_with_all_in_a_book_without_volumes
+          with_single_volume_project do
+            pipelines = []
+            with_pipeline_stub(pipelines) do
+              command = BuildCommand.new(%w[ALL])
+              capture_io { suppress_build_outputs(command) { assert_equal 0, command.call } }
+            end
+
+            assert_equal :full, pipelines.last.mode
+            assert_equal %w[11-intro 12-all], pipelines.last.entries_param.map(&:basename)
+          end
+        end
+
+        # all を章と並べたときは、これまでどおり章の指定として読む
+        def test_should_read_all_with_other_targets_as_a_chapter_in_a_book_without_volumes
+          with_single_volume_project do
+            pipelines = []
+            with_pipeline_stub(pipelines) do
+              command = BuildCommand.new(%w[11 all])
+              capture_io { suppress_build_outputs(command) { assert_equal 0, command.call } }
+            end
+
+            assert_equal :single, pipelines.last.mode
+            assert_equal %w[11-intro 12-all], pipelines.last.entries_param.map(&:basename)
+          end
+        end
+
         private
+
+        def with_single_volume_project
+          Dir.mktmpdir do |dir|
+            Dir.chdir(dir) do
+              FileUtils.mkdir_p(%w[config contents])
+              File.write('config/book.yml', "book:\n  main_title: 'test'\n")
+              File.write('config/catalog.yml', "CHAPTERS:\n  - 11-intro\n  - 12-all\n")
+              %w[11-intro 12-all].each { File.write("contents/#{it}.md", "# #{it}\n") }
+              yield
+            end
+          end
+        end
 
         def with_volume_project
           Dir.mktmpdir do |dir|

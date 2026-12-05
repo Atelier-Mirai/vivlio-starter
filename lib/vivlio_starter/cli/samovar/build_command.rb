@@ -43,7 +43,7 @@ module VivlioStarter
       class BuildCommand < VsCommand
         self.description = '書籍全体または指定章をビルドします'
 
-        many :targets, 'ビルド対象（章番号 / 範囲 / ベース名 / 単一の .md ファイル / 分冊の巻の id / all で全巻）', default: []
+        many :targets, 'ビルド対象（章番号 / 範囲 / ベース名 / 単一の .md ファイル / 分冊の巻の id / all で本全体（分冊の本は全巻））', default: []
 
         options do
           option '--theme <color>', 'テーマカラー（.md 直接指定時のみ有効）', key: :theme
@@ -78,6 +78,12 @@ module VivlioStarter
           volume_token = Build::Volumes.token_in(targets)
           self.targets = [] if volume_token
           return run_all_volumes if volume_token == Build::Volumes::ALL
+
+          # 巻の無い本の all は、引数を付けない vs build と同じく本全体を組む（改善案 #230）
+          if Build::Volumes.all_token?(targets)
+            Common.log_info('巻の無い本なので、本全体を組みます')
+            self.targets = []
+          end
 
           volume = volume_token && Build::Volumes.find!(volume_token)
 
@@ -275,7 +281,8 @@ module VivlioStarter
         # プロセスの中に残るので、同じプロセスで巻を切り替えると前の巻の値が混ざる
         def run_all_volumes
           volumes = Build::Volumes.list
-          Build::Volumes.find!(Build::Volumes::ALL) if volumes.empty? # 巻の無い本は書き方を案内して止める
+          # VOLUMES はあるが読める巻が一つも無い本は、書き方を案内して止める（VOLUMES の無い本はここへ来ない）
+          Build::Volumes.find!(Build::Volumes::ALL) if volumes.empty?
           volumes.each do |volume|
             Common.log_action("== #{volume.name}（#{volume.id}）を組みます（#{volume.index + 1}/#{volumes.size}）")
             # 雛形の知らせは巻ごとでなく、全巻を組み終えた後に 1 回だけ出す

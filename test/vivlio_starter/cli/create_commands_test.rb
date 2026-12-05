@@ -147,6 +147,20 @@ module VivlioStarter
         end
       end
 
+      # all は vs build all（本全体を組む）と見分けられないので、章を作らずに止め、別の名前を勧める（改善案 #230）
+      def test_should_refuse_the_reserved_slug_all
+        within_temp_dir do
+          out, = capture_io do
+            assert_raises(SystemExit) { CreateCommands.execute_create(%w[all]) }
+          end
+
+          assert_empty Dir.glob(File.join(Common::CONTENTS_DIR, '*-all.md'))
+          refute_includes File.read('config/catalog.yml'), '-all'
+          assert_includes out, 'スラッグ all は、本全体を組む vs build all と見分けられません'
+          assert_match(/vs create \d{2}-all-chapters/, out)
+        end
+      end
+
       # 大文字と `_` は整えて作る（ビルド前の検査が止める形の章を作らない）
       def test_should_normalize_capitals_and_underscores
         within_temp_dir do

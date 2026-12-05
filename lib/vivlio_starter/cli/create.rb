@@ -81,7 +81,7 @@ module VivlioStarter
         #    vs build 97・vs build sample・章のラベル ID（@ch-sample）がどちらを指すか決められない
         conflicts = name_conflicts(entries)
         if conflicts.any?
-          Common.log_error('エラー: 以下の章は、番号かスラッグが既に使われています:')
+          Common.log_error('エラー: 以下の章は、この番号かスラッグでは作れません:')
           conflicts.each { Common.log_error("  - #{it}") }
           exit 1
         end
