@@ -180,6 +180,36 @@ module VivlioStarter
         end
       end
 
+      # --- Acrobat で字が抜ける字の組を抱いた作り置きの図を消す（改善案 #227） ---
+      # 置くのは、技術書典の審査で否承認になった本のキャッシュにあった SVG そのもの
+      STALE_MATH_SVG = File.expand_path('../fixtures/maxp/stale-math-6649a79a.svg', __dir__)
+
+      def test_should_remove_cached_figures_with_a_broken_subset
+        within_project do |scaffold|
+          write_lock
+          write('.cache/vs/math', '6649a79a47f2ded7.svg', File.read(STALE_MATH_SVG))
+          write('.cache/vs/math', 'plain.svg', '<svg xmlns="http://www.w3.org/2000/svg"/>')
+
+          out, = capture_io { run_upgrade(scaffold, yes: true) }
+
+          refute File.exist?('.cache/vs/math/6649a79a47f2ded7.svg')
+          assert File.exist?('.cache/vs/math/plain.svg'), '書体を抱かない図は残す'
+          assert_includes out, '✅ Acrobat で字が抜ける書体を抱いた作り置きの図 1 個を消しました。次の vs build で作り直します'
+        end
+      end
+
+      def test_should_not_remove_cached_figures_on_dry_run
+        within_project do |scaffold|
+          write_lock
+          write('.cache/vs/math', '6649a79a47f2ded7.svg', File.read(STALE_MATH_SVG))
+
+          out, = capture_io { run_upgrade(scaffold, dry_run: true) }
+
+          assert File.exist?('.cache/vs/math/6649a79a47f2ded7.svg')
+          assert_includes out, '📣 Acrobat で字が抜ける書体を抱いた作り置きの図 1 個を消します。--dry-run のため消しません。'
+        end
+      end
+
       # --- 競合: n でスキップ → 現物は無傷・退避されず・lock は旧ハッシュのまま ---
       def test_should_skip_conflict_and_keep_old_lock_hash_when_user_declines
         within_project do |scaffold|

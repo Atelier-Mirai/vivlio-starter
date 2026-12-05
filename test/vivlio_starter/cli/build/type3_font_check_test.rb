@@ -14,6 +14,7 @@
 # ================================================================
 
 require_relative '../../../test_helper'
+require 'open3'
 require 'prawn'
 require 'tmpdir'
 
@@ -54,6 +55,27 @@ class TestType3FontCheck < Minitest::Test
 
       assert_equal [2, 3], Type3FontCheck.scan(packed).map(&:page)
       assert_equal before, File.binread(packed), '調べるだけで PDF を書き直さない'
+    end
+  end
+
+  # qpdf が警告付きで読める PDF（終了コード 3）も調べる。構造の JSON もページの抜き出しも、
+  # 3 のとき出力はできている。失敗とみなすと、少し傷のある PDF の Type 3 を調べずに通す
+  def test_should_scan_a_pdf_that_qpdf_reads_with_warnings
+    Dir.mktmpdir do |dir|
+      pdf = write_type3_pdf(File.join(dir, 'book.pdf'))
+      body = File.binread(pdf)
+      # Type 3 のある 2 ページ目の中身のストリームの長さを、桁数を変えずに書き誤る（ほかの位置はずれない）。
+      # 2 ページ目に傷があるので、構造の JSON に加えて、ページの抜き出しも 3 を返す
+      File.binwrite(pdf, body.sub(%r{/Length (\d\d) (>>\nstream\nBT /F1 12 Tf ET q)}) { "/Length #{Regexp.last_match(1).to_i - 4} #{Regexp.last_match(2)}" })
+      _out, _err, status = Open3.capture3('qpdf', '--check', pdf)
+      assert_equal 3, status.exitstatus, '前提: qpdf が警告を出す PDF'
+      _out, _err, status = Open3.capture3('qpdf', '--empty', '--pages', pdf, '2,3', '--', File.join(dir, 'pages.pdf'))
+      assert_equal 3, status.exitstatus, '前提: ページの抜き出しも警告を出す'
+
+      findings = Type3FontCheck.scan(pdf)
+
+      assert_equal [2, 3], findings.map(&:page)
+      assert_equal '≒', findings[0].text, '警告付きでもページを抜き出し、字を読む'
     end
   end
 

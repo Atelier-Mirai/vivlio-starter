@@ -26,6 +26,30 @@ module VivlioStarter
 
       def valid?(basename) = basename.to_s.match?(VALID_BASENAME)
 
+      # 章のスラッグに使えない語。`vs build all`（本全体を組む。分冊の本では全巻）と、その名前の章を指す
+      # `vs build all` を見分けられないため（改善案 #230）。巻の id に使えない Build::Volumes::ALL と同じ語
+      RESERVED_SLUGS = %w[all].freeze
+
+      # 使えない語の代わりに勧めるスラッグの後ろに足す語（「all」→「all-chapters」）
+      RESERVED_SLUG_SUFFIX = '-chapters'
+
+      def reserved_slug?(slug) = RESERVED_SLUGS.include?(slug.to_s.downcase)
+
+      # 使えないスラッグを持つ今ある章（手で改名した原稿や vs import で取り込んだ原稿）
+      # @return [Array<String>] basename
+      def reserved_chapters = existing_basenames.select { reserved_slug?(slug_of(it)) }
+
+      # 使えないスラッグを持つ章ごとに、改名を勧める行（「- contents/13-all.md」と「→ vs rename 13-all 13-all-chapters」）
+      # @return [Array<String>]
+      def reserved_chapter_lines
+        taken = existing_basenames
+        reserved_chapters.flat_map do |basename|
+          suggested = suggestion(basename, taken)
+          taken << suggested if suggested
+          ["- contents/#{basename}.md", *(suggested && "  → #{rename_command(basename, suggested)}")]
+        end
+      end
+
       # 著者が打った章の名前を決まりの形に整える（「5-Intro_Guide」→「05-intro-guide」）。
       # 整えるのは番号の 0 埋め・大文字・`_` だけで、点・空白・日本語を含む名前は整えずに nil を返す（§2.2）
       # @return [String, nil]
@@ -51,7 +75,7 @@ module VivlioStarter
       # 小文字にした名前（「sample」）。番号だけの章（「15」）は nil
       def slug_of(basename) = basename[/\A\d+[-_](.+)\z/, 1]&.downcase
 
-      # basename と重なる今ある章を、理由の文にして返す。
+      # basename と重なる今ある章を、理由の文にして返す。使えないスラッグ（RESERVED_SLUGS）も理由に挙げる。
       # 名前を変えるときは、変える元の章を except に渡す。変えない部分（番号だけ変えるときの名前など）は見ない。
       # 既にある重なりを解くための `vs rename 97-sample 97-sample-2` を、番号 97 の重なりで止めないため
       # @return [Array<String>] 「97 番は 97-sample が使っています」の形
@@ -61,8 +85,10 @@ module VivlioStarter
         slug = slug_of(basename)
         number_owner = others.find { number_of(it) == number } if number && number != (except && number_of(except))
         slug_owner = others.find { slug_of(it) == slug } if slug && slug != (except && slug_of(except))
+        reserved = slug if reserved_slug?(slug) && slug != (except && slug_of(except))
         [number_owner && "#{number} 番は #{number_owner} が使っています",
-         slug_owner && "スラッグ #{slug} は #{slug_owner} が使っています"].compact
+         slug_owner && "スラッグ #{slug} は #{slug_owner} が使っています",
+         reserved && "スラッグ #{slug} は、本全体を組む vs build #{slug} と見分けられません"].compact
       end
 
       # basename を、決まりの形に直し、今ある章と重ならないようにした例。
@@ -77,6 +103,7 @@ module VivlioStarter
         if number.nil? || (!keep_number && others.any? { number_of(it) == number })
           number = free_number(number || '01', others)
         end
+        slug = "#{slug}#{RESERVED_SLUG_SUFFIX}" if slug && !keep_slug && reserved_slug?(slug)
         slug = free_slug(slug, others) if slug && !keep_slug && others.any? { slug_of(it) == slug }
         number && [number, slug].compact.join('-')
       end

@@ -304,15 +304,90 @@ module VivlioStarter
           end
         end
 
-private
+        # --- vs build all と all という名前の章（改善案 #230） ---
 
-# S6-3 から、vs build の入口の検査は、book.yml の theme.name（既定 standard）のテーマが
-# 本の themes/ にあることを求める。最小の本にも、リポジトリの standard を置く
-def copy_standard_theme
-  FileUtils.cp_r(File.expand_path('../../../../themes', __dir__), '.')
-end
+        # 巻の無い本の all は、all の章が無ければ、引数を付けない vs build と同じく本全体を組む
+        def test_should_build_the_whole_book_with_all_in_a_book_without_volumes
+          with_single_volume_project(%w[11-intro 12-basics]) do
+            pipelines = []
+            with_pipeline_stub(pipelines) do
+              command = BuildCommand.new(%w[ALL])
+              capture_io { suppress_build_outputs(command) { assert_equal 0, command.call } }
+            end
 
-def with_volume_project
+            assert_equal :full, pipelines.last.mode
+            assert_equal %w[11-intro 12-basics], pipelines.last.entries_param.map(&:basename)
+          end
+        end
+
+        # all の章があれば、巻の無い本の all はその章だけを組み、本全体ではないことを一行添える
+        def test_should_build_only_the_all_chapter_in_a_book_without_volumes
+          with_single_volume_project(%w[11-intro 12-all]) do
+            pipelines = []
+            out = nil
+            with_pipeline_stub(pipelines) do
+              command = BuildCommand.new(%w[all])
+              out, = capture_io { suppress_build_outputs(command) { assert_equal 0, command.call } }
+            end
+
+            assert_equal :single, pipelines.last.mode
+            assert_equal %w[12-all], pipelines.last.entries_param.map(&:basename)
+            assert_includes out, '💡 12-all の章だけを組みます（本全体は vs build で組みます）'
+          end
+        end
+
+        # all を章と並べたときは、これまでどおり章の指定として読む
+        def test_should_read_all_with_other_targets_as_a_chapter_in_a_book_without_volumes
+          with_single_volume_project(%w[11-intro 12-all]) do
+            pipelines = []
+            with_pipeline_stub(pipelines) do
+              command = BuildCommand.new(%w[11 all])
+              capture_io { suppress_build_outputs(command) { assert_equal 0, command.call } }
+            end
+
+            assert_equal :single, pipelines.last.mode
+            assert_equal %w[11-intro 12-all], pipelines.last.entries_param.map(&:basename)
+          end
+        end
+
+        # 分冊の本では、all の章があると全巻とその章のどちらか決められないので、組まずに止めて改名を勧める
+        def test_should_stop_all_volumes_when_a_chapter_is_named_all
+          with_volume_project do
+            File.write('contents/12-all.md', "# all\n")
+            File.write('config/catalog.yml', File.read('config/catalog.yml').sub("      - 11-one\n", "      - 11-one\n      - 12-all\n"))
+
+            command = BuildCommand.new(%w[all])
+            out, err = command.stub(:system, ->(*) { flunk "巻を組み始めてはいけない" }) do
+              capture_io { assert_equal 1, command.call }
+            end
+
+            assert_includes out + err, '🔴 all という名前の章があるので、vs build all が全巻とその章のどちらを指すか決められません'
+            assert_includes out + err, '→ vs rename 12-all 12-all-chapters'
+          end
+        end
+
+        private
+
+        # S6-3 から、vs build の入口の検査は、book.yml の theme.name（既定 standard）のテーマが
+        # 本の themes/ にあることを求める。最小の本にも、リポジトリの standard を置く
+        def copy_standard_theme
+          FileUtils.cp_r(File.expand_path('../../../../themes', __dir__), '.')
+        end
+
+        def with_single_volume_project(basenames)
+          Dir.mktmpdir do |dir|
+            Dir.chdir(dir) do
+              FileUtils.mkdir_p(%w[config contents])
+              File.write('config/book.yml', "book:\n  main_title: 'test'\n")
+              copy_standard_theme
+              File.write('config/catalog.yml', "CHAPTERS:\n#{basenames.map { "  - #{it}\n" }.join}")
+              basenames.each { File.write("contents/#{it}.md", "# #{it}\n") }
+              yield
+            end
+          end
+        end
+
+        def with_volume_project
           Dir.mktmpdir do |dir|
             Dir.chdir(dir) do
               FileUtils.mkdir_p(%w[config contents])

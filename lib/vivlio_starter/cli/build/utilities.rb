@@ -129,6 +129,35 @@ module VivlioStarter
           VivlioStarter::Pdf.provider.ensure_blank_page_pdf(path, w_pt, h_pt)
         end
 
+        # 塗り足しごと組んだ入稿用 PDF に差し込む白紙（改善案 #232）。like の 1 ページ目と同じ大きさで、
+        # トンボ（CropMarksOverlay）と仕上がり線（TrimBox・BleedBox）を、導出の経路と同じ作り方で持たせる。
+        # 大きさは book.yml から計算し直さず、組んだページから取る（Chrome の出力の端数と合わせるため）。
+        # 仕上がり線は、トンボを重ねた後に書く（先に書くと qpdf --overlay がトンボを縮めて重ねる）。
+        # 作れなければ nil（呼び出し側は白紙を足さない）
+        # @param path [String] 出力先
+        # @param like [String] 大きさを合わせる入稿用 PDF
+        # @return [String, nil]
+        def ensure_print_blank_page_pdf(path, like:, bleed_mm:, crop_offset_mm:)
+          return path if File.exist?(path)
+
+          width_pt, height_pt = Build::CropMarksOverlay.first_page_size(like)
+          return nil unless width_pt
+
+          work = "#{path}.tmp.pdf"
+          FileUtils.rm_f(work)
+          require 'vivlio_starter/cli/pdf/provider'
+          VivlioStarter::Pdf.provider.ensure_blank_page_pdf(work, width_pt, height_pt)
+          made = Build::CropMarksOverlay.apply!(work, bleed_mm:, crop_offset_mm:) &&
+                 Build::PrintGeometry.finalize_boxes!(work, bleed_mm:, crop_offset_mm:)
+          unless made
+            FileUtils.rm_f(work)
+            return nil
+          end
+
+          FileUtils.mv(work, path)
+          path
+        end
+
         # 現在の設定からページサイズ（文字列: mm/pt）を取得
         def page_size_strings_from_config
           result = Common.resolve_page_size(Common::CONFIG.page.to_h)

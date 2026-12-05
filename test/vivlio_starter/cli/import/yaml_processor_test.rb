@@ -37,6 +37,19 @@ module VivlioStarter
           assert_equal "    # - lectures\n", YamlProcessor.convert_catalog_line("    # - lectures.re\n")
         end
 
+        # 番号を付けた原稿の行は、章の名前に書き換える。部の見出し・コメントの行・行末のコメントは残す（改善案 #231）
+        def test_convert_catalog_line_renames_numbered_chapters
+          renames = { 'intro' => '01-intro', 'Intro_Guide' => '02-intro-guide' }
+
+          assert_equal "  - 01-intro\n", YamlProcessor.convert_catalog_line("  - intro.re\n", renames)
+          assert_equal "  - 01-intro # 導入\n", YamlProcessor.convert_catalog_line("  - intro.re # 導入\n", renames)
+          assert_equal "    - 02-intro-guide\n", YamlProcessor.convert_catalog_line("    - Intro_Guide.re\n", renames)
+          assert_equal "  - other\n", YamlProcessor.convert_catalog_line("  - other.re\n", renames)
+          assert_equal "    # - intro\n", YamlProcessor.convert_catalog_line("    # - intro.re\n", renames),
+                       'コメントにした予定の章は取り込まないので、名前を変えない'
+          assert_equal "  - intro:\n", YamlProcessor.convert_catalog_line("  - intro:\n", renames), '部の見出しは章ではない'
+        end
+
         # Tips コメント内のセクション名の例も、そのまま使える形に直す
         def test_convert_catalog_line_renames_sections_inside_comments
           assert_equal "##     CHAPTERS:\n", YamlProcessor.convert_catalog_line("##     CHAPS:\n")

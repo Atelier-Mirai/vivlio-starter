@@ -44,14 +44,18 @@ module VivlioStarter
         # （`.review` のような語を巻き込まないため）
         RE_EXTENSION_PATTERN = /\.re(?![A-Za-z0-9_])/
 
+        # 目次の原稿の行（`  - intro`）。部の見出し（`- 初級編:`）とコメントの行は当たらない
+        CATALOG_ENTRY_PATTERN = /\A(\s*-\s+)([^\s#:'"]+)(?=\s*(?:#.*)?$)/
+
         # Re:VIEW Starter の判型と vivlio-starter の判型プリセットの対応
         PAGE_PRESETS = { 'A5' => 'a5_standard', 'B5' => 'b5_standard' }.freeze
 
         # catalog.yml を変換する
         #
         # @param starter_dir [String] Starter プロジェクトのディレクトリ
+        # @param renames [Hash{String => String}] 番号を付けた原稿の、Re:VIEW の basename => 章の名前（改善案 #231）
         # @return [void]
-        def convert_catalog!(starter_dir)
+        def convert_catalog!(starter_dir, renames: {})
           Common.log_action('[Step 5] catalog.yml を変換します')
 
           starter_catalog = File.join(starter_dir, 'catalog.yml')
@@ -61,7 +65,7 @@ module VivlioStarter
           end
 
           catalog_file = Build::CatalogLoader::CATALOG_FILE
-          converted = File.readlines(starter_catalog, encoding: 'utf-8').map { convert_catalog_line(it) }
+          converted = File.readlines(starter_catalog, encoding: 'utf-8').map { convert_catalog_line(it, renames) }
 
           FileUtils.mkdir_p(File.dirname(catalog_file))
           File.write(catalog_file, converted.join, encoding: 'utf-8')
@@ -75,12 +79,15 @@ module VivlioStarter
         # 行単位で置き換えて並び・部（部タイトル）・コメントを原文のまま残す。
         #
         # @param line [String] Re:VIEW の catalog.yml の 1 行
+        # @param renames [Hash{String => String}] 番号を付けた原稿の、Re:VIEW の basename => 章の名前。
+        #   コメントにした行（予定の章）は原稿を取り込まないので、名前を変えない
         # @return [String] 変換後の 1 行
-        def convert_catalog_line(line)
+        def convert_catalog_line(line, renames = {})
           renamed = line.sub(CATALOG_KEY_PATTERN) do
             "#{Regexp.last_match(1)}#{CATALOG_KEY_MAP.fetch(Regexp.last_match(2))}:"
           end
-          renamed.gsub(RE_EXTENSION_PATTERN, '')
+          renamed = renamed.gsub(RE_EXTENSION_PATTERN, '')
+          renamed.sub(CATALOG_ENTRY_PATTERN) { "#{Regexp.last_match(1)}#{renames.fetch(Regexp.last_match(2), Regexp.last_match(2))}" }
         end
 
         # config.yml / config-starter.yml を book.yml に変換する

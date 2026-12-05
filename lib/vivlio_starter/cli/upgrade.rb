@@ -8,7 +8,8 @@
 #   ① vivlio-starter 本体の gem 更新（新版があれば確認のうえ gem update →
 #      新しい版の vs で自分を再起動して続きを実行）
 #   ② プロジェクトの雛形追従（project-upgrade-command-spec.md）と、仕上げの
-#      Gemfile.lock 追随（lock が古い版を指したままだと bundler 経由の実行が止まる）
+#      Gemfile.lock 追随（lock が古い版を指したままだと bundler 経由の実行が止まる）。
+#      雛形の前に、Acrobat で字が抜ける字の組を抱いた作り置きの図を消す（BrokenSubsetCache・改善案 #227）
 #   ③ 外部ツールの一括更新（DoctorCommands::ToolUpgrader へ委譲）
 #   ①を最初に行うのは、古い gem の雛形で②を済ませると本体更新後にもう一度
 #   upgrade が必要になるため。②を③より先に行うのは、対話（競合確認）を
@@ -58,6 +59,7 @@ require_relative 'scaffold_updates'
 require_relative 'config_keys'
 require_relative 'retired_key_remover'
 require_relative 'book_comment_fixer'
+require_relative 'broken_subset_cache'
 require_relative 'token_resolver'
 require_relative 'index/unified_terms_manager'
 require_relative 'new'
@@ -208,6 +210,7 @@ module VivlioStarter
           return 1 if uncommitted_before_migration?(options)
 
           move_legacy_backups!(options)
+          remove_broken_subset_caches!(options)
           sync = sync_scaffold!(cmd)
           unless sync.aborted
             rename_legacy_tokens!(options)
@@ -366,6 +369,25 @@ module VivlioStarter
           Common.log_warn('Gemfile.lock の更新に失敗しました。手元で bundle update vivlio-starter を実行してください' \
                           '（vs コマンド自体は lock を見ないため、このままでも執筆は続けられます）。')
         end
+      end
+
+      # 作り置きの図のうち、Adobe Acrobat で字が抜ける字の組（maxp が小さい）を抱いたものを消す
+      # （改善案 #227）。1.0.0 までに作った図が残っている本で、次の vs build に作り直させる。
+      #
+      # 確認は求めない（refresh_gemfile_lock! と同じ考え）。消すのは vs が作った作り置きだけで、
+      # 原稿から同じものを作り直せる。雛形の更新を「いいえ」で断っても消す。
+      def remove_broken_subset_caches!(options)
+        broken = BrokenSubsetCache.scan
+        return if broken.empty?
+
+        if options[:dry_run]
+          Common.log_always("📣 Acrobat で字が抜ける書体を抱いた作り置きの図 #{broken.size} 個を消します。--dry-run のため消しません。")
+          return
+        end
+
+        BrokenSubsetCache.remove!(broken)
+        Common.log_result("Acrobat で字が抜ける書体を抱いた作り置きの図 #{broken.size} 個を消しました。" \
+                          '次の vs build で作り直します', status: :success)
       end
 
       # 以前の版が .cache/vs/upgrade-backup/ に残した退避を .vs-backup/upgrade/ へ移す。

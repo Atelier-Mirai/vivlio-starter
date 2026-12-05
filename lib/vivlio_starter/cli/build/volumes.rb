@@ -308,6 +308,10 @@ module VivlioStarter
           token if token == ALL || find(token)
         end
 
+        # 引数が all の 1 語だけか（巻の有無を問わない）。巻の無い本の vs build all は本全体を組む（改善案 #230）
+        # @param arguments [Array<String>]
+        def all_token?(arguments) = arguments.size == 1 && arguments.first.to_s.strip.downcase == ALL
+
         # 巻の指定ならその巻を選んで空を、章の指定ならそのまま返す。all は全巻の原稿を見る既定のまま
         # （preflight・lint・metrics 用。vs build は巻の設定を重ねて組むので、自分で選ぶ）
         # @param arguments [Array<String>]

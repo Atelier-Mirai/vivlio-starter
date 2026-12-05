@@ -6,6 +6,8 @@ require 'yaml'
 require_relative 'common'
 require_relative 'build/catalog_loader'
 require_relative 'build/catalog_updater'
+require_relative 'chapter_names'
+require_relative 'import/chapter_numbering'
 require_relative 'import/image_processor'
 require_relative 'import/yaml_processor'
 require_relative 'import/re_parser'
@@ -74,11 +76,14 @@ module VivlioStarter
 
         cleanup_existing_directories!
         reset_index_dictionaries!
+        number_chapters!
         convert_re_to_md!
         Import::ImageProcessor.convert_to_webp!(@starter_dir)
+        rename_image_dirs!
         copy_source_to_codes!
-        Import::YamlProcessor.convert_catalog!(@starter_dir)
+        Import::YamlProcessor.convert_catalog!(@starter_dir, renames:)
         convert_config_with_cover!
+        warn_reserved_chapter_names
 
         # 実績を添えて既定ログレベルでも報告する（vs build からは呼ばれない独立コマンド）
         chapters = Dir.glob(File.join(Common::CONTENTS_DIR, '*.md')).size
@@ -88,6 +93,16 @@ module VivlioStarter
         Common.log_error("インポート中にエラーが発生しました: #{e.message}")
         Common.log_error(e.backtrace.join("\n")) if ENV['VS_DEBUG']
         1
+      end
+
+      # 取り込んだ章に all という名前の章があれば、改名を勧める（改善案 #230）。
+      # 原稿はそのまま取り込み、改名は原稿・catalog.yml・画像・参照をまとめて直す vs rename に任せる
+      def warn_reserved_chapter_names
+        lines = ChapterNames.reserved_chapter_lines
+        return if lines.empty?
+
+        Common.log_warn('all という名前の章は、vs build all（本全体、分冊の本では全巻を組む指定）と重なります',
+                        detail: lines)
       end
 
       # 取り込み元の検証。
@@ -190,14 +205,47 @@ module VivlioStarter
       end
 
       # catalog.yml に並ぶ原稿の basename（拡張子なし）を出現順に返す
-      def catalog_chapters
-        catalog = YAML.safe_load_file(File.join(@starter_dir, 'catalog.yml'), permitted_classes: [Symbol])
-        return [] unless catalog.is_a?(Hash)
+      def catalog_chapters = catalog_sections.values.flatten
 
-        %w[PREDEF CHAPS APPENDIX POSTDEF].flat_map do |section|
+      # catalog.yml の区分ごとの原稿の basename（拡張子なし。区分も原稿も出現順）
+      # @return [Hash{String => Array<String>}]
+      def catalog_sections
+        catalog = YAML.safe_load_file(File.join(@starter_dir, 'catalog.yml'), permitted_classes: [Symbol])
+        return {} unless catalog.is_a?(Hash)
+
+        %w[PREDEF CHAPS APPENDIX POSTDEF].to_h do |section|
           # 部（`- 初級編:` のあとに章が並ぶ）は Hash として現れる
-          Array(catalog[section]).flat_map { it.is_a?(Hash) ? it.values.flatten : it }
-        end.compact.map { File.basename(it.to_s, '.re') }
+          items = Array(catalog[section]).flat_map { it.is_a?(Hash) ? it.values.flatten : it }
+          [section, items.compact.map { File.basename(it.to_s, '.re') }]
+        end
+      end
+
+      # 番号の無い原稿に、catalog.yml の順で番号を振る（改善案 #231）。原稿・catalog.yml・画像のフォルダの名前に使う。
+      # 章のラベル（@ch-<スラッグ>）はスラッグから作るので、番号を足しても変わらない
+      def number_chapters!
+        @renames = Import::ChapterNumbering.assign(catalog_sections)
+        return if @renames.empty?
+
+        @renames.each { |from, to| Common.log_info("  #{from}.re -> contents/#{to}.md") }
+        example = @renames.first(2).map { |from, to| "#{from} → #{to}" }.join('、')
+        Common.log_always("💡 章の名前 #{@renames.size} 件に、catalog.yml の順で番号を付けました（#{example}" \
+                          "#{'など' if @renames.size > 2}）")
+      end
+
+      # number_chapters! が決めた、名前を変える原稿（Re:VIEW の basename => 章の名前）
+      def renames = @renames || {}
+
+      # 原稿の画像のフォルダ（images/<原稿の名前>/）を、番号を付けた名前へ移す。
+      # Vivlio Starter は原稿の画像を images/<章の名前>/ から探す
+      def rename_image_dirs!
+        renames.each do |from, to|
+          source = File.join('images', from)
+          target = File.join('images', to)
+          next unless File.directory?(source) && !File.exist?(target)
+
+          FileUtils.mv(source, target)
+          Common.log_info("  images/#{from}/ -> images/#{to}/")
+        end
       end
 
       def render_chapter(basename, report)
@@ -297,7 +345,8 @@ module VivlioStarter
 
       def write_chapters!(chapters)
         chapters.each do |chapter|
-          File.write(File.join(Common::CONTENTS_DIR, "#{chapter.basename}.md"), chapter.markdown, encoding: 'utf-8')
+          basename = renames.fetch(chapter.basename, chapter.basename)
+          File.write(File.join(Common::CONTENTS_DIR, "#{basename}.md"), chapter.markdown, encoding: 'utf-8')
         end
       end
 

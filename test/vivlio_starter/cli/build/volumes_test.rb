@@ -603,7 +603,9 @@ module VivlioStarter
 
         def test_should_not_read_a_volume_in_a_book_without_volumes
           with_project(catalog: "CHAPTERS:\n  - 01-intro\n") do
-            assert_nil Volumes.token_in(%w[all]), '巻の無い本の all は章の指定'
+            assert_nil Volumes.token_in(%w[all]), '巻の無い本の all は巻の指定ではない'
+            assert Volumes.all_token?(%w[ALL]), 'vs build は巻の無い本の all を本全体として読む（改善案 #230）'
+            refute Volumes.all_token?(%w[11 all]), 'ほかの引数と並べた all は章の指定'
           end
         end
 

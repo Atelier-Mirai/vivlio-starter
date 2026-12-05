@@ -53,6 +53,19 @@ module VivlioStarter
         assert_equal ['98 番は 98-x が使っています'], ChapterNames.conflicts('98-sample-ocr', [*taken, '98-x'], except: '97-sample-ocr')
       end
 
+      # all は vs build all（本全体を組む）と見分けられないので、章のスラッグに使えない（改善案 #230）
+      def test_should_refuse_the_reserved_slug_all
+        reason = 'スラッグ all は、本全体を組む vs build all と見分けられません'
+
+        assert_equal [reason], ChapterNames.conflicts('12-all', TAKEN)
+        assert_equal [reason], ChapterNames.conflicts('12-ALL', TAKEN), '大文字でも同じ'
+        assert_empty ChapterNames.conflicts('12-all-chapters', TAKEN), '語の一部なら使える'
+        assert_empty ChapterNames.conflicts('13-all', [*TAKEN, '12-all'], except: '12-all'),
+                     '既にある all の章の番号だけを変える rename は止めない'
+        assert_equal '12-all-chapters', ChapterNames.suggestion('12-all', TAKEN)
+        assert_equal '12-all-chapters-2', ChapterNames.suggestion('12-all', [*TAKEN, '30-all-chapters'])
+      end
+
       def test_should_suggest_a_free_number_and_a_free_name
         assert_equal '98-foo', ChapterNames.suggestion('97-foo', TAKEN), '同じ区分（付録）で、重なった番号の後ろの空き番号'
         assert_equal '90-foo', ChapterNames.suggestion('97-foo', [*TAKEN, '98-x']), '後ろに空きが無ければ区分の初めから'
@@ -112,6 +125,22 @@ module VivlioStarter
             %w[11-intro 13-draft _toc].each { File.write("contents/#{it}.md", "# #{it}\n") }
 
             assert_equal %w[11-intro 12-planned 13-draft], ChapterNames.existing_basenames
+          end
+        end
+      end
+
+      # 手で改名した原稿や取り込んだ原稿の all の章を挙げ、重ならない名前への改名のコマンドを添える（改善案 #230）
+      def test_should_list_chapters_named_all_with_rename_commands
+        Dir.mktmpdir('vs-chapter-names') do |dir|
+          Dir.chdir(dir) do
+            FileUtils.mkdir_p(%w[config contents])
+            File.write('config/catalog.yml', "CHAPTERS:\n  - 11-intro\n  - 12-all\n  - 13-all-chapters\n")
+            %w[11-intro 12-all 13-all-chapters 14-ALL].each { File.write("contents/#{it}.md", "# #{it}\n") }
+
+            assert_equal %w[12-all 14-ALL], ChapterNames.reserved_chapters, 'catalog.yml に無い原稿も、大文字の名前も挙げる'
+            assert_equal ['- contents/12-all.md', '  → vs rename 12-all 12-all-chapters-2',
+                          '- contents/14-ALL.md', '  → mv contents/14-ALL.md contents/14-all-chapters-3.md'],
+                         ChapterNames.reserved_chapter_lines
           end
         end
       end
