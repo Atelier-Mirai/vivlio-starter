@@ -181,7 +181,8 @@ module VivlioStarter
         # くるみ表紙の型紙の SVG（cover-spread-spec.md §3）。
         # @param page [TrimSize] 判型の寸法
         # @param spine [Spine::Result, nil] 背幅（中綴じは nil）
-        # @param body_pages [Integer] 本文のページ数（中綴じの表示に使う。無線綴じは spine から読む）
+        # @param body_pages [Integer, nil] 本文のページ数（中綴じの表示に使う。無線綴じは spine から読む）。
+        #   中綴じを本文の PDF の無いまま作る（vs cover）ときは nil で、ページ数の行を省く
         # @param rtl [Boolean] 右綴じ（左から表 1・背・表 4）
         # @param bleed_mm [Float] 塗り足し（output.print_pdf.bleed）
         # @param theme [String] 表紙のテーマ（保存する名前 covers/spreadcover_<テーマ>.png に使う）
@@ -246,17 +247,17 @@ module VivlioStarter
 
           provisional = spine&.source == :provisional ? "（仮・上質紙 #{Spine::PROVISIONAL_PAPER}）" : ''
           spine_text = spine ? "背幅 #{Spine.format_mm(spine.width_mm)} mm#{provisional}" : '中綴じ（背なし）'
-          pages = spine ? spine.pages_with_cover : body_pages + Spine::COVER_PAGES
+          pages = spine ? spine.pages_with_cover : body_pages&.+(Spine::COVER_PAGES)
           lines = [
             text_tag(spine ? 'くるみ表紙の型紙' : '表紙の型紙（中綴じ）', front_x, y.(18), size.(2.6)),
             text_tag(FRONT_PANEL, front_x, y.(25), size.(4.2), weight: 700),
             text_tag("#{page.label}（#{page.width_mm} × #{page.height_mm} mm）", front_x, y.(33), size.(2.6)),
             text_tag(spine_text, front_x, y.(38), size.(2.6)),
-            text_tag("表紙込み #{pages} ページ", front_x, y.(42.5), size.(2.6)),
+            (text_tag("表紙込み #{pages} ページ", front_x, y.(42.5), size.(2.6)) if pages),
             text_tag("#{with_comma(width)} × #{with_comma(height)} px", front_x, y.(51), size.(4.6), weight: 700),
             text_tag("#{DPI} dpi", front_x, y.(55), size.(2)),
             text_tag(BACK_PANEL, back_x, y.(25), size.(4.2), weight: 700)
-          ]
+          ].compact
           lines << spine_label(px.(geo.center), px.(geo.bleed + (geo.trim_h / 2.0)), px.(geo.spine)) if spine
 
           bleed_text = geo.bleed == geo.bleed.round ? geo.bleed.round : geo.bleed

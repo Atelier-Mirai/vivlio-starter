@@ -359,6 +359,8 @@ module VivlioStarter
              t.pdf && (t.print_pdf || t.epub_or_kindle?), :pdf, :whole_book],
             ['print pdf', -> { Build::PrintPdfBuilder.new(entries, derive: derive_print).build! },
              t.print_pdf, :pdf, :whole_book],
+            # 製本の方式を書いた本は、入稿用の本文のページ数で背幅を求め、1 枚の表紙と型紙を作る（cover-spread-spec.md §4.5）
+            ['build cover spread', -> { run_build_cover_spread }, t.print_pdf && !f.bookbinding.nil?, :pdf, :whole_book],
             # 本の書体に無い字が OS の書体（Type 3）で混ざっていないか、仕上がった PDF で調べる（改善案 #124）。
             # 入稿用と閲覧用は同じ紙面なので、閲覧用があればそちらを、無ければ入稿用を 1 回だけ見る。
             ['check type 3 fonts', -> { Build::Type3FontCheck.check!(t.pdf ? Common.generate_output_filename('pdf') : Common.generate_print_pdf_filename) },
@@ -539,6 +541,13 @@ module VivlioStarter
           Common.log_info('[prepare cover assets] カバー画像の生成を完了しました')
         rescue StandardError => e
           Common.log_warn("[prepare cover assets] カバー生成中にエラー: #{e.message}")
+        end
+
+        # 表紙の段（prepare cover assets）と同じく、表紙で例外が出ても本文の成果品は残す
+        def run_build_cover_spread
+          CoverCommands::Spread.build_for_build!
+        rescue StandardError => e
+          Common.log_error("くるみ表紙を作れませんでした: #{e.message}")
         end
 
         # 抽出ステップの本体。Kindle 枝を待たせているので、成否によらず必ず解放する。

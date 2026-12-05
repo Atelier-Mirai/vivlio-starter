@@ -104,7 +104,10 @@ module VivlioStarter
             convert_svg_to_pdf(svg, pdf, trim_w_mm, trim_h_mm) && Common.log_info("カバーを生成しました: #{File.basename(pdf)}")
           end
 
-          if targets.include?('print_pdf')
+          if targets.include?('print_pdf') && Common.bookbinding
+            # 製本の方式を書いた本は、くるみ表紙へ並べる面の画像を作る（cover-spread-spec.md §4.1）
+            write_spread_face(svg, side, theme, trim)
+          elsif targets.include?('print_pdf')
             pdf = File.join(cache_dir, "#{side}cover_#{theme}_#{trim.name}_cmyk.pdf")
             convert_svg_to_pdf_with_crop_marks(svg, pdf, trim_w_mm, trim_h_mm)
             CoverCommands.publish_print_cover!(side, pdf)
@@ -325,6 +328,23 @@ module VivlioStarter
             rasterize_svg_to_png(svg_path, png, w_px, h_px) && CoverCommands.write_ebook_cover!(png, jpg_path, trim:)
           end
         end
+
+# くるみ表紙へ並べる面の画像（RGB の PNG・塗り足し込みの大きさ）を焼く。塗り足しの帯は、入稿用の
+# 表紙と同じく viewBox を広げてテンプレートの背景で埋める（expand_svg_viewbox_for_bleed）
+def write_spread_face(svg_path, side, theme, trim)
+  bleed_mm = Build::NombreStamper.bleed_mm_from_config
+  trim_w_mm, trim_h_mm = trim.mm
+  expanded = expand_svg_viewbox_for_bleed(
+    expand_css_custom_properties(File.read(svg_path, encoding: 'utf-8')), bleed_mm, trim_w_mm, trim_h_mm
+  )
+  tmp = "#{svg_path}.bleed.svg"
+  File.write(tmp, expanded, encoding: 'utf-8')
+  output = Spread.face_path(side, theme, trim)
+  w_px, h_px = Spread.face_pixels(trim, bleed_mm)
+  rasterize_svg_to_png(tmp, output, w_px, h_px)
+ensure
+  FileUtils.rm_f(tmp) if tmp
+end
 
         # SVG → PDF（仕上がりサイズ）。rsvg-convert でページの寸法をぴったり合わせる。
         # rsvg-convert が無ければ ImageMagick で 350dpi に焼く。

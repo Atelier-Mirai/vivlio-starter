@@ -10,6 +10,7 @@ require_relative 'build/print_geometry'
 require_relative 'cover/svg_cover'
 require_relative 'cover/spine'
 require_relative 'cover/template_image'
+require_relative 'cover/spread'
 
 module VivlioStarter
   module CLI
@@ -103,12 +104,16 @@ module VivlioStarter
           return false
         end
 
+        # 製本の方式を書いた本は、入稿用の表紙を 1 枚で作る。背幅は入稿用の本文の PDF のページ数で決まる
+        spread = Spread.build!(Common.generate_print_pdf_filename) if targets.include?('print_pdf') && Common.bookbinding
+
         # 閲覧用だけのときは成果品の行（📚）が出ないので、作ったものを既定のログでも 1 行で報告する
-        labels = { 'pdf' => "閲覧用 PDF（#{trim.label}・RGB）", 'print_pdf' => "入稿用 PDF（#{trim.label}・CMYK）" }
-                 .filter_map { |target, label| label if targets.include?(target) }
+        print_label = Common.bookbinding ? nil : "入稿用 PDF（#{trim.label}・CMYK）"
+        labels = { 'pdf' => "閲覧用 PDF（#{trim.label}・RGB）", 'print_pdf' => print_label }
+                 .filter_map { |target, label| label if label && targets.include?(target) }
         labels << '電子書籍用 JPEG' if ebook_target?(targets)
-        Common.log_result("表紙を生成しました: #{labels.join('、')}", status: :success)
-        true
+        Common.log_result("表紙を生成しました: #{labels.join('、')}", status: :success) unless labels.empty?
+        spread != false
       end
 
       # 表と裏の表紙を作る。
@@ -268,7 +273,12 @@ module VivlioStarter
 
         if targets.include?('print_pdf')
           warn_low_print_resolution(image, trim)
-          write_print_cover!(side, image, theme, trim)
+          # 製本の方式を書いた本は、面ごとの入稿用の表紙を作らず、くるみ表紙へ並べる画像を作る（cover-spread-spec.md §4.4）
+          if Common.bookbinding
+            write_spread_face!(side, image, theme, trim)
+          else
+            write_print_cover!(side, image, theme, trim)
+          end
         end
 
         return unless side == 'front' && ebook_target?(targets)
@@ -373,6 +383,36 @@ module VivlioStarter
         generate_pdfx_single(source, cache_pdf, trim, bleed_mm:, crop_marks: true, fill:, crop:)
         publish_print_cover!(side, cache_pdf)
       end
+
+# くるみ表紙へ並べる面の画像（RGB の PNG・塗り足し込みの大きさ）を作る（cover-spread-spec.md §4.1）。
+# 塗り足しの埋め方は入稿用の表紙と同じ（*_bleed の画像 → cover_bleed の scale / keep）。
+# 並べるのは build cover spread の段で、背幅は本文のページ数が決まってから求まるため、ここでは面だけを作る。
+def write_spread_face!(side, image, theme, trim)
+  convert_cmd = imagemagick_convert_command
+  unless convert_cmd
+    Common.log_error 'ImageMagick（magick/convert）が見つかりません'
+    return
+  end
+
+  cover_bleed = (Common::CONFIG.dig(:output, :print_pdf, :cover_bleed) || 'scale').to_s
+  source, fill = resolve_print_cover_input(image, cover_bleed)
+  bleed_mm = Build::NombreStamper.bleed_mm_from_config
+  crop = if source == image
+           crop_to_fit?(image, trim.width_mm, trim.height_mm, trim)
+         else
+           crop_to_fit?(source, trim.width_mm + (2 * bleed_mm), trim.height_mm + (2 * bleed_mm), trim, bleed: true)
+         end
+  face_w, face_h = Spread.face_pixels(trim, bleed_mm)
+  # keep は仕上がりの大きさに収め、塗り足しの帯を白で残す（入稿用の表紙の :trim と同じ）
+  fit = fill == :trim ? fit_args(trim.width, trim.height, crop:) : fit_args(face_w, face_h, crop:)
+  output = Spread.face_path(side, theme, trim)
+  Common.log_info "  生成中: #{File.basename(output)}"
+  cmd = convert_cmd + [
+    source, '-background', 'white', '-alpha', 'remove', '-alpha', 'off', '-colorspace', 'sRGB',
+    *fit, '-gravity', 'center', '-extent', "#{face_w}x#{face_h}", output
+  ]
+  Common.log_error "  失敗: #{File.basename(output)}" unless system(*cmd, out: File::NULL, err: File::NULL)
+end
 
       # 閲覧用の PDF（RGB・仕上がりサイズ）
       # @param crop [Boolean] 比の違う画像を引き伸ばさずに中央で切るか（crop_to_fit?）
@@ -570,9 +610,10 @@ module VivlioStarter
       # 入稿用の表紙にトンボを重ね、TrimBox / BleedBox を確定する。描き方と重ね方は本文の
       # 入稿用 PDF と同じ（CropMarksOverlay・qpdf --overlay）。ボックスは重ねた後に書く——
       # 先に TrimBox があると、qpdf --overlay がトンボを仕上がりの大きさに縮めて置くため。
+      # @param folds_mm [Array<Numeric>] 背の折り目の位置（仕上がりの左端からの mm。1 枚の表紙だけ）
       # @return [Boolean] 重ねられたか
-      def add_crop_marks!(pdf_path, bleed_mm:, crop_offset_mm: CROP_MARK_OFFSET_MM)
-        Build::CropMarksOverlay.apply!(pdf_path, bleed_mm:, crop_offset_mm:) &&
+      def add_crop_marks!(pdf_path, bleed_mm:, crop_offset_mm: CROP_MARK_OFFSET_MM, folds_mm: [])
+        Build::CropMarksOverlay.apply!(pdf_path, bleed_mm:, crop_offset_mm:, folds_mm:) &&
           Build::PrintGeometry.finalize_boxes!(pdf_path, bleed_mm:, crop_offset_mm:)
       end
 

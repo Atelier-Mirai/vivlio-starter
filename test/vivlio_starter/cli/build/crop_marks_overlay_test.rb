@@ -54,6 +54,33 @@ class TestCropMarksOverlay < Minitest::Test
     end
   end
 
+  # 1 枚の表紙（くるみ表紙・中綴じ）では、背の折り目ごとに天と地の外側へ短い縦線を足す
+  # （cover-spread-spec.md §4.4）。線は折り目の x に、塗り足しの外から角トンボと同じ長さで引く
+  def test_should_draw_fold_marks_above_and_below_the_trim_at_each_fold
+    Dir.mktmpdir do |dir|
+      plain = File.join(dir, 'plain.pdf')
+      folded = File.join(dir, 'folded.pdf')
+      bleed_pt = BLEED_MM * 72 / 25.4
+      args = { trim_w_pt: TRIM_W, trim_h_pt: TRIM_H, bleed_pt:, crop_offset_pt: CROP_OFFSET_MM * 72 / 25.4 }
+
+      CropMarksOverlay.generate!(plain, **args)
+      CropMarksOverlay.generate!(folded, **args, folds_pt: [190.0, 210.0])
+
+      segments = ->(path) { PDF::Reader.new(path).pages.first.raw_content.scan(/^([\d.]+) ([\d.]+) m\n([\d.]+) ([\d.]+) l$/) }
+      added = segments.(folded) - segments.(plain)
+      assert_equal 4, added.size, '折り目 2 本 × 天と地'
+      xs = added.map { it[0].to_f }.uniq.sort
+      assert_equal [MARGIN_PT + 190.0, MARGIN_PT + 210.0].map { it.round(3) }, xs.map { it.round(3) }
+      corner = CropMarksOverlay::CORNER_LENGTH_MM * 72 / 25.4
+      added.each do |x1, y1, x2, y2|
+        assert_in_delta x1.to_f, x2.to_f, 0.001, '縦線'
+        assert_in_delta corner, (y2.to_f - y1.to_f).abs, 0.01, '角トンボの縦線と同じ長さ'
+      end
+      tops = added.map { [it[1].to_f, it[3].to_f].min }.select { it > TRIM_H }
+      assert tops.all? { it >= MARGIN_PT + TRIM_H + bleed_pt - 0.01 }, '天の印は塗り足しの外から引く'
+    end
+  end
+
   # トンボを重ねても本文の内容・リンク部品が失われないこと（CombinePDF 合成の回帰）
   def test_should_overlay_marks_on_all_pages_preserving_links
     Dir.mktmpdir do |dir|

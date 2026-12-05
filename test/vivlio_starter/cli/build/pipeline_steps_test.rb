@@ -147,6 +147,18 @@ module VivlioStarter
         end
       end
 
+# 製本の方式（output.print_pdf.binding）を書いた本は、入稿用の本文ができた後（print pdf の後）に
+# 1 枚の表紙を作る段が入る（cover-spread-spec.md §4.5）。入稿用 PDF を作らないビルドには入らない
+def test_bookbinding_adds_the_cover_spread_step_after_print_pdf
+  Common.stub :bookbinding, :perfect do
+    pipeline = build_pipeline(mode: :full, targets: targets_from(%w[print_pdf]))
+    assert_equal PRINT_ONLY.dup.insert(PRINT_ONLY.index('print pdf') + 1, 'build cover spread'), op_keys(pipeline)
+
+    pipeline = build_pipeline(mode: :full, targets: targets_from(%w[pdf]))
+    assert_equal PDF_ONLY, op_keys(pipeline)
+  end
+end
+
       def test_single_mode_step_sequence
         pipeline = build_pipeline(mode: :single, targets: targets_from(%w[pdf]))
         assert_equal SINGLE_MODE, op_keys(pipeline)
@@ -202,7 +214,7 @@ module VivlioStarter
         'generate entries.js' => :pdf, 'shrink oversized images' => :pdf, 'backlink dedup' => :pdf,
         'build front and back matter' => :pdf, 'merge all pdfs' => :pdf,
         'apply outline to output pdf' => :pdf, 'shorten destination names' => :pdf, 'check chapter leads' => :pdf, 'compress, rename and final clean' => :pdf,
-        'compress and rename' => :pdf, 'print pdf' => :pdf, 'check type 3 fonts' => :pdf,
+        'compress and rename' => :pdf, 'print pdf' => :pdf, 'build cover spread' => :pdf, 'check type 3 fonts' => :pdf,
         'generate epub' => :epub,
         'final clean' => :join
       }.freeze
