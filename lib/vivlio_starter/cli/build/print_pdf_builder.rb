@@ -159,7 +159,23 @@ module VivlioStarter
                                                           body: '_sections_print.pdf',
                                                           colophon: '_colophon_print.pdf')
                      end
-          merge_into_output_print!(segments)
+          merge_into_output_print!(segments, blank_page: method(:print_blank_page))
+        end
+
+        # 奥付前の白紙。塗り足しごと組んだ本文と同じ大きさで、トンボと仕上がり線を持つ（改善案 #232）。
+        # crop_marks: false の本は仕上がりの大きさで組む（--bleed を付けない）ので、閲覧用と同じ白紙を使う。
+        # 作れなければ仕上がりの大きさの白紙で代える（奥付を左ページに置くことを優先する）
+        def print_blank_page
+          return Build::PdfMerger.viewing_blank_page unless crop_marks?
+
+          made = Build::Utilities.ensure_print_blank_page_pdf(
+            pdf_path('_blank_before_colophon_print.pdf'),
+            like: pdf_path('_sections_print.pdf'), bleed_mm:, crop_offset_mm: CROP_MARK_OFFSET_MM
+          )
+          return made if made
+
+          Common.log_warn('[print pdf] 奥付前の白紙を入稿用の大きさで作れなかったため、仕上がりの大きさの白紙を使います')
+          Build::PdfMerger.viewing_blank_page
         end
 
         # 本文セクションの入稿用 PDF を生成
@@ -223,8 +239,10 @@ module VivlioStarter
         # 残って目次・索引・用語集の全リンクが無反応になる（閲覧用 merge_all_pdfs! と同じ規約）。
         #
         # @param segments [Array<PdfMerger::Segment>] 結合順の区間（未生成のものは自動で除外）
+        # @param blank_page [#call] 奥付前の白紙を作る手続き。既定は閲覧用と同じ白紙（導出の経路は、
+        #   結合の後に全ページを広げてトンボを重ねるので、仕上がりの大きさの白紙でよい）
         # @return [Boolean] 結合に成功したか
-        def merge_into_output_print!(segments)
+        def merge_into_output_print!(segments, blank_page: Build::PdfMerger.method(:viewing_blank_page))
           existing = segments.select { File.exist?(it.path) }
 
           if existing.empty?
@@ -233,7 +251,7 @@ module VivlioStarter
           end
 
           # 奥付が偶数ページ（左ページ）に来るよう空白ページ挿入判定
-          existing = Build::PdfMerger.insert_blank_page_before_colophon(existing)
+          existing = Build::PdfMerger.insert_blank_page_before_colophon(existing, blank_page:)
           base = Build::PdfMerger.base_pdf_for(existing)
 
           if Build::PdfMerger.merge_pdfs_with_qpdf!(existing, output: output_print_pdf, base_pdf: base)

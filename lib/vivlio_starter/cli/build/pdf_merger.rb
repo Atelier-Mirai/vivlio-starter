@@ -200,9 +200,13 @@ module VivlioStarter
         # 置くのは改丁とは別の慣習だが、「どちら側でもよい」と宣言した本で白紙だけが
         # 残るのは一貫しない（chapter-pagebreak-spec.md §2.3）。
         #
+        # 白紙は、ほかのページと同じ大きさでなければならない。閲覧用は仕上がりの大きさの白紙（既定）、
+        # 塗り足しごと組んだ入稿用は、トンボと仕上がり線を持つ同じ大きさの白紙を blank_page で渡す（改善案 #232）。
+        #
         # @param segments [Array<Segment>]
+        # @param blank_page [#call] 白紙の PDF を作ってパスを返す手続き（白紙が要るときだけ呼ぶ）
         # @return [Array<Segment>]
-        def insert_blank_page_before_colophon(segments)
+        def insert_blank_page_before_colophon(segments, blank_page: method(:viewing_blank_page))
           if chapter_pagebreak_any?
             Common.log_debug('[Step 10] page.chapter_pagebreak: any のため奥付前の空白ページを挿入しません')
             return segments
@@ -225,7 +229,7 @@ module VivlioStarter
           # total が偶数 → 次ページは奇数（右） → 空白ページを挿入して偶数に
           # total が奇数 → 次ページは偶数（左） → そのままでOK
           if total.even?
-            blank = Build::Utilities.ensure_blank_page_pdf(File.join(Common::BUILD_PDF_DIR, '_blank_before_colophon.pdf'))
+            blank = blank_page.call
             Common.log_debug("[Step 10] 奥付を偶数ページに配置するため空白ページを挿入します（前方 #{total} ページ）")
             segments.dup.insert(colophon_idx, Segment.new(role: :blank, path: blank, range: '1-z', pages: 1))
           else
@@ -233,6 +237,9 @@ module VivlioStarter
             segments
           end
         end
+
+        # 閲覧用の奥付前の白紙（仕上がりの大きさ）
+        def viewing_blank_page = Build::Utilities.ensure_blank_page_pdf(File.join(Common::BUILD_PDF_DIR, '_blank_before_colophon.pdf'))
 
         # 値の正規化と不正値の警告は BookSettingsCss が唯一の実装。ここは判定だけ借りる。
         def chapter_pagebreak_any?
