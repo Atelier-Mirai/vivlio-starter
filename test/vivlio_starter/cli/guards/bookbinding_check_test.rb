@@ -11,6 +11,7 @@
 #   - 知らない binding の値は 🔴 で、書ける値を示す
 #   - spine.width が数でない・0 以下・45mm を超えるときは 🔴 で、書き方を示す
 #   - spine.pages が正の整数でない・紙の厚さが mm として読めない（μ・単位を落とした 95）ときは 🔴
+#   - spine.title・author に知らない組み方の記法（[x]{.foo}）があれば 🔴
 # ================================================================
 
 require 'test_helper'
@@ -77,6 +78,18 @@ module VivlioStarter
                      violations.map(&:message)
         assert_equal '→ spine: { width: 5.3mm, pages: <計算に入れたページ数> }', violations.first.detail
       end
+
+# 背の書名・著者名の記法は 3 つだけ。知らない組み方は、括弧ごと背に刷られるので止める
+def test_should_stop_an_unknown_spine_notation
+  assert_empty validate(spine: { title: '[Rust]{.upright}言語入門', author: '[AI]{.tcy} 研究会' })
+
+  violations = validate(spine: { title: '[Rust]{.uprite}言語入門' })
+
+  assert_equal ['config/book.yml の output.print_pdf.spine.title に、知らない組み方が書かれています: .uprite'],
+               violations.map(&:message)
+  assert_equal '→ 書ける組み方: [10]{.tcy}（縦中横）・[Rust]{.upright}（1 字ずつ立てる）・[ChatGPT]{.sideways}（横に倒す）',
+               violations.first.detail
+end
 
       private
 

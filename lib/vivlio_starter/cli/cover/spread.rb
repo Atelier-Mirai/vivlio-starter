@@ -41,6 +41,16 @@ module VivlioStarter
         AUTHOR_SCALE = 0.8
         TITLE_AUTHOR_GAP_EM = 2.0
 
+        # 背の書名・著者名で、語ごとに組み方を指定する記法（cover-spread-spec.md §4.3）。本文の縦中横と同じ形
+        #   [10]{.tcy} … 縦中横・[Rust]{.upright} … 1 字ずつ立てる・[ChatGPT]{.sideways} … 横に倒す
+        SPINE_NOTATION = /\[([^\[\]]+)\]\{\.([\w-]+)\}/
+        SPINE_CLASSES = %w[tcy upright sideways].freeze
+
+        # 指定の無い半角英数字の自動の組み方。縦中横は本文の自動（novel-vertical-spec.md §5.3）と同じ並び、
+        # 立てるのはこの字数までの語（AI・Web）、それより長い語（ChatGPT）は横に倒す
+        AUTO_TCY = /\A(?:\d{1,2}|!!|\?\?|!\?|\?!)\z/
+        AUTO_UPRIGHT_MAX = 3
+
         # 欧文の字と語の間の空きの幅（em）の見積もり。少し広めに取り、はみ出すより縮む側へ倒す
         LATIN_WIDTH_EM = 0.6
         SPACE_EM = 0.3
@@ -224,11 +234,20 @@ module VivlioStarter
 
           # 目安で組んだときは、狭い側（上質紙 70kg）の背に収まる大きさにする（型紙の背の字の線と同じ）
           width = (spine.range&.first || spine.width_mm) - (TemplateImage::SPINE_SAFE_MM * 2)
-          title = Common.plain_title(Common::CONFIG.dig(:book, :main_title)).to_s.strip
-          author = Common::CONFIG.dig(:book, :author).to_s.strip
+          # 背の書名・著者名は output.print_pdf.spine.title・author（記法で語ごとに組み方を指定できる）。空なら本の書名・著者名
+          title = spine_text(:title) || Common.plain_title(Common::CONFIG.dig(:book, :main_title)).to_s.strip
+          author = spine_text(:author) || Common::CONFIG.dig(:book, :author).to_s.strip
           spine_lettering(title, author, center_x: geo.center, top: geo.bleed + SPINE_END_MM,
                                          bottom: geo.bleed + geo.trim_h - SPINE_END_MM, width:,
                                          color: text_color(theme, background))
+        end
+
+        # output.print_pdf.spine の title・author。書いていなければ nil
+        def spine_text(key)
+          spine = Common::CONFIG&.dig(:output, :print_pdf, :spine)
+          spine = spine.to_h if spine.respond_to?(:to_h) && !spine.is_a?(String)
+          value = spine.is_a?(Hash) ? spine[key].to_s.strip : ""
+          value.empty? ? nil : value
         end
 
         # 背の書名と著者名の <text> を組む。書名は天寄せ、著者名は地寄せ。収まらなければ両方を同じ比で縮める
@@ -252,26 +271,59 @@ module VivlioStarter
         end
 
         # 縦に組んだときの長さ（em）
-        def vertical_length(text)
-          vertical_segments(text).sum do |kind, segment|
-            case kind
-            in :space then segment.length * SPACE_EM
-            in :latin then segment.length * LATIN_WIDTH_EM
-            else 1.0
-            end
+        def vertical_length(text) = vertical_segments(text).sum { |kind, segment| segment_length(kind, segment) }
+
+        def segment_length(kind, segment)
+          case kind
+          in :space then segment.length * SPACE_EM
+          in :sideways then segment.each_char.sum { it.ascii_only? ? LATIN_WIDTH_EM : 1.0 }
+          else 1.0
           end
         end
 
-        # 縦に組む単位に分ける。欧文の語（空白を含まない ASCII の並び）は回して 1 つに、空白は空きに、ほかは 1 字ずつ
+        # 縦に組む単位 [種類, 文字] に分ける。記法（SPINE_NOTATION）で指定した語はその組み方に、
+        # ほかは自動で決める。種類は :space（空き）・:sideways（倒す）・:tcy（縦中横）・:upright（立てる）・
+        # :rotated（括弧・音引きを回す）・:corner（句読点を右上へ）
         def vertical_segments(text)
-          text.scan(/\p{Zs}+|[!-~]+|./).map do |segment|
-            kind = if segment.match?(/\A\p{Zs}+\z/) then :space
-                   elsif segment.match?(/\A[!-~]+\z/) then :latin
-                   elsif ROTATED_CHARS.include?(segment) then :rotated
-                   elsif CORNER_CHARS.include?(segment) then :corner
-                   else :upright
-                   end
-            [kind, segment]
+          segments = []
+          rest = text.gsub(SPINE_NOTATION) do
+            body, klass = ::Regexp.last_match.captures
+            segments << [::Regexp.last_match.begin(0), notation_segments(body, klass)]
+            "\u0000" * ::Regexp.last_match(0).length # 指定した語の場所を、自動の字と混ざらない印で埋める
+          end
+          auto = rest.to_enum(:scan, /\u0000+|\p{Zs}+|[!-~]+|./).filter_map do
+            match = ::Regexp.last_match
+            [match.begin(0), auto_segments(match[0])] unless match[0].start_with?("\u0000")
+          end
+          (segments + auto).sort_by(&:first).flat_map(&:last)
+        end
+
+        # 記法で指定した語。知らないクラスは Guards::BookbindingCheck が 🔴 で止めるので、ここでは自動に回す
+        def notation_segments(body, klass)
+          case klass
+          in 'tcy' then [[:tcy, body]]
+          in 'upright' then body.scan(/\p{Zs}+|./).map { it.match?(/\A\p{Zs}+\z/) ? [:space, it] : char_segment(it) }
+          in 'sideways' then body.scan(/\p{Zs}+|[^\p{Zs}]+/).map { [it.match?(/\A\p{Zs}+\z/) ? :space : :sideways, it] }
+          else auto_segments(body)
+          end
+        end
+
+        # 指定の無い 1 つの単位（空白の並び・半角英数字の並び・1 字）
+        def auto_segments(token)
+          if token.match?(/\A\p{Zs}+\z/) then [[:space, token]]
+          elsif token.match?(/\A[!-~]+\z/)
+            if token.match?(AUTO_TCY) then [[:tcy, token]]
+            elsif token.length <= AUTO_UPRIGHT_MAX then token.chars.map { [:upright, it] }
+            else [[:sideways, token]]
+            end
+          else [char_segment(token)]
+          end
+        end
+
+        def char_segment(char)
+          if ROTATED_CHARS.include?(char) then [:rotated, char]
+          elsif CORNER_CHARS.include?(char) then [:corner, char]
+          else [:upright, char]
           end
         end
 
@@ -282,9 +334,14 @@ module VivlioStarter
             body = CGI.escapeHTML(segment)
             tag = case kind
                   in :space then ''
-                  in :latin
+                  in :sideways
                     # 回すと字の天が右を向く。字の中ほどが背の中心に来るよう、ベースラインを左へずらす
                     %(<text transform="translate(#{n(center_x - (size * 0.35))} #{n(y)}) rotate(90)" #{attrs}>#{body}</text>)
+                  in :tcy
+                    # 1 字分の幅に収まるよう横だけ縮める（欧文の字幅の見積もりで。2 字までは縮めない）
+                    squeeze = [1.0 / (segment.length * LATIN_WIDTH_EM), 1.0].min
+                    %(<text transform="translate(#{n(center_x)} #{n(y + (size * 0.88))}) scale(#{n(squeeze)} 1)" ) +
+                      %(text-anchor="middle" #{attrs}>#{body}</text>)
                   in :rotated
                     %(<text transform="translate(#{n(center_x)} #{n(y + (size / 2))}) rotate(90)" x="0" y="#{n(size * 0.38)}" ) +
                       %(text-anchor="middle" #{attrs}>#{body}</text>)
@@ -294,7 +351,7 @@ module VivlioStarter
                   in :upright
                     %(<text x="#{n(center_x)}" y="#{n(y + (size * 0.88))}" text-anchor="middle" #{attrs}>#{body}</text>)
                   end
-            y += vertical_length(segment) * size
+            y += segment_length(kind, segment) * size
             tag
           end
         end

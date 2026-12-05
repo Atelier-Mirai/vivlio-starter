@@ -49,8 +49,37 @@ module VivlioStarter
       def test_should_split_vertical_text_into_rotated_words_spaces_and_upright_characters
         kinds = Spread.vertical_segments('Vivlio 物語「夜ー」、').map(&:first)
 
-        assert_equal %i[latin space upright upright rotated upright rotated rotated corner], kinds
+        assert_equal %i[sideways space upright upright rotated upright rotated rotated corner], kinds
       end
+
+# 指定の無い半角英数字は、数字 1〜2 桁を縦中横、3 字までの語を立て、長い語を倒す（本文の縦中横の自動とそろえる）
+def test_should_choose_how_to_set_latin_words_automatically
+  assert_equal [[:tcy, '10'], [:upright, '万']], Spread.vertical_segments('10万')
+  assert_equal [[:upright, 'A'], [:upright, 'I'], [:upright, 'に']], Spread.vertical_segments('AIに')
+  assert_equal [[:upright, 'W'], [:upright, 'e'], [:upright, 'b']], Spread.vertical_segments('Web')
+  assert_equal [[:sideways, 'ChatGPT']], Spread.vertical_segments('ChatGPT')
+  assert_equal [[:sideways, '2026']], Spread.vertical_segments('2026')
+  assert_equal [[:tcy, '!?']], Spread.vertical_segments('!?')
+end
+
+# 記法で語ごとに組み方を指定できる。記法の外は自動のまま、並びは書いた順
+def test_should_follow_the_spine_notation_word_by_word
+  assert_equal [[:upright, 'R'], [:upright, 'u'], [:upright, 's'], [:upright, 't'], [:upright, '言']],
+               Spread.vertical_segments('[Rust]{.upright}言')
+  assert_equal [[:upright, 'ム'], [:tcy, 'AI'], [:upright, '解']], Spread.vertical_segments('ム[AI]{.tcy}解')
+  assert_equal [[:upright, 'の'], [:sideways, 'AI'], [:space, ' '], [:sideways, 'Web'], [:tcy, '10']],
+               Spread.vertical_segments('の[AI Web]{.sideways}10')
+end
+
+# 背の字には記法の括弧を残さない。縦中横は 1 字分の高さで進む
+def test_should_not_print_the_notation_on_the_spine
+  svg = Spread.spine_lettering('[Rust]{.upright}言語[10]{.tcy}', '', center_x: 50, top: 10, bottom: 250, width: 6, color: '#000')
+
+  refute_includes svg, '{.'
+  refute_includes svg, '['
+  assert_includes svg, 'text-anchor="middle" font-size="6" font-weight="700">10</text>'
+  assert_equal 6 + 1, svg.scan('<text').size # R・u・s・t・言・語・10
+end
 
       def test_should_start_the_title_at_the_top_and_end_the_author_at_the_bottom
         svg = Spread.spine_lettering('背の本', '山田', center_x: 100, top: 13, bottom: 250, width: 5, color: '#000')

@@ -113,6 +113,8 @@ module VivlioStarter
       %i[output print_pdf spine pages]                => Spec[default: nil],
       %i[output print_pdf spine paper]                => Spec[default: nil],
       %i[output print_pdf spine cover_paper]          => Spec[default: "0.23mm"],
+      %i[output print_pdf spine title]                => Spec[default: nil],
+      %i[output print_pdf spine author]               => Spec[default: nil],
       %i[output epub embed]                           => Spec[default: true],
       %i[output kindle embed]                         => Spec[default: false],
 

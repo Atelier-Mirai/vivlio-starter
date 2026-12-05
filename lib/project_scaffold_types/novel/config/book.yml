@@ -105,11 +105,13 @@ output:
     cover_bleed: scale # 著者が用意した表紙の塗り足し（scale: 拡大して使う・keep: 拡大しない）
     icc_profile: # CMYK 変換用の ICC プロファイルのパス（空なら Japan Color 2001 Coated）
     binding: # 製本の方式（perfect: 無線綴じ・くるみ表紙 / saddle: 中綴じ / 空: 表紙と裏表紙を別々に）
-    spine: # 背幅（binding: perfect のとき）。何も書かなければ、上質紙 70〜110kg の目安を示す
+    spine: # 背（binding: perfect のとき）。背幅を何も書かなければ、上質紙 70〜110kg の目安を示す
       width: # 印刷所の背幅の計算で出した値（例: 5.3mm）。書けば下の paper より優先する
       pages: # その計算に入れたページ数（表紙込み）。今のページ数と違えば知らせる
       paper: # 本文の紙 1 枚の厚さ（例: 0.095mm。95μ なら 0.095mm）
       cover_paper: 0.23mm # 表紙の紙の厚さ（paper で計算するときに足す）
+      title: # 背に載せる書名（空なら book.main_title。[10]{.tcy}: 縦中横・[AI]{.upright}: 立てる・[Web]{.sideways}: 倒す）
+      author: # 背に載せる著者名（空なら book.author。書き方は title と同じ）
 
   # ------- EPUB（楽天 Kobo・Apple Books 向け） -------
   epub:

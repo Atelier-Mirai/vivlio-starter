@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative '../cover/spine'
+require_relative '../cover/spread'
 
 module VivlioStarter
   module CLI
@@ -13,6 +14,7 @@ module VivlioStarter
       # できるので、ここで止めて書き方を示す。
       class BookbindingCheck < BaseCheck
         Spine = CoverCommands::Spine
+        Spread = CoverCommands::Spread
 
         BINDING_VALUES = '書ける値: perfect（無線綴じ）・saddle（中綴じ）。書かなければ、表紙と裏表紙を別々に作ります'
 
@@ -50,7 +52,8 @@ module VivlioStarter
           values = spine.to_h
           [width_violation(values[:width]), pages_violation(values[:pages]),
            paper_violation(:paper, values[:paper], example: '0.095mm'),
-           paper_violation(:cover_paper, values[:cover_paper], example: '0.23mm')]
+           paper_violation(:cover_paper, values[:cover_paper], example: '0.23mm'),
+           *%i[title author].map { notation_violation(it, values[it]) }]
         end
 
         def width_violation(value)
@@ -83,6 +86,18 @@ module VivlioStarter
 
           error("config/book.yml の output.print_pdf.spine.#{key} が、紙の厚さとして読めません: #{value}",
                 detail: "→ 紙 1 枚の厚さを mm で書いてください（例: #{key}: #{example}。印刷所の表の 95μ は 0.095mm）")
+        end
+
+        # 背の書名・著者名の記法は、縦中横・立てる・倒すの 3 つだけ。知らないクラスのまま組むと、
+        # 括弧と記号がそのまま背に刷られる
+        def notation_violation(key, value)
+          return if blank?(value)
+
+          unknown = value.to_s.scan(Spread::SPINE_NOTATION).map(&:last).uniq - Spread::SPINE_CLASSES
+          return if unknown.empty?
+
+          error("config/book.yml の output.print_pdf.spine.#{key} に、知らない組み方が書かれています: #{unknown.map { ".#{it}" }.join('・')}",
+                detail: "→ 書ける組み方: [10]{.tcy}（縦中横）・[Rust]{.upright}（1 字ずつ立てる）・[ChatGPT]{.sideways}（横に倒す）")
         end
 
         def blank?(value) = value.nil? || value.to_s.strip.empty?
