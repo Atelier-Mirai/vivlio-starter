@@ -14,6 +14,7 @@
 #  • legal        : リーガル情報（免責、商標）
 #  ── 機能ごとの詳細設定 ──────────────────
 #  • notation       : 原稿の記法の設定
+#  • furigana       : 振り仮名を原稿へ書き込む vs furigana の設定
 #  • index_glossary : 索引・用語集の共通設定
 #  • index          : 索引の詳細設定
 #  • glossary       : 用語集の詳細設定
@@ -266,6 +267,15 @@ legal:
 # ======= 原稿の記法 =======
 notation:
   web_novel: false # 小説投稿サイトの記法（|漢字《かんじ》 のルビなど）を読むか
+
+# ======= 振り仮名（vs furigana:auto → vs furigana:apply） =======
+furigana:
+  level:          # 対象の読者。この水準より上の漢字を含む語に振る
+                  # grade1〜grade6 … 小学 N 年生までに習う漢字には振らない（例: grade4）
+                  # junior … 小学校で習う漢字には振らない（中学で習う字から振る）
+                  # non_joyo … 常用漢字の外の字だけに振る
+  repeat: chapter # chapter … 章ごとに、最初の 1 回だけ振る
+                  # all … 出てくるたびに振る
 
 # ======= 索引・用語集共通設定 =======
 index_glossary:

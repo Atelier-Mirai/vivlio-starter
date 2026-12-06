@@ -179,8 +179,16 @@ module VivlioStarter
 
         def auto(surface, start, segments, label) = Candidate.new(surface:, start:, segments:, section: :auto, label:)
 
-        def ask(surface, start, label, draft = [Segment.new(surface, UNKNOWN)])
+        def ask(surface, start, label, draft = Reading.unknown_draft(surface))
           Candidate.new(surface:, start:, segments: draft, section: :ask, label:)
+        end
+
+        # 読みを書いてもらう下書き。漢字の並びごとに「？」を置き、送り仮名は外に出しておく
+        # （`{解|？}い`。語の全体に置くと、著者が読みを書いたとき送り仮名まで親文字に入る）
+        def self.unknown_draft(surface)
+          surface.scan(/#{Aligner::KANJI_RUN}|[^\p{Han}々〆ヶ]+/o).map do
+            Segment.new(it, Aligner.kanji?(it) ? UNKNOWN : nil)
+          end
         end
       end
     end

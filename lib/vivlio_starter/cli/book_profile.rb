@@ -57,7 +57,8 @@ module VivlioStarter
           %i[page heading_numbering] => 'none',
           %i[index_glossary enabled] => false,
           %i[lint ruleset]           => 'minimal',
-          %i[metrics use]            => 'none'
+          %i[metrics use]            => 'none',
+          %i[furigana repeat]        => 'all'
         }
       }.freeze
 

@@ -23,3 +23,7 @@ undocumented_commands:
   - "theme:add"
   - "theme:check"
   - "theme:new"
+  # 振り仮名のコマンドは 2.0 の S8c で作った。マニュアルの節は S11b でまとめて書く
+  # （v2-migration-plan.md §4.5 の 7・furigana-spec.md §5）。原稿に書いたら外す（2026-12-06）
+  - "furigana"
+  - "furigana:auto"

@@ -10,8 +10,13 @@
 #     Dictionary … 著者の辞書 config/furigana.yml
 #     Analyzer   … MeCab の窓口
 #     Reading    … 文ごとに、振る語の読みとレビューの節を決める
+#     Manuscript … 原稿の字ごとの区分（書き込める・数えるだけ・見ない・既にルビ）
+#     Scanner・Plan … 振る語の出現を集め、書き込む出現と語ごとのまとめを決める
+#     Review     … レビューのファイル _furigana_review.md
+#     Auto       … vs furigana:auto の本体
 #
 # 仕様: furigana-spec.md
 # ================================================================
 
 require_relative 'furigana/reading'
+require_relative 'furigana/auto'

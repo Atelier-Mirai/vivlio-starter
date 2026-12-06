@@ -59,7 +59,8 @@ frontmatter・コード（ブロックと行内）・数式・URL・HTML のタ�
 | `furigana.level` | `grade1`〜`grade6`・`junior`・`non_joyo` | 無し（無ければ `auto` が 🔴） |
 | `furigana.repeat` | `chapter`・`all` | `chapter`（`picture_book` は `all`） |
 
-- 技術書の雛形の `book.yml` には載せない（小説と絵本の雛形にだけ載せる。`v2-architecture-spec.md` §2.6）。`ConfigKeys` には種類に依らず登録する。
+- 技術書・小説・絵本のどの雛形の `book.yml` にも載せる（`level` は空、`repeat` は `chapter`、使い方のコメントつき）。`ConfigKeys` には種類に依らず登録する。
+  - Fable の答えは「技術書の雛形には載せない（`v2-architecture-spec.md` §2.6）」だったが、キーの表と技術書の雛形の `book.yml` を 1 対 1 に保つ決まり（`config_keys_test.rb`）と、小説向けの `notation.web_novel` を技術書の雛形にも載せている前例に合わせて、2026-12-06 にユーザーが「載せる」を選んだ。小学生向けの技術書でも使える
 - 値と振る字の対応（`furigana-level-spec.md` §3.1）:
 
 | 値 | 振る字 |
@@ -383,3 +384,31 @@ skip:                # 振らない語（基準より上の漢字を含んでい
 #### 気づいたこと（直していない）
 
 - 「俄かに」を MeCab が「俄〈にわか〉」と「か」に分け、送り仮名が読みに入り込む（`{俄|にわか}か`）。1 字の語の条件で 2 節に入るので書き込まれないが、下書きの読みは誤る。著者が直す。
+
+### 8.2 S8c-2 `vs furigana:auto`（2026-12-06）
+
+#### 作ったもの
+
+- `Furigana::Manuscript` と `Line`（原稿の字ごとの区分 `:write`・`:hidden`・`:ruby`・`:never` と、既にあるルビを親文字だけにした行・原稿の字の位置の対応）・`Scanner` と `Occurrence`（章の原稿から振る語の出現を集める）・`Plan` と `WordPlan`（書き込む出現と語ごとのまとめ。S8c-3 の `apply` も同じものを使う）・`Review`（レビューのファイルと要約値）・`Auto`（コマンドの本体）。
+- コマンド `vs furigana`（サブコマンドの一覧）・`vs furigana:auto [章] [--level 値] [--force]`（`samovar/furigana_command.rb`）。`vs --help` の群「振り仮名」。
+- キー `furigana.level`（既定値なし）・`furigana.repeat`（既定値 `chapter`）を `ConfigKeys` に、`picture_book` の `furigana.repeat: all` を `BookProfile` に足した。直下の `config/book.yml` と `scaffolds/novel/config/book.yml` に `furigana:` の節を足した。
+- テスト 3 本・13 件（`manuscript_test.rb`・`plan_test.rb`・`auto_test.rb`）。`docs_allowlist.yml` に `furigana`・`furigana:auto` を載せた（マニュアルは S11b）。
+
+#### 仕様に無かったので決めたこと
+
+1. **技術書の雛形にもキーを載せる**（§1.4。ユーザーの決定）。
+2. **区分の決め方。** 行の全体を見ないのは、コード・HTML のコメントの塊・出力例の囲み（`NotationGuard.machine_data_lines`）・frontmatter・`:::` の行・`@` で始まる行・`<` で始まる行。行の中で見ないのは、行内のコード・URL・HTML のタグとコメント・属性（`{.class}`・`{width=…}`・`{#id}`）・相互参照のラベル・QR の記法・脚注の参照 `[^1]`・リンクの行き先 `(…)`・`|《`。数式は複数行のものも見ない（コードを同じ長さの空白に伏せた写しで、ビルドの数式の型を当てる）。書き込まないが数えるのは、見出し・表の行と、`[…]`（画像の代替テキスト＝キャプション・リンクの文字・索引の印・行内の属性の字）・傍点 `《《…》》` の中。囲み（`:::{.note}`）の中の地の文と引用は本文として書き込む。記法の綴りは、ビルドと lint の定義（`NotationGuard`・`WebNovelMarkTransformer`・`Masking`）を使う。
+3. **MeCab には行の全体を渡す**（既にあるルビは親文字だけにした形で）。語の範囲の字の区分の強いほう（`:never` > `:ruby` > `:hidden` > `:write`）で、その語の扱いを決める。書き込む語は、原稿の中で途切れずに続いていること（記法の記号を挟んだ語には書き込まない）。
+4. **初出と振り済み。** 語は表層で突き合わせる。その章に既にルビのある出現が 1 つでもあれば、`chapter` ではその章に書き込まない（ルビの位置が初出より後でも）。
+5. **語のまとめ。** 書き込む出現の判定に 2 節が 1 つでもあれば 2 節（その判定のラベルと下書き）。1 節どうしで書き込む形が違えば 2 節・`読みが複数`。語は最初に書き込む出現の順に並べる。書き込む出現が無い語（全部が見出しの中・全部がルビつき）は載せない。
+6. **2 節の下書きは漢字の並びごとに `？` を置く**（`{解|？}い`）。語の全体に置くと、著者が読みを書いたとき送り仮名まで親文字に入る。
+7. **前後の文は前と後ろに 5 字ずつ**で、切ったら `…` を付ける。行の頭と終わりの空白は外す。
+8. **振る語が 1 つも無いとき**は、ファイルを書かずに ✅ で知らせる。
+9. **文面**（§6 の 8 に含める）: ✅ と内訳の行は既定のログの水準でも出す（`log_result`）。2 節に固有名詞（`人名`・`地名`・`固有名詞`）があれば、🟡 に「人名・地名は config/furigana.yml の readings: に書くと（例: 真琴: まこと）、次から自動で振ります」を添える（§8.1 の確かめで決めた案内）。知らない基準・知らない `repeat`・MeCab が無い・辞書が読めないときの 🔴 と直し方。
+10. **投稿サイトの記法の本かは引数で渡す**（`Auto.run(web_novel:)`。既定値は `Common.web_novel?`）。テストで設定を書き換えずに済む。
+
+#### 確かめた結果
+
+- **本書を守る確かめ。** 直前のコミット（2e54d821）の木と今の木で、それぞれの `config/book.yml` を読んで `Common::CONFIG` と段の並び（`:full`・`:single`・`:preflight` の 38 段）を書き出して比べた。違いは足した `furigana` の 2 キー（`level: null`・`repeat: "chapter"`）だけで、段の並びは同じだった（台本は scratchpad の `dump_config_steps.rb`）。
+- **写しの本。** 小説の雛形（`scaffolds/novel/`）を写した本で `vs furigana:auto --level grade4` を走らせた。1 節 67 語・83 か所、2 節 27 語（1 字の語 18・人名 4・固有名詞 2・地名 1・読みが複数 2）、💡 の数 11。右側は投稿サイトの記法（`｜躊躇《ためら》う`）。`furigana.level` が無いときの 🔴・知らない基準の 🔴・印を直した後の 🔴（ファイルは 1 バイトも変わらない）・`--force`・章の指定（`11`）も見た。
+- `rake test` は §8.3 の後にまとめて走らせる。`config_keys_test.rb` は、配布用の雛形（`lib/project_scaffold/`）へ複製するまで落ちる（技術書の雛形の `book.yml` に `furigana:` がまだ無いため）。

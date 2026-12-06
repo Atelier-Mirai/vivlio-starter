@@ -1,0 +1,147 @@
+# frozen_string_literal: true
+
+# ================================================================
+# File: lib/vivlio_starter/cli/furigana/auto.rb
+# ================================================================
+# 責務:
+#   vs furigana:auto の本体。章の原稿から振る語を集め、_furigana_review.md を書く。原稿は変えない。
+#
+# 止める場合（どれも 🔴 で、次に打つことを添える）:
+#   - 基準の水準（furigana.level）が無い・知らない値
+#   - MeCab が無い（語に分けられないと何も決められない）
+#   - 著者の辞書 config/furigana.yml が読めない
+#   - レビューのファイルを著者が直している（--force で作り直す）
+#
+# 仕様: furigana-spec.md §2
+# ================================================================
+
+require_relative '../common'
+require_relative '../token_resolver'
+require_relative 'plan'
+require_relative 'review'
+
+module VivlioStarter
+  module CLI
+    module Furigana
+      # vs furigana:auto
+      module Auto
+        module_function
+
+        INDENT = Common::DETAIL_INDENT
+
+        # 2 節に入った固有名詞のラベル（著者の辞書に 1 回書けば済むことを案内する）
+        PROPER_LABELS = %w[人名 地名 固有名詞].freeze
+
+        # @param tokens [Array<String>] 章の指定（無ければ全部の章）
+        # @param level [String, nil] --level の値（無ければ furigana.level）
+        # @param force [Boolean] 直されたレビューのファイルも作り直すか
+        # @param analyzer [Analyzer] MeCab の窓口（テストでは差し替える）
+        # @param web_novel [Boolean] 投稿サイトの記法で書く本か（notation.web_novel）
+        # @return [Integer] 終了コード
+        def run(tokens, level: nil, force: false, analyzer: Analyzer.new, web_novel: Common.web_novel?)
+          # --- 設定と道具の確かめ ---
+          level ||= Common::CONFIG&.dig(:furigana, :level)
+          return report_missing_level if level.to_s.strip.empty?
+          return report_unknown(level) unless Target.valid?(level)
+
+          repeat = Common::CONFIG&.dig(:furigana, :repeat).to_s
+          return report_unknown_repeat(repeat) unless Plan::REPEATS.include?(repeat)
+          return report_missing_mecab unless analyzer.available?
+
+          dictionary = Dictionary.load
+          return report_edited if !force && File.exist?(Review::PATH) && Review.edited?(File.read(Review::PATH))
+
+          # --- 章を読み、書き込む語を決める ---
+          reading = Reading.new(target: Target.new(level), dictionary:, analyzer:)
+          scanner = Scanner.new(reading)
+          occurrences = chapter_paths(tokens).flat_map { scanner.scan(File.basename(it), File.read(it)) }
+          plan = Plan.new(occurrences, repeat:)
+
+          # --- レビューのファイルを書く ---
+          if plan.words.empty?
+            Common.log_result("振り仮名を振る語はありませんでした（基準 #{level}・範囲 #{repeat}）", status: :success)
+            return 0
+          end
+
+          File.write(Review::PATH, Review.render(plan, level:, repeat:, web_novel:))
+          report_written(plan, level, repeat)
+          0
+        rescue DictionaryError => e
+          Common.log_error(e.message, detail: ['YAML の書き方を直してから、もう一度 vs furigana:auto を実行してください'])
+          1
+        end
+
+        # 対象の章の原稿のパス（目録の順）
+        def chapter_paths(tokens)
+          TokenResolver::Resolver.new.resolve(tokens).select { it.valid? && it.exists? }.map(&:path)
+        end
+
+        # --- 出力 ---
+
+        def report_written(plan, level, repeat)
+          auto_count = plan.auto_words.sum { it.writes.size }
+          Common.log_result("#{Review::PATH} を書きました（基準 #{level}・範囲 #{repeat}）", status: :success)
+          Common.log_always("#{INDENT}自動で読みを決めた語: #{plan.auto_words.size} 語・#{auto_count} か所")
+
+          unless plan.ask_words.empty?
+            detail = []
+            if plan.ask_words.any? { PROPER_LABELS.include?(it.label) }
+              detail << '人名・地名は config/furigana.yml の readings: に書くと（例: 真琴: まこと）、次から自動で振ります'
+            end
+            Common.log_warn("読みを書いてほしい語が #{plan.ask_words.size} 語あります（#{Review::PATH} の 2 節）",
+                            detail:)
+          end
+
+          if plan.hidden_count.positive?
+            Common.log_always("💡 見出し・表・角括弧の中には書き込みません（対象の語が #{plan.hidden_count} か所ありました）")
+          end
+          Common.log_always("#{INDENT}確かめたら: vs furigana:apply")
+        end
+
+        def report_missing_level
+          Common.log_error('振り仮名の基準が決まっていません', detail: [
+            'config/book.yml に、対象の読者に合わせて書いてください',
+            '例: furigana:',
+            '      level: grade4   # 小学 4 年生まで習う漢字には振らない',
+            '使える値: grade1〜grade6 / junior（中学で習う字から振る） / non_joyo（常用漢字の外だけ）',
+            '1 回だけ試すなら: vs furigana:auto --level grade4'
+          ])
+          1
+        end
+
+        def report_unknown(level)
+          Common.log_error("振り仮名の基準「#{level}」は使えません", detail: [
+            '使える値: grade1〜grade6 / junior（中学で習う字から振る） / non_joyo（常用漢字の外だけ）',
+            '例: vs furigana:auto --level grade4'
+          ])
+          1
+        end
+
+        def report_unknown_repeat(repeat)
+          Common.log_error("furigana.repeat の値「#{repeat}」は使えません", detail: [
+            'config/book.yml の furigana.repeat を、chapter（章ごとに最初の 1 回だけ）か all（出てくるたびに）にしてください'
+          ])
+          1
+        end
+
+        def report_missing_mecab
+          Common.log_error('vs furigana:auto には MeCab が要ります（原稿を語に分けて読みを決めるため）', detail: [
+            'macOS: brew install mecab mecab-ipadic',
+            'Ubuntu: sudo apt-get install mecab libmecab-dev mecab-ipadic-utf8',
+            'そのあと: gem install natto',
+            '入ったかの確かめ: vs doctor'
+          ])
+          1
+        end
+
+        def report_edited
+          Common.log_error("#{Review::PATH} は編集されています。上書きしませんでした", detail: [
+            '直した内容を原稿に書き込むなら: vs furigana:apply',
+            '直した内容を捨てて作り直すなら: vs furigana:auto --force'
+          ])
+          1
+        end
+      end
+    end
+  end
+end

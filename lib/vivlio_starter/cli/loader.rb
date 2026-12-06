@@ -20,6 +20,7 @@ require_relative 'rename'
 require_relative 'lint'
 require_relative 'metrics'
 require_relative 'index'
+require_relative 'furigana'
 require_relative 'import'
 
 require_relative 'samovar'

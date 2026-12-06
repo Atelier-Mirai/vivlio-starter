@@ -132,6 +132,11 @@ module VivlioStarter
       # 小説投稿サイトの記法を読むか（v2-architecture-spec.md §7.1。読む段は S8 で足す）
       %i[notation web_novel]                          => Spec[default: false],
 
+      # ------- furigana -------
+      # vs furigana の基準の水準と振る範囲（furigana-spec.md §1.4）。基準は著者が決めるので既定値を置かない
+      %i[furigana level]                              => Spec[default: nil],
+      %i[furigana repeat]                             => Spec[default: "chapter"],
+
       # ------- index_glossary -------
       %i[index_glossary enabled]                      => Spec[default: true],
       %i[index_glossary use_mecab]                    => Spec[default: true],

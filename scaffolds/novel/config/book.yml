@@ -12,6 +12,7 @@
 #  • output   : 出力設定（PDF、印刷用 PDF、EPUB、Kindle）
 #  • legal    : 権利ページの文面
 #  • notation : 原稿の記法
+#  • furigana : 振り仮名（vs furigana）
 #  • lint     : 文章校正（vs lint）
 # =============================================================
 
@@ -131,6 +132,15 @@ legal:
 # ======= 原稿の記法 =======
 notation:
   web_novel: true # 小説投稿サイトの書き方（|漢字《かんじ》 のルビ・《《傍点》》・行頭の全角空白）を読む
+
+# ======= 振り仮名（vs furigana:auto → vs furigana:apply） =======
+furigana:
+  level:          # 対象の読者。この水準より上の漢字を含む語に振る
+                  # grade1〜grade6 … 小学 N 年生までに習う漢字には振らない（例: grade4）
+                  # junior … 小学校で習う漢字には振らない（中学で習う字から振る）
+                  # non_joyo … 常用漢字の外の字だけに振る
+  repeat: chapter # chapter … 章ごとに、最初の 1 回だけ振る
+                  # all … 出てくるたびに振る
 
 # ======= 文章校正（vs lint） =======
 lint:
