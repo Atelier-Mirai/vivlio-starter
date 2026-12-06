@@ -55,8 +55,9 @@ module VivlioStarter
           @dictionary = dictionary
           @analyzer = analyzer
           @mazegaki = mazegaki
-          @fixed_words = (dictionary.readings.keys.map { [it, :dictionary] } +
-                          dictionary.skip.map { [it, :skip] } +
+          # 同じ語が両方にあれば skip を先にする（§4.1 の順。apply が [n] の語を skip へ足すため）
+          @fixed_words = (dictionary.skip.map { [it, :skip] } +
+                          dictionary.readings.keys.map { [it, :dictionary] } +
                           mazegaki.keys.map { [it, :mazegaki] })
                          .uniq(&:first)
                          .sort_by { |word, _| -word.length }

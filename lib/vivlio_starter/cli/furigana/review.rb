@@ -28,7 +28,8 @@ module VivlioStarter
         PATH = '_furigana_review.md'
 
         # 末尾の要約値の行
-        FOOTER = /^<!-- vs:furigana level=(?<level>\S+) repeat=(?<repeat>\S+) digest=(?<digest>\h+) -->\n?/
+        # chapters は章を指定して走らせたときだけ（apply が同じ章を読み直すため。原稿のファイル名から .md を除いた形）
+        FOOTER = /^<!-- vs:furigana level=(?<level>\S+) repeat=(?<repeat>\S+)(?: chapters=(?<chapters>\S+))? digest=(?<digest>\h+) -->\n?/
 
         # 節ごとの行の印（1 節は振る、2 節は今回は振らない）
         MARKS = { auto: '[f]', ask: '[ ]' }.freeze
@@ -37,7 +38,8 @@ module VivlioStarter
 
         # @param plan [Plan]
         # @return [String] ファイルの中身（要約値の行を含む）
-        def render(plan, level:, repeat:, web_novel: false)
+        # @param chapters [Array<String>, nil] 章を指定したときの原稿の名前（12-mori）。全部の章なら nil
+        def render(plan, level:, repeat:, web_novel: false, chapters: nil)
           body = +"# 振り仮名のレビュー\n\n"
           body << "- 基準: #{level}（#{level_description(level)}）\n"
           body << "- 範囲: #{repeat}（#{repeat == 'all' ? '出てくるたびに振ります' : '章ごとに、最初の 1 回だけ振ります'}）\n"
@@ -48,7 +50,8 @@ module VivlioStarter
           body << section('2. 読みを書いてください', plan.ask_words, web_novel)
           body << "## 3. 振らない語（config/furigana.yml の skip）\n\n"
           body << "- #{plan.skipped.empty? ? NONE : plan.skipped.join('・')}\n\n"
-          "#{body}<!-- vs:furigana level=#{level} repeat=#{repeat} digest=#{digest(body)} -->\n"
+          scope = chapters ? " chapters=#{chapters.join(',')}" : ''
+          "#{body}<!-- vs:furigana level=#{level} repeat=#{repeat}#{scope} digest=#{digest(body)} -->\n"
         end
 
         # 著者が直したファイルか。要約値の行が無いもの（消したもの）も直したものと見る
@@ -59,6 +62,44 @@ module VivlioStarter
         end
 
         def digest(body) = Digest::SHA256.hexdigest(body)[0, 12]
+
+        # --- 読み取り（vs furigana:apply） ---
+
+        # 1 語の行。右側は最初の空白（半角・全角）までとする（「N か所」以降は著者が消してもよい）
+        ENTRY = /\A- \[(?<mark>[^\]]?)\] \*\*(?<surface>[^*]+)\*\* *→ *(?<form>[^\s　]+)/
+
+        # 印 → 意味。[] は [ ] と同じに読む
+        MARK_MEANINGS = { 'f' => :write, 'n' => :never, ' ' => :hold, '' => :hold }.freeze
+
+        # 読み取った 1 語。line_number はレビューのファイルの行番号、section は 1・2
+        Entry = Data.define(:line_number, :mark, :surface, :form, :section)
+
+        # 読み取った全体。malformed は [行番号, 行] の並び、level・repeat・chapters は要約値の行から
+        # （行が消されていれば nil）
+        Parsed = Data.define(:entries, :malformed, :level, :repeat, :chapters)
+
+        # @return [Parsed]
+        def parse(content)
+          entries = []
+          malformed = []
+          section = nil
+          content.each_line.with_index(1) do |line, number|
+            line = line.chomp
+            case line
+            in /\A## (\d)\./ then section = Regexp.last_match(1).to_i
+            in /\A- \[/ if [1, 2].include?(section)
+              m = line.match(ENTRY)
+              meaning = m && MARK_MEANINGS[m[:mark].downcase]
+              next malformed << [number, line] unless meaning
+
+              entries << Entry.new(line_number: number, mark: meaning, surface: m[:surface], form: m[:form], section:)
+            else nil
+            end
+          end
+          footer = content.match(FOOTER)
+          Parsed.new(entries:, malformed:, level: footer&.[](:level), repeat: footer&.[](:repeat),
+                     chapters: footer&.[](:chapters)&.split(','))
+        end
 
         # 1 語 1 行。`- [印] **語** → 書き込む形　N か所（最初の場所「前後の文」）` と理由のラベル
         def entry_line(word, web_novel)

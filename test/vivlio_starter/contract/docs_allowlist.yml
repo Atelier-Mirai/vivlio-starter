@@ -27,3 +27,4 @@ undocumented_commands:
   # （v2-migration-plan.md §4.5 の 7・furigana-spec.md §5）。原稿に書いたら外す（2026-12-06）
   - "furigana"
   - "furigana:auto"
+  - "furigana:apply"

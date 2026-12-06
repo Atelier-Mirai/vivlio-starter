@@ -14,9 +14,11 @@
 #     Scanner・Plan … 振る語の出現を集め、書き込む出現と語ごとのまとめを決める
 #     Review     … レビューのファイル _furigana_review.md
 #     Auto       … vs furigana:auto の本体
+#     Apply      … vs furigana:apply の本体（DictionaryWriter が著者の辞書へ書き足す）
 #
 # 仕様: furigana-spec.md
 # ================================================================
 
 require_relative 'furigana/reading'
 require_relative 'furigana/auto'
+require_relative 'furigana/apply'

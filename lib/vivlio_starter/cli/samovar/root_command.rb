@@ -68,6 +68,7 @@ module VivlioStarter
               'index:import' => IndexImportCommand,
               'furigana' => FuriganaCommand,
               'furigana:auto' => FuriganaAutoCommand,
+              'furigana:apply' => FuriganaApplyCommand,
               'pdf:compress' => PdfCompressCommand,
               'pdf:pages' => PdfPagesCommand,
               'pdf:read' => PdfReadCommand,

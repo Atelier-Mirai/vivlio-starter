@@ -52,10 +52,10 @@ module VivlioStarter
           return report_edited if !force && File.exist?(Review::PATH) && Review.edited?(File.read(Review::PATH))
 
           # --- 章を読み、書き込む語を決める ---
-          reading = Reading.new(target: Target.new(level), dictionary:, analyzer:)
-          scanner = Scanner.new(reading)
-          occurrences = chapter_paths(tokens).flat_map { scanner.scan(File.basename(it), File.read(it)) }
-          plan = Plan.new(occurrences, repeat:)
+          paths = chapter_paths(tokens)
+          plan = plan_for(paths, level:, repeat:, dictionary:, analyzer:)
+          # 章を指定したときは、apply が同じ章を読み直せるよう、要約値の行に残す
+          chapters = tokens.empty? ? nil : paths.map { File.basename(it, '.md') }
 
           # --- レビューのファイルを書く ---
           if plan.words.empty?
@@ -63,7 +63,7 @@ module VivlioStarter
             return 0
           end
 
-          File.write(Review::PATH, Review.render(plan, level:, repeat:, web_novel:))
+          File.write(Review::PATH, Review.render(plan, level:, repeat:, web_novel:, chapters:))
           report_written(plan, level, repeat)
           0
         rescue DictionaryError => e
@@ -74,6 +74,13 @@ module VivlioStarter
         # 対象の章の原稿のパス（目録の順）
         def chapter_paths(tokens)
           TokenResolver::Resolver.new.resolve(tokens).select { it.valid? && it.exists? }.map(&:path)
+        end
+
+        # 章の原稿から、書き込む出現と語ごとのまとめを決める（apply も同じ決め方で決め直す）
+        # @return [Plan]
+        def plan_for(paths, level:, repeat:, dictionary:, analyzer:)
+          scanner = Scanner.new(Reading.new(target: Target.new(level), dictionary:, analyzer:))
+          Plan.new(paths.flat_map { scanner.scan(File.basename(it), File.read(it)) }, repeat:)
         end
 
         # --- 出力 ---
@@ -124,8 +131,9 @@ module VivlioStarter
           1
         end
 
-        def report_missing_mecab
-          Common.log_error('vs furigana:auto には MeCab が要ります（原稿を語に分けて読みを決めるため）', detail: [
+        # apply も、書き込む場所を auto と同じ語の区切りで決め直すので MeCab が要る
+        def report_missing_mecab(command = 'vs furigana:auto')
+          Common.log_error("#{command} には MeCab が要ります（原稿を語に分けて読みを決めるため）", detail: [
             'macOS: brew install mecab mecab-ipadic',
             'Ubuntu: sudo apt-get install mecab libmecab-dev mecab-ipadic-utf8',
             'そのあと: gem install natto',

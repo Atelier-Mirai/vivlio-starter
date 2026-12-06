@@ -29,7 +29,7 @@ module VivlioStarter
           '執筆・編集支援' => %w[create delete rename renumber],
           '文章校正・統計' => %w[lint metrics],
           '索引・用語集' => %w[index index:plan index:auto index:apply index:export index:import],
-          '振り仮名' => %w[furigana furigana:auto],
+          '振り仮名' => %w[furigana furigana:auto furigana:apply],
           '画像・カバー' => %w[cover],
           'テーマ' => %w[theme theme:add theme:check theme:new],
           'ビルド・出力・プレビュー' => %w[preflight build open pdf:compress pdf:pages]

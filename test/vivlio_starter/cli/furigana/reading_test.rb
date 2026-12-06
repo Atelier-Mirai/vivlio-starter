@@ -8,7 +8,7 @@
 #
 # 検証内容（仕様: furigana-spec.md §4.1。§8.1 の足した条件を含む）:
 #   RD-01: MeCab が 1 通りに読めた語は 1 節。振る字を含まない語は挙げない
-#   RD-02: 著者の辞書の skip は 3 節、readings は MeCab より先に 1 語として当てる（1 節・辞書）
+#   RD-02: 著者の辞書の skip は 3 節、readings は MeCab より先に 1 語として当てる（1 節・辞書）。両方にある語は skip
 #   RD-03: 補助辞書の語は、MeCab の読みが交ぜ書きの形に合えば 1 節・違えば 2 節・読めなければ 2 節
 #   RD-04: 未知語・固有名詞・上位の解析で読みが割れる語・割り付けが決まらない語は 2 節
 #   RD-05: 固有名詞としての別解では、読みが割れたことにしない
@@ -65,6 +65,11 @@ class TestFuriganaReading < Minitest::Test
 
     assert_equal [['真琴', :auto, '{真琴|まこと}', '辞書'], ['僕', :skip, '', nil]],
                  summary(reading(analysis, level: 'grade1', dictionary:).candidates('真琴と僕'))
+
+    # apply は [n] の語を skip へ足すだけなので、readings に残っていても skip を先にする（§4.1 の順）
+    both = Furigana::Dictionary.new(readings: { '真琴' => 'まこと' }, skip: Set['真琴'])
+    assert_equal [['真琴', :skip, '', nil]],
+                 summary(reading(analysis.first(2), level: 'grade1', dictionary: both).candidates('真琴'))
   end
 
   def test_should_check_mecab_reading_against_auxiliary_dictionary
