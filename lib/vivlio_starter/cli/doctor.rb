@@ -29,7 +29,7 @@
 #     ラスタライズ・カバー SVG 変換の主経路
 #   - vips (libvips): 高速画像処理（Enhanced Mode の OCR 用）
 #   - tesseract / tesseract-lang: OCR エンジンと日本語データ（Enhanced Mode 用）
-#   - mecab: 索引機能の読み自動推測
+#   - mecab: 索引機能の読み自動推測・vs furigana（振り仮名の語と読み）
 #   - guesslang (@vscode/vscode-languagedetection): vs lint のコードブロックの言語推定（npm パッケージ）
 #   - mathjax (mathjax-full): 数式の SVG 化（npm パッケージ）
 #   - waifu2x-ncnn-vulkan: AI 画像拡大（オプション）
@@ -219,7 +219,7 @@ module VivlioStarter
           'tesseract' => 'tesseract',
           'tesseract-lang' => nil,
           'waifu2x' => nil,
-          'mecab' => 'mecab', # 索引の読み自動推測・交ぜ書き検出の第 2 層
+          'mecab' => 'mecab', # 索引の読み自動推測・交ぜ書き検出の第 2 層・vs furigana
           'mathjax' => nil, # 数式の SVG 化用（mathjax-full・npm パッケージ）
           'mermaid' => nil, # ```mermaid の図化用（@mermaid-js/mermaid-cli・mmdc）
           'guesslang' => nil, # vs lint のコードブロックの言語推定用（@vscode/vscode-languagedetection）
@@ -1149,7 +1149,7 @@ module VivlioStarter
           'tesseract-lang' => 'Tesseract 日本語学習データ',
           'waifu2x' => 'waifu2x-ncnn-vulkan',
           'ssl-certificates' => 'Google Fonts 用 SSL 証明書',
-          'mecab' => 'MeCab (索引の読み推測・交ぜ書き検出用)',
+          'mecab' => 'MeCab (索引の読み推測・交ぜ書き検出・vs furigana 用)',
           'mathjax' => '数式SVG化 (mathjax-full)',
           'mermaid' => 'mermaid 図化 (mmdc・@mermaid-js/mermaid-cli)',
           'guesslang' => 'Guesslang (vs lint のコードブロックの言語推定・@vscode/vscode-languagedetection)',

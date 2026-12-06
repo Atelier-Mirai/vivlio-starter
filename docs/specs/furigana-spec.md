@@ -445,3 +445,11 @@ skip:                # 振らない語（基準より上の漢字を含んでい
 #### 気づいたこと（直していない）
 
 - 「波括弧」を MeCab が「波」と「括弧」に分け、`波｜括弧《かっこ》` と書き込む。読みは誤っていないが、語の単位が著者の思うものと違うことがある。気になる語は辞書の `readings:` に書けば 1 語として当たる（§4.4）。
+
+### 8.4 S8c-4 仕上げ（2026-12-06）
+
+- `vs doctor` の MeCab の説明に `vs furigana` を足した（導入の案内の名前 `MeCab (索引の読み推測・交ぜ書き検出・vs furigana 用)` と、コメント 2 か所）。
+- `vs --help` の群「振り仮名」に 3 つのコマンドが並ぶことを見た（S8c-2・S8c-3 で足した）。
+- `notation-implementation-guide.md` §2 の共通基盤の表に `Furigana::Manuscript` の行を足した。書き込む記法は今のルビで、記法は増やさない。字を親文字にされては困る記法を新設したら、`NEVER_INLINE` か `HIDDEN_INLINE` へ足す。
+- **本書を守る確かめ。** S8c の前（`beded3ba`）と今で、本書の `Common::CONFIG` と段の並び（38 段）を書き出して比べた。違いは `furigana` の 2 キーだけ。契約 HTML（`--no-clean` の写しの `.cache/vs/build/html/`）のバイト単位の比べでは、HTML の 77 件が全部同じだった。違ったのは showcase の SVG 2 件だけで、中に埋め込んだ PNG の `tEXt` の作成日時（`date:create`。組んだ時刻）だけが違う（S8c とは関係ない）。
+- `rake test`・`rake test:standard` とも 4958 本が通った（skip 1）。`bundle exec rubocop` は 792 ファイルで違反 0。
