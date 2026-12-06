@@ -425,6 +425,8 @@ Kindle の囲みの 3 点の型（`.claude/CLAUDE.md` の「Kindle degradation c
 | `theme.name` | 新設 | `standard` | 種類の既定値で変わる。`theme-contract-spec.md` §4 |
 | `lint.ruleset` | 新設 | `technical` | §6 |
 | `notation.web_novel` | 新設 | `false` | 小説投稿サイトの記法を読む（§7.1） |
+| `furigana.level` | 新設 | 無し | `vs furigana` の基準の水準（`grade1`〜`grade6`・`junior`・`non_joyo`）。無ければ `vs furigana:auto` が 🔴。`furigana-spec.md` §1.4 |
+| `furigana.repeat` | 新設 | `chapter` | 種類の既定値で `picture_book` は `all`。`furigana-spec.md` §2.2 |
 | `metrics.use` | 値を追加 | `standard` | `none` を足す（分量の判定をしない）。§6 |
 | `output.epub.layout`・`output.kindle.layout` | 廃止 | | 案内文: 「レイアウトは本全体で一つです。page.layout に書いてください」。値は `reflowable` しか有効でなかったので、`moved_to:` は付けない |
 
@@ -528,7 +530,7 @@ theme:
 | 縦中横（自動） | L3 の後処理の一段 | 条件は `traits.vertical?`。本文の中の半角の数字 1〜2 桁と、半角の `!?`・`?!`・`!!`・`??` を `span.tcy` で包む。コード・数式・ルビの読み・`span.tcy` の中・URL・横組みの箱・奥付と権利ページは対象にしない | 確定した（`novel-vertical-spec.md` §5.3）。3 桁以上は包まず、lint が知らせる |
 | 小説投稿サイトの記法（`\|漢字《かんじ》`・`《《…》》`） | B | 前処理の一段 `transform_web_novel_marks!`。条件は `features.web_novel`。ルビは vs の `{漢字\|かんじ}` へ、傍点は `[…]{.sesame}` へ置き換える | **前処理で受ける。`vs import` にはしない。** 投稿サイトと本の両方へ同じ原稿を出す著者が対象で、原稿を書き換えると二つの原稿を持つことになるため。受ける範囲は `novel-vertical-spec.md` §5.4 |
 | 小説の表記の lint | （記法ではない） | `lint.ruleset: novel`（§6） | 規則は `novel-vertical-spec.md` §6.2 |
-| `vs furigana` | （コマンド） | 原稿を書き換えるコマンド。ビルドの段ではない | 対象の水準は `furigana-level-spec.md`。本書の枠では、ルビの記法が今の `{漢字\|よみ}` のままであることだけを前提にする。仕様は `furigana-spec.md`（段階 S8c） |
+| `vs furigana` | （コマンド） | 原稿を書き換えるコマンド。ビルドの段ではない | 対象の水準は `furigana-level-spec.md`。本書の枠では、ルビの記法が今の `{漢字\|よみ}` のままであることだけを前提にする。仕様は `furigana-spec.md`（段階 S8c）。`notation.web_novel: true` の本では `｜親文字《よみ》` で書き込む（同 §4.5） |
 | 背表紙とくるみ表紙 | （出力） | `build cover spread` の段（§3.3） | 背幅はページ数と紙の厚さから求める。紙の厚さは著者が答えを持つ値なので `book.yml` のキーにする。仕様は `cover-spread-spec.md`（段階 S8b） |
 | 絵本のページの区切り | （原稿の構造） | L1 の固定レイアウトの読み込み（§3.5） | 記法の型には入れない |
 | 動画 | E ＋ C | `figure.vs-video`（§4.5） | |

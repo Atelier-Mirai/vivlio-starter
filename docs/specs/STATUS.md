@@ -20,7 +20,7 @@
 | `novel-vertical-spec.md` | 縦書きの小説。縦書きの経路・テーマ `novel`・判型のプリセット（文庫・B6・新書・四六）・傍点と縦中横・投稿サイトの記法・小説の lint・雛形 `scaffolds/novel/` | 実装済み（段階 S8。S8-1・S8-2 は 2026-11-19、S8-3 は 2026-11-20、S8-4 は 2026-11-21、S8-5・S8-6 は 2026-11-26、S8-7 は 2026-11-28 に完了。基準 r4（N1 を足した）・実装記録は §10） |
 | `v2-master-merge-spec.md` | master（1.1.0・改善案 #146〜#188・92 コミット）を `v2` へ 10 回に分けて取り込む（SM-1〜SM-10）。1.x の CSS と `epub_builder.rb` の差分の写す先・見出しの折り返しを base で一度だけ決める（#185）・基準 r5 | 実装中（2026-11-28 に計画をユーザーが了承。SM-1〜SM-17 と基準 r5 は 2026-12-04、SM-18（1.1.1・#227〜#232）は 2026-12-06） |
 | `cover-size-independence-spec.md` | 表紙を判型に依らない作りにする。表紙のコードの判型の表を無くして寸法を判型のプリセットから引く・比の違う画像の扱い・同梱の SVG のひな形を縦長の判型に合わせる・下敷きの画像 | 実装済み（S8-3・2026-11-20。実装記録は §8）。S9-1 で横長・正方形の判型を足すとき §6 の 3 と 5 をもう一度行う |
-| `furigana-spec.md` | `vs furigana`（半自動の振り仮名。`furigana:auto` → `furigana:apply` の 2 段） | 骨格だけ（段階 S8c の最初に書き足す） |
+| `furigana-spec.md` | `vs furigana`（半自動の振り仮名。`furigana:auto` → `furigana:apply` の 2 段） | 実装中（段階 S8c。中身は 2026-12-06 に Fable の答え（`v2-s8b-s8c-consultation.md` §4.2〜§4.6）から書き足した。実装記録は §8） |
 | `picture-book-spec.md` | 絵本（固定レイアウト）。原稿の形（`@page`・`@spread`・文字の箱）・寸法と見開き・四つの出力先（Kindle は閲覧用 PDF のページの画像）・テーマ `picture-book`・雛形 `scaffolds/picture_book/` | 仕様済み・着手待ち（段階 S9。S9-0 の KDP の確かめは S8 の間に行える） |
 | `video-spec.md` | 動画（どの種類の本でも使う記法と、出力先ごとの置き換え） | 骨組みだけ（段階 S10 の最初に中身を書く） |
 
@@ -46,7 +46,7 @@
   | `css-layer-restructure-spec.md` | 層・ファイルの分け方・平らな CSS | 層の順・Kindle 用の CSS の作り方（実装済み。S8-1 の物理方向の見直しは 2026-11-19 に済み・§10.12） |
   | `novel-vertical-spec.md` | 縦書きの経路・テーマ `novel`・小説の記法と lint・雛形 | S8 の小段階と完了の条件 |
   | `cover-spread-spec.md` | 背表紙とくるみ表紙 | 製本の方式・背幅・型紙・背の中身（実装済み。S8b の了承を得て 2026-12-06 に archives へ移した） |
-  | `furigana-spec.md`（骨格） | `vs furigana`（対象の水準は `furigana-level-spec.md`） | S8c |
+  | `furigana-spec.md` | `vs furigana`（対象の水準は `furigana-level-spec.md`） | S8c の小段階と完了の条件・レビューのファイルと `config/furigana.yml` の形 |
   | `picture-book-spec.md` | 固定レイアウトの経路・原稿の形・テーマ `picture-book`・雛形 | S9 の小段階と完了の条件 |
   | `video-spec.md`（骨組み） | 動画の記法と、出力先ごとの置き換え | S10 |
 
