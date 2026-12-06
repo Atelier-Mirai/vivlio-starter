@@ -347,7 +347,7 @@ module VivlioStarter
         sections = out[/book\.yml の設定\n\n(.*?)\n\n/m, 1].lines
 
         assert_equal 0, status
-        assert_equal 16, sections.size
+        assert_equal 17, sections.size # S8c-2 で furigana を足した
         sections.each { assert_match(/\A  \S+ +\S/, it) }
       end
 
