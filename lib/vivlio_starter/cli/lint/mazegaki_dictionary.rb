@@ -288,6 +288,29 @@ module VivlioStarter
                   .transform_keys { Regexp.new(Regexp.escape(it)) }
                   .merge(GUARDED)
                   .freeze
+
+        # 振り仮名の補助辞書（vs furigana。furigana-spec.md §4.4）。漢字表記 → 交ぜ書きの形。
+        #
+        # 交ぜ書きの形のかなの部分は、その位置の漢字の読みである（`がい子 → 碍子` の「がい」は「碍」の読み）。
+        # 残る漢字（「子」）の読みは辞書に無いので、語の全体の読みは作らない——交ぜ書きの形を
+        # MeCab に読ませると「しきい値」が「しきいね」、「ほう章」が「ほうあきら」になる（149 語中 33 語が
+        # 漢字表記の読みと違った。2026-12-06 実測）。使う側は、MeCab が漢字表記に付けた読みが
+        # この形に合うかを見る（Furigana::Reading）。
+        # KANJI_CHOICE は漢字どうしの対応で、かなの側が読みではないので入れない。
+        # GUARDED は前後の制約（先読み・後読み）を外した綴りを使う。
+        # 1 つの漢字表記に交ぜ書きの形が 2 つある語（`隠ぺい`・`いん蔽` → 隠蔽）は両方を持つ。
+        # 二つを合わせると語の全体の読みが決まる（読みは両方の形に合わなければならない）。
+        # @return [Hash{String => Array<String>}]
+        def readings
+          @readings ||= begin
+            guarded = GUARDED.to_h { |pattern, kanji| [pattern.source.gsub(/\(\?<?[!=][^)]*\)/, ''), kanji] }
+            JOYO.merge(HYOGAI, guarded, MECAB_ONLY)
+                .group_by { |_kana, kanji| kanji }
+                .transform_values { |pairs| pairs.map(&:first).freeze }
+                .freeze
+          end
+        end
+        module_function :readings
       end
     end
   end
