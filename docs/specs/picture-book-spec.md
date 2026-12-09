@@ -362,6 +362,8 @@ S9-7 の完了のコミットで、基準を r6 に上げ、`P1`（`scaffolds/pi
 
 ### 11.2 S9-1 軸を開く（2026-12-09）
 
+**2026-12-09 ユーザー了承。** 判型の名前（`B5L`・`A4L`・`SQ210` とプリセットの名前。基準の字の大きさは S9-6 で決める）・`FixedLayoutCatalogCheck` の 🔴 の文面・`theme.name` を S9-6 で足すこと（下の「仕様と違えたこと」の 1）。
+
 #### 作ったもの
 
 - **`OutputTarget.for(id, traits)`**（`build/output_target.rb`）: 登録表の鍵を `[id, layout]` にし、`register(target, layout:)`（既定 `:reflowable`）で登録する。`for` の `traits` は既定で `Common.traits`。`EpubFlow#run!` はビルドの開始時に決めた `BuildPlan.current.traits` を渡す（`v2-architecture-spec.md` §3.2 の「ビルドの途中で設定を読み直さない」）。
