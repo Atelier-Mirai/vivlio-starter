@@ -30,12 +30,17 @@ module VivlioStarter
           assert_empty notice(kindle: false, available: false)
         end
 
+        # 固定レイアウト（絵本）の Kindle は KPF にしない（EPUB を KDP へ出す。picture-book-spec.md §5.2）
+        def test_should_say_nothing_for_a_fixed_layout_book
+          assert_empty notice(kindle: true, available: false, fixed: true)
+        end
+
         private
 
-        def notice(kindle:, available:)
+        def notice(kindle:, available:, fixed: false)
           targets = Targets.new(pdf: true, print_pdf: false, epub: false, kindle:)
           lines = []
-          Common.with_emit_sink(lines) { KindlePreviewerNotice.report(targets:, available: -> { available }) }
+          Common.with_emit_sink(lines) { KindlePreviewerNotice.report(targets:, available: -> { available }, fixed:) }
           lines
         end
       end

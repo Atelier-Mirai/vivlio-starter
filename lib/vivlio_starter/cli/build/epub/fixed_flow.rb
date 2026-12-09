@@ -74,7 +74,7 @@ module VivlioStarter
           Epub::FixedFonts.embed!(root, pages, source: method(:source_path))
           stage_page_images!(root, pages)
           stage_css_assets!(root, pages)
-          cover = stage_cover!(root)
+          cover = stage_cover!(root, embed: Common.epub_embed?)
 
           # --- Phase: XHTML と梱包 ---
           xhtmls = pages.map { write_xhtml!(it) }
@@ -106,11 +106,12 @@ module VivlioStarter
           (Common.traits.binding == :rtl) ^ sheet.number.odd? ? :right : :left
         end
 
-        def metadata
+        # @param meta [Hash{String => String}] OPF 2 の形の meta（Kindle の指針のメタデータ）
+        def metadata(meta: {})
           Epub::FixedPackage::Metadata.new(
             identifier: Epub::Opf.stable_project_uuid || "urn:uuid:#{SecureRandom.uuid}",
             title: VivliostyleConfigWriter.resolve_title, creator: VivliostyleConfigWriter.resolve_author,
-            language: VivliostyleConfigWriter.resolve_language, progression: Common.traits.binding.to_s, meta: {}
+            language: VivliostyleConfigWriter.resolve_language, progression: Common.traits.binding.to_s, meta:
           )
         end
 
@@ -175,10 +176,10 @@ module VivlioStarter
           FileUtils.cp(source, dest)
         end
 
-        # 表紙の画像（output.epub.embed が true のとき）。本文の絵の上限は当てない（ストアの表紙の寸法）
+        # 表紙の画像（output.epub.embed・output.kindle.embed が true のとき）。本文の絵の上限は当てない（ストアの表紙の寸法）
         # @return [String, nil] パッケージの中の位置
-        def stage_cover!(root)
-          return nil unless Common.epub_embed?
+        def stage_cover!(root, embed:)
+          return nil unless embed
 
           cover = Epub::Workspace.resolve_cover_image_path
           return nil unless cover && File.exist?(cover)

@@ -9,7 +9,7 @@
 # 検証内容（v2-architecture-spec.md §2.5・§8 の S5 の決め 2・3・6）:
 #   - 既定の本（横書き・リフロー）は違反 0 件
 #   - 知らない book.type・page.writing_mode・page.layout は 🔴（書ける値を示す）
-#   - page.layout: fixed は S9 まで 🔴（その間は、索引と用語集の 🟡 を重ねない）
+#   - page.layout: fixed の本は四つの出力先とも組める（S9-5 で Kindle を開いた）。索引と用語集を有効にした本は 🟡
 #   - 設定が無い（プロジェクトの外）ときは何も出さない（ProjectRootCheck が示す）
 #   - テーマ（theme-contract-spec.md §9 の S6 の完了の条件 6）: 本の themes/ に無い名前・合わない契約の版・
 #     テーマの supports: に無い組方向と出力先は 🔴 で、次にすることを示す。縦書きの本は、standard が
@@ -159,34 +159,21 @@ end
         assert_equal '書ける値: reflowable・fixed', violations[1].detail
       end
 
-      # 固定レイアウトは出力先ごとに開く（picture-book-spec.md §9.2 の決まり 1）。PDF と入稿用 PDF は S9-3、EPUB は S9-4 で組める
-      def test_should_build_a_fixed_layout_book_into_pdf_print_pdf_and_epub
+      # 固定レイアウトは出力先ごとに開いた（picture-book-spec.md §9.2 の決まり 1）。S9-5 で四つとも組める
+      def test_should_build_a_fixed_layout_book_into_every_target
         with_themes(FIXED_THEME) do |root|
           assert_empty validate({ theme: { name: 'fixed' }, page: { writing_mode: 'horizontal', layout: 'fixed' },
-                                  output: { targets: %w[pdf print_pdf epub] }, index_glossary: { enabled: false } }, root)
+                                  output: { targets: %w[pdf print_pdf epub kindle] }, index_glossary: { enabled: false } }, root)
         end
       end
 
-      def test_should_stop_a_fixed_layout_book_from_kindle_until_it_exists
-        with_themes(FIXED_THEME) do |root|
-          violations = validate({ theme: { name: 'fixed' }, page: { writing_mode: 'horizontal', layout: 'fixed' },
-                                  output: { targets: %w[pdf epub kindle] }, index_glossary: { enabled: false } }, root)
-
-          assert_equal 1, violations.size
-          assert_predicate violations.first, :error?
-          assert_equal '固定レイアウト（page.layout: fixed）の本は、この版ではまだ kindle を組めません', violations.first.message
-          assert_equal 'config/book.yml の output.targets から kindle を外してください（pdf・print_pdf・epub は組めます）',
-                       violations.first.detail
-        end
-      end
-
-      # Kindle を止めている間は索引の 🟡 を重ねず、組める本（PDF・EPUB）には 🟡 を出す
-      def test_should_add_the_index_warning_only_when_the_fixed_book_can_be_built
+      # 索引と用語集のページは作らないので、有効にした本には 🟡 を出す（どの出力先でも）
+      def test_should_warn_a_fixed_layout_book_with_the_index_enabled
         with_themes(FIXED_THEME) do |root|
           fixed = { theme: { name: 'fixed' }, page: { writing_mode: 'horizontal', layout: 'fixed' }, index_glossary: { enabled: true } }
 
           assert_equal %i[warn], validate(fixed.merge(output: { targets: %w[pdf epub] }), root).map(&:severity)
-          assert_equal %i[error], validate(fixed.merge(output: { targets: %w[pdf kindle] }), root).map(&:severity)
+          assert_equal %i[warn], validate(fixed.merge(output: { targets: %w[pdf kindle] }), root).map(&:severity)
         end
       end
 

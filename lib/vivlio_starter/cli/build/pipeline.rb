@@ -83,6 +83,8 @@ module VivlioStarter
           Build::RotateTableImages.arm!(mode == :full && plan.rotate_table_images?)
           # 画像の測定も同じ。測るのは shrink oversized images の段（t.any_pdf?）だけである。
           Build::DerivedImage.arm!(mode == :full && targets.any_pdf?)
+          # 固定レイアウトの Kindle は、PDF 枝が組んだ本文をページの画像にする（picture-book-spec.md §2.4）
+          Build::Epub::FixedImageFlow.arm!(mode == :full && plan.traits.fixed? && targets.kindle)
           started_at = Process.clock_gettime(Process::CLOCK_MONOTONIC)
           # 段の中の処理（前処理の段の表）も、開始時に決めた plan を読む（設定を読み直さない）
           BuildPlan.install(plan) do
@@ -148,6 +150,7 @@ module VivlioStarter
         ensure
           Build::RotateTableImages.release!
           Build::DerivedImage.release!
+          Build::Epub::FixedImageFlow.release!
         end
 
         # 臨界経路である PDF 枝をメインスレッドで走らせ、EPUB 枝を子スレッドへ出す。
@@ -329,6 +332,9 @@ module VivlioStarter
             # 固定レイアウトの本で、紙面からあふれた文字を、組んだ本文の PDF で調べる（picture-book-spec.md §2.3）。
             # 入稿用は絵の枠が広がるだけで文字の組みは同じなので、閲覧用の本文で 1 回見れば足りる
             ['check text overflow', -> { Build::PageSpreads.check_overflow!(entries) }, need_viewing_pdf && !reflow, :pdf, :whole_book],
+            # 固定レイアウトの Kindle は、組んだ本文のページを画像にする。写しを置いて、待っている EPUB 枝を
+            # すぐに解放する（後の段が本文の PDF を書き換えても、組み上がった紙面を読めるように）
+            ['snapshot pages for kindle', -> { Build::Epub::FixedImageFlow.snapshot! }, t.kindle && !reflow, :pdf, :whole_book],
             # Kindle は KFX が transform を解さず回転テーブルが素の表に戻るため、組み上がった
             # ページを画像へ焼く。**dedup 前のこのレンダ**を使う——後段の再レンダを待つと
             # Kindle 枝の開始が 150 秒遅れ、PDF 枝の陰に収まらなくなる

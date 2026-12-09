@@ -100,7 +100,7 @@ module VivlioStarter
 
       # 固定レイアウトの本は、前処理・VFM・後処理・部扉・前付・目次・章扉・索引の段を載せない
       # （v2-architecture-spec.md §3.3・picture-book-spec.md §6）。ページの HTML を作る段（S9-2）と、文字のあふれの検査・
-      # 見開きで開く指定（S9-3）を足す
+      # 見開きで開く指定（S9-3）、Kindle のページの画像にする本文の写し（S9-5）を足す
       def test_should_drop_the_reflowable_steps_from_a_fixed_layout_book
         all = targets_from(%w[pdf print_pdf epub kindle])
         reflowable = with_layout(:reflowable) { step_labels(:full, all) }
@@ -110,10 +110,13 @@ module VivlioStarter
                       "generate part title pages", "generate front and back matter html", "generate toc html",
                       "extract rotate table images", "backlink dedup", "build front and back matter",
                       "check chapter leads"], reflowable - fixed
-        assert_equal ["build page spreads", "check text overflow", "set page layout"], fixed - reflowable,
+        assert_equal ["build page spreads", "check text overflow", "snapshot pages for kindle", "set page layout"], fixed - reflowable,
                      "前処理・VFM・後処理の代わりに、ページの HTML を作る"
         assert_equal fixed.index("build overall pdf") + 1, fixed.index("check text overflow")
+        assert_equal fixed.index("check text overflow") + 1, fixed.index("snapshot pages for kindle")
         assert_equal fixed.index("shorten destination names") + 1, fixed.index("set page layout")
+        refute_includes with_layout(:fixed) { step_labels(:full, targets_from(%w[pdf epub])) }, "snapshot pages for kindle",
+                        "Kindle を選ばない本は写さない"
         assert_equal fixed.index("prepare cover assets") + 1, fixed.index("build page spreads")
         assert_includes with_layout(:fixed) { step_labels(:full, targets_from(%w[kindle])) }, "build overall pdf",
                         "Kindle のページの画像の元になる閲覧用 PDF を組む"

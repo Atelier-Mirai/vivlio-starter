@@ -1,7 +1,7 @@
 # 絵本（固定レイアウトの経路・原稿の形・テーマ `picture-book`・雛形）
 
 > 作成日: 2026-11-17
-> ステータス: **実装中**（段階 S9。S9-1〜S9-4 完了・了承・S9-0 は KDP の結果待ち。実装記録は §11）
+> ステータス: **実装中**（段階 S9。S9-1〜S9-4 完了・了承・S9-5 完了（了承待ち）・S9-0 は KDP の結果待ち。実装記録は §11）
 > 対象: 絵本を固定レイアウトで `pdf`・`print_pdf`・`epub`・`kindle` の四つに組むための、原稿の形・契約 HTML・寸法と見開き・出力先・段の表・既定のテーマ `picture-book`・雛形 `scaffolds/picture_book/`
 > 出自: `v2-s9-picture-book-consultation.md` §4（2026-11-17・Fable）。確かめの点（§0 の末尾）は同日にユーザーが「勧めのとおり」と答えた。段階の順と判断の線は `v2-plan-review-consultation.md` §4
 > 組になる仕様書: `v2-architecture-spec.md`（§3.5 の固定レイアウトの経路・§4 の出力先）・`theme-contract-spec.md`（§2.7 の固定レイアウトの契約 HTML）・`video-spec.md`（動画。S10）・`v2-migration-plan.md`（段階の順・基準・判断の線）
@@ -514,3 +514,32 @@ S9-7 の完了のコミットで、基準を r6 に上げ、`P1`（`scaffolds/pi
 - **材料の本 F1**（`../vivlio-starter-v2-baseline/check/s9-4/`。S9-3 の `make_f1.rb` の写しで作り、`scripts/build_copy.rb --targets pdf,epub` で `vs build`）は終了コード 0。EPUB は 6 ページ・0.9 MB（表紙の画像が 0.85 MB）で、EPUBCheck は致命・エラー・警告 0。OPF の `rendition:*`・`page-spread-*`（右・左・右・左・右・左）・各ページの `viewport`（`width=688, height=971`）・`nav` を見た。`epub` だけを選んだ組み（閲覧用 PDF を組まない）も終了コード 0・EPUBCheck 0。
 - **本書と小説を r5.1 と比べた**（`EpubFlow` の段を切り出し、`Epub::Stylesheets.bundle_flat!` に引数を足したので、§9.2 の決まり 2。台本は `check/s9-4/build_compare.sh`）。B1 は S9-3 と同じく `@today` の出力（12/6 と 12/9）だけが違う（PDF p88 の 30 画素・EPUB と Kindle 用 EPUB の `22-extensions.xhtml` の 2 行・Kindle の中間生成物は要素 27,590 で `computedstyle` の差 0）。N1 は、S9-3 で了承を得た表紙の 2 ページ（30 → 32 ページ）だけが r5.1 と違い、S9-3 の N1 の PDF とは 32 ページとも画素の差 0。EPUB と Kindle 用 EPUB の差 0、Kindle の中間生成物の差 0。EPUBCheck は 4 つとも致命・エラー・警告 0。
 - テスト: `fixed_package_test.rb`（5 件）・`fixed_fonts_test.rb`（3 件）・`fixed_flow_test.rb`（2 件。ImageMagick が無ければ飛ばす）・`build_command_test.rb`（＋1 件）・`trait_combination_check_test.rb`（kindle だけを止める形に書き換えた）。`rake test` は 5,008 件・失敗 0・スキップ 1。`bundle exec rubocop` は指摘 0。
+
+### 11.6 S9-5 Kindle（画像のページ）（2026-12-09）
+
+**了承待ち**（下の「作ったもの」の 🔴 の文面と作成の一覧、「決めたこと」の 1〜3）。
+
+#### 作ったもの
+
+- **流れ**（`build/epub/fixed_image_flow.rb`・`Epub::FixedImageFlow`）: `EpubFlow` が梱包の方法 `:fixed_epub_images` のときにここへ渡す。PDF 枝が組んだ本文の PDF（`_sections.pdf`。表紙を結合する前の、原稿のページだけのもの）を `pdftoppm` で長辺 1920px・品質 85 の JPEG にし、1 ページ 1 枚の XHTML に画像を 1 枚だけ置いて、クリーン EPUB と同じ梱包（`Epub::FixedPackage`）で `<名前>-kindle.epub` にする。KPF にはしない（`v2-feasibility-notes.md` §4.1）。
+  - 画像の `alt` は、そのページの絵の `alt` と、ページの文字（文字の箱と奥付。ルビの読みは除く）を全角の空白でつないだもの（§2.4）。
+  - `viewport` はページの HTML のもの（判型を 96dpi の px にした値。クリーン EPUB と同じ）。画像は CSS でその大きさに敷く。Kindle の CSS は `var()` を読まないので px で書く。
+  - OPF の Kindle の指針のメタデータは、S9-0 の版と同じ組（`fixed-layout` `true`・`original-resolution`（`viewport` の値）・`orientation-lock` `none`・`primary-writing-mode`（横書きは `horizontal-lr`、縦書きは `vertical-rl`）・`book-type` `children`）。
+  - 表紙は `output.kindle.embed` が true のときだけ入れる（今の決めのまま。既定の false は、KDP の表紙の欄に上げた画像と二重にならないため）。
+  - 本文の PDF のページ数が原稿のページ数と違えば 🔴「Kindle 用の EPUB を作れませんでした（本文 PDF が N ページで、原稿は M ページです）」で作らない（ページと画像が 1 枚ずれた本を出さない）。
+- **枝の待ち合わせ**: PDF 枝に段 `snapshot pages for kindle`（`check text overflow` の直後。固定レイアウトで `kindle` を選んだ本だけに載る）を足した。本文の PDF を `.cache/vs/build/kindle-pages.pdf` へ写し、待っている EPUB 枝を解放する。門の形は `RotateTableImages` と同じ（`arm!`・`release!`・`wait_until_ready!`。PDF 枝の終わりにも必ず解放する）。写しを読むのは、PDF 枝の後の段が本文の PDF を書き換えても、組み上がった紙面を読むためである。材料の本では、EPUB 枝が 14 秒待った（クリーン EPUB を先に作っても PDF の方が遅い）。
+- **固定レイアウトを止める 🔴 を外した**（§9.2 の決まり 1。`TraitCombinationCheck#fixed_layout` を消した）。固定レイアウトの本は四つの出力先とも組める。
+- **作成の一覧**: 固定レイアウトの本の Kindle は KPF ではなく `<名前>-kindle.epub` を載せ、大きさを添える（「vivlio_starter_v1.1.0-kindle.epub（0.1 MB）」）。**Kindle Previewer の入れ方の 💡**（`KindlePreviewerNotice`）は、固定レイアウトの本では出さない（KPF を作らないので、Kindle Previewer が無くても失うものが無い）。
+
+#### 仕様に無かったので決めたこと
+
+1. **材料の PDF は、結合した閲覧用 PDF ではなく、表紙を結合する前の本文の PDF にする。** 表紙は `cover-image`（§5.4）で、ページの並びに入れない。結合した PDF から表紙のページを数えて外すより、原稿のページと 1 対 1 の本文の PDF を読む方が、ページと原稿の対応が作りで決まる。
+2. **ページの画像の大きさ（1920px・品質 85）は下げない**（§4.2 の測り）。材料の本の 6 ページは平均 64 KB・最大 82 KB で、目安の 400 KB を大きく下回る。絵が単純な図形なので小さく出ている。写真や細かい筆致の絵では大きくなるので、`vs build --log` に平均と最大を示す（「ページの画像: 平均 64 KB・最大 82 KB（目安 400 KB）」）。雛形の本（S9-7）でも測って記録する。
+3. **KDP のプレビューは、この段階では見ない。** S9-0 の答えはまだ無く（`vivlio-starter-kdp` スキルを作ってから）、§9.3 のとおり S9-7 でユーザーが雛形の Kindle 用の EPUB を上げて見る。それまでの作りは §9.1 の「B が通る」の場合（計画どおり）とする。B が通らなかったときの手は §9.1 の表のとおり。
+
+#### 確かめた結果
+
+- **材料の本 F1**（`../vivlio-starter-v2-baseline/check/s9-5/`。S9-4 の `make_f1.rb` の写し）を `--targets pdf,epub,kindle` で `vs build` して終了コード 0。Kindle 用の EPUB は 6 ページ・0.1 MB（表紙なし）、EPUBCheck は致命・エラー・警告 0。クリーン EPUB も EPUBCheck 0。OPF の `rendition:*`・`page-spread-*`（右・左・右・左・右・左）・Kindle の指針のメタデータを見た。
+- **Kindle Previewer 4.0.6**（確かめの途中で 4.0.5 から上げ、両方で同じ結果を得た）: 表紙を入れた写し（書名を `vs-test S9-5 F1` にし、`output.kindle.embed: true`・`--targets kindle` だけ。閲覧用 PDF は出さずに組む）を変換して、記録は Success・エラー 0・品質の問題 0・Enhanced Typesetting は Not Supported（固定レイアウトとして正しい）。タブレットの横向きで §9.3 の 8 か所を撮った（`check/s9-5/kp/shots/`）: 表紙・1 ページ目が右に 1 枚・見開きの絵がつながる（間に細い線。§4.3 で受け入れたもの）・ルビ（「森」に「もり」）・文字だけのページ・目次（「森へ」「よる」。「よる」で 4・5 ページの見開きへ飛ぶ）・奥付（PDF の副題の波ダッシュも画像なので出る）・左から右へのめくり。最後のページ（6 ページ・左）は、Kindle Previewer では 1 枚で中央に出る。4.0.6 の画面は `check/s9-5/kp406/shots/`。
+- **本書と小説を r5.1 と比べた**（段の表と `EpubFlow` に手を入れたので、§9.2 の決まり 2。台本は `check/s9-5/build_compare.sh`）。S9-4 と同じく、B1 は `@today` の出力だけ（PDF p88 の 30 画素・EPUB と Kindle 用 EPUB の `22-extensions.xhtml` の 2 行・Kindle の中間生成物の `computedstyle` の差 0）、N1 は S9-3 で了承を得た表紙の 2 ページだけが違い、S9-4 の N1 の PDF とは 32 ページとも画素の差 0。EPUBCheck は 4 つとも 0。B1 の KPF の変換（Kindle Previewer 4.0.6）は、4.0.5 と同じくエラー 0・注意 30 件。
+- テスト: `fixed_image_flow_test.rb`（4 件）・`kindle_previewer_notice_test.rb`（＋1 件）・`trait_combination_check_test.rb`（四つの出力先とも組める形に書き換えた）・`plan_test.rb`（写しの段）。`rake test` は 5,012 件・失敗 0・スキップ 1。`bundle exec rubocop` は指摘 0。

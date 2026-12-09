@@ -14,6 +14,7 @@ module VivlioStarter
       # Kindle Previewer が無くても Kindle 向けのビルドは通り（KPF への変換だけを飛ばす）、
       # 原稿の誤りでもないので止めない。vs new や vs doctor では言わない——Kindle を選んで
       # いない著者に Kindle の話をしても、体験が悪くなるだけだった（ユーザーの指摘）。
+      # 固定レイアウト（絵本）の本は KPF を作らず EPUB のまま KDP へ出すので、言わない（picture-book-spec.md §5.2）。
       # ================================================================
       module KindlePreviewerNotice
         module_function
@@ -22,8 +23,9 @@ module VivlioStarter
 
         # @param targets [Build::Targets] 出力ターゲット（既定は book.yml から解決）
         # @param available [#call] Kindle Previewer のコマンドがあるか（テストで差し替える）
-        def report(targets: Targets.resolve, available: -> { Common.external_command_available?(COMMAND) })
+        def report(targets: Targets.resolve, available: -> { Common.external_command_available?(COMMAND) }, fixed: Common.traits.fixed?)
           return unless targets.kindle
+          return if fixed
           return if available.call
 
           # 「Kindle 向けのビルドが止まった」と読まれないよう、KPF への変換だけを飛ばしたことを言う

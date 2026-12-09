@@ -471,9 +471,9 @@ module VivlioStarter
             files << epub_file if File.exist?(epub_file)
           end
 
-          # Kindle（KPF・最終成果物）
+          # Kindle（KPF・最終成果物）。固定レイアウトの本は KPF にせず、EPUB を KDP へ出す（picture-book-spec.md §5.2）
           if targets.include?('kindle')
-            kpf_file = Common.generate_kpf_filename
+            kpf_file = Common.traits.fixed? ? Common.generate_kindle_epub_filename : Common.generate_kpf_filename
             files << kpf_file if File.exist?(kpf_file)
           end
 

@@ -21,6 +21,7 @@ require_relative 'epub/config'
 require_relative 'epub/opf'
 require_relative 'epub/kpf'
 require_relative 'epub/fixed_flow'
+require_relative 'epub/fixed_image_flow'
 
 module VivlioStarter
   module CLI
@@ -110,6 +111,7 @@ module VivlioStarter
         def build_target(target)
           # 固定レイアウトの EPUB は vs が自分で梱包する（Vivliostyle CLI の EPUB 出力はリフロー型が前提）
           return Epub::FixedFlow.build!(target) if target.packager == :fixed_epub
+          return Epub::FixedImageFlow.build!(target) if target.packager == :fixed_epub_images
 
           dir = target.workspace
           flavor = target.id
