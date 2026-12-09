@@ -1,0 +1,101 @@
+# frozen_string_literal: true
+
+# ================================================================
+# Test: build/fixed_pages/renderer_test.rb
+# ================================================================
+# テスト対象:
+#   Build::FixedPages::Renderer（紙の 1 ページを固定レイアウトの契約 HTML にする。theme-contract-spec.md §2.7）
+#   - body のページの種類のクラス・data-vs-page・題は先の 1 枚だけ・判型を 96dpi にした viewport
+#   - 位置のそろえ方: 見開きの .left・.right はページ選びに使って外す・割合を書いた箱から名前を外す
+#   - 出たクラスは HtmlContract の表にある（著者が足したクラスを除く）
+# ================================================================
+
+require 'test_helper'
+require 'nokogiri'
+require 'vivlio_starter/cli/loader'
+
+module VivlioStarter
+  module CLI
+    module Build
+      module FixedPages
+        class RendererTest < Minitest::Test
+          B5 = [182.0, 257.0].freeze
+
+          def test_should_render_a_picture_page_as_the_contract_html
+            sheet = sheet_of(<<~MD)
+              @page image=images/p01.jpg alt="森の <入り口>" title="森へ"
+
+              むかし むかし
+            MD
+            doc = render(sheet, image_src: '../../../../images/p01.jpg')
+
+            assert_equal 'vs-fixed vs-page-picture', doc.at('body')['class']
+            assert_equal ['1', '森へ'], [doc.at('body')['data-vs-page'], doc.at('body')['data-vs-title']]
+            assert_equal 'width=688, height=971', doc.at('meta[name=viewport]')['content']
+            assert_equal '森へ', doc.at('title').text
+            assert_equal '森の <入り口>', doc.at('div.vs-page-art > img.vs-page-image')['alt']
+            assert_equal ['vs-text'], doc.css('div.vs-text').map { it['class'] }
+            assert_empty HtmlContract.unclassified_classes(doc)
+          end
+
+          def test_should_split_spread_boxes_between_the_two_pages
+            page = page_of(<<~MD)
+              @spread image=images/spread.jpg alt="夜の森" title="よる"
+
+              :::{.text .left .top}
+              ひだり
+              :::
+
+              :::{.text .right x=10% y=70% w=80% .mybox}
+              みぎ
+              :::
+
+              :::{.text .bottom}
+              どちらでもない
+              :::
+            MD
+            left = render(Sheet.new(number: 2, page:, side: :left, lead: true))
+            right = render(Sheet.new(number: 3, page:, side: :right, lead: false))
+
+            assert_equal 'vs-fixed vs-page-spread-left', left.at('body')['class']
+            assert_equal [%w[vs-text top], %w[vs-text bottom]], left.css('div.vs-text').map { it['class'].split }
+            assert_equal ['vs-text mybox'], right.css('div.vs-text').map { it['class'] }, '割合を書いた箱から .right を外す'
+            assert_equal '--vs-x: 10%; --vs-y: 70%; --vs-w: 80%', right.at('div.vs-text')['style']
+            assert_nil right.at('body')['data-vs-title'], '見開きの題は先のページにだけ付ける'
+            assert_equal ['mybox'], HtmlContract.unclassified_classes(right).to_a, '著者が足したクラスだけが表に無い'
+          end
+
+          def test_should_render_a_contained_picture_a_blank_page_and_a_colophon
+            contained = page_of(%(@page image=images/p07.jpg alt="月" fit=contain\n\n:::{.text .center y=40%}\nよる\n:::\n))
+            doc = render(Sheet.new(number: 5, page: contained, side: nil, lead: true), image_src: 'p07.jpg')
+            assert_equal 'vs-page-art vs-fit-contain', doc.at('div.vs-page-art')['class']
+            assert_equal 'vs-text', doc.at('div.vs-text')['class'], 'y= を書いた箱から縦の名前を外す'
+
+            blank = render(Sheet.new(number: 6, page: page_of('@page blank'), side: nil, lead: true))
+            assert_equal 'vs-fixed vs-page-blank', blank.at('body')['class']
+            assert_nil blank.at('div.vs-page-art')
+
+            colophon = render(Sheet.new(number: 7, page: page_of('@page colophon'), side: nil, lead: true),
+                              colophon: %(<section role="doc-colophon"><h1 class="book-title">本</h1></section>))
+            assert_equal 'vs-fixed vs-page-colophon', colophon.at('body')['class']
+            assert_equal '本', colophon.at('div.vs-colophon section[role=doc-colophon] h1.book-title').text
+            assert_empty HtmlContract.unclassified_classes(colophon)
+          end
+
+          private
+
+          def page_of(text) = Manuscript.parse(text, file: '10-mori.md').first.first
+          def sheet_of(text) = Sheet.new(number: 1, page: page_of(text), side: nil, lead: true)
+
+          # 箱の中身は、VFM に通した後の形を手で書く（箱の Markdown を <p> にしただけ）
+          def render(sheet, image_src: nil, colophon: nil)
+            box_html = sheet.page.boxes.to_h { [it.id, "<p>#{it.markdown}</p>"] }
+            html = Renderer.render(sheet, box_html:, page_mm: B5, css_href: 'entry-fixed-page.css', lang: 'ja',
+                                          book_title: '本の題', image_src:, colophon:)
+            Nokogiri::HTML5(html)
+          end
+        end
+      end
+    end
+  end
+end

@@ -185,10 +185,23 @@ module VivlioStarter
           [:write_output!,                    :output,    nil]
         ].freeze
 
+        # 固定レイアウト（絵本）のページの文字に通す段（picture-book-spec.md §2.3・§10 の 6）。
+        # ページの文字は段落と行内の記法だけなので、それに関わる段を STEPS から選ぶ（記法の実装を二重に
+        # 持たない）。走る段が 10 以下なので、STEPS に印を足さず、別の並びにした。並びの順と条件は STEPS のもの。
+        # 原稿の行で指摘する検査（validate_*）は載せない。ページの文字は build page spreads が箱ごとに
+        # 切り出した写しで、行の番号が原稿と合わないため（ページの記法の検査は FixedPages::Manuscript が持つ）
+        FIXED_LAYOUT_STEPS = %i[
+          apply_frontmatter! strip_html_comments! escape_keycap_backticks! transform_web_novel_marks!
+          transform_inline_spans! strip_index_markup! warn_missing_glyphs! write_output!
+        ].freeze
+
+        # この本で走らせる段の並び
+        def steps = plan.traits.fixed? ? STEPS.select { FIXED_LAYOUT_STEPS.include?(it.first) } : STEPS
+
         # 指定Markdownの前処理パイプラインを順次実行する
         def run
           Common.log_info("#{context.source_path} → #{context.output_path}")
-          STEPS.each do |method, _kind, condition|
+          steps.each do |method, _kind, condition|
             send(method) if condition.nil? || condition.call(plan)
           end
         end

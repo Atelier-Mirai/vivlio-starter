@@ -86,8 +86,15 @@ module VivlioStarter
           'colophon' => { 'pages' => %w[pages/colophon.css] },
           'titlepage' => { 'pages' => %w[pages/titlepage.css] },
           'legalpage' => { 'pages' => %w[pages/legalpage.css] },
-          'part-title' => { 'pages' => %w[pages/part-title.css] }
+          'part-title' => { 'pages' => %w[pages/part-title.css] },
+          # 固定レイアウト（絵本）のページ。文字の箱は段落と行内の記法だけなので、行内の部品だけを読む
+          'fixed-page' => { 'parts' => %w[parts/inline.css] }
         }.freeze
+
+        # 固定レイアウト（絵本）のページの入口の種類（picture-book-spec.md §7）。土台の base/page.css
+        # （余白・柱・ノンブル）を読まず、base/fixed.css でページの大きさと絵・文字の箱の位置を決める
+        FIXED_KIND = 'fixed-page'
+        FIXED_FOUNDATION = FOUNDATION.merge('base' => %w[base/reset.css base/elements.css base/fixed.css]).freeze
 
         # 出力先ごとの target 層（css-layer-restructure-spec.md §4.2 の 4・§5）。PDF は読まない。
         # Kindle の body にも vs-epub が付くので、Kindle は EPUB の規則も読む。
@@ -142,13 +149,15 @@ module VivlioStarter
           IMPORTS.key?(name) ? name : nil
         end
 
-        # すべての種類の入口を書き出す。フル・単章・preflight のどのモードでも、
-        # book-settings.css を生成する段から呼ばれる。
+        # 本のページの種類の入口を書き出す。フル・単章・preflight のどのモードでも、
+        # book-settings.css を生成する段から呼ばれる。固定レイアウトの本はページの入口だけ、
+        # リフローの本はそれ以外の全種類（リフローの本の .cache/vs/ は 1.x からの字面のまま）
         # @return [Array<String>] 書き出したパス
-        def write_all!
+        def write_all!(traits = Common.traits)
           FileUtils.mkdir_p(Common::CACHE_DIR)
           write_theme_tokens!(Theme.selected)
-          IMPORTS.each_key.map do |kind|
+          kinds = traits.fixed? ? [FIXED_KIND] : IMPORTS.keys - [FIXED_KIND]
+          kinds.map do |kind|
             path = path_for(kind)
             File.write(path, render(kind), encoding: 'utf-8')
             path
@@ -182,7 +191,8 @@ module VivlioStarter
         # @param traits [BookTraits] 本の軸の値（縦書きなら、縦に組む種類に組方向を足す）
         def render(kind, target: nil, theme: Theme.selected, traits: Common.traits)
           name = entry_name(kind)
-          layered = FOUNDATION.merge(IMPORTS.fetch(name)) { |_, a, b| a + b }
+          foundation = name == FIXED_KIND ? FIXED_FOUNDATION : FOUNDATION
+          layered = foundation.merge(IMPORTS.fetch(name)) { |_, a, b| a + b }
           layered = layered.transform_values { |files| files.map { "#{CACHE_TO_STYLESHEETS}#{it}" } }
           layered = layered.merge(theme_hrefs(theme, name)) { |_, a, b| a + b } if theme
           layered = vertical_layers(layered) if vertical_page?(name, traits)

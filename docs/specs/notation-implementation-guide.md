@@ -25,11 +25,13 @@
 │    → 【C: 生成資産型】 §5   例: math(SVG), showcase(合成SVG+ラスター), mermaid(SVG+PNG)
 ├─ 行の中の字にクラスを付けるだけか？（`[文字]{.class}`）
 │    → 【D: 行内の属性の型】 §10   例: 傍点 .sesame, 縦中横 .tcy
-└─ 出力先ごとに素材の形を変えるか？（PDF は SVG・Kindle は画像、など）
-     → 【E: 出力先で形が変わる素材の型】 §11   例: img[data-vs-raster], 動画 figure.vs-video
+├─ 出力先ごとに素材の形を変えるか？（PDF は SVG・Kindle は画像、など）
+│    → 【E: 出力先で形が変わる素材の型】 §11   例: img[data-vs-raster], 動画 figure.vs-video
+└─ 固定レイアウト（絵本）のページの区切りや、ページの中の置き場か？
+     → 【F: ページの単位】 §12   例: @page, @spread, :::{.text .bottom}
 ```
 
-複合型もある（terminal = B の変換 + A の CSS）。その場合は各節を重ねて適用する。D と E は 2.0 で足した型（`v2-architecture-spec.md` §7.1）。
+複合型もある（terminal = B の変換 + A の CSS）。その場合は各節を重ねて適用する。D と E は 2.0 で足した型（`v2-architecture-spec.md` §7.1）、F は絵本の段階（S9）で足した型（`picture-book-spec.md` §2.2）。
 
 ## 2. 共通基盤（再実装禁止リスト）
 
@@ -246,3 +248,12 @@ Minitest・DI スタブ（外部ツールは実行しない）。定番の検証
 1. **契約 HTML の形。** `HtmlContract` に載せるクラスと属性（例: `figure.vs-video > video`）。テーマの CSS が選ぶのはこの形だけにする。
 2. **出力先ごとの置き換えの表。** `pdf`・`print_pdf`・`epub`・`kindle` のそれぞれで、何に置き換えるか（置き換えないか）。届かない出力先（Kindle の動画など）は、代わりに何を見せるかまで決める。
 3. **置き換えの変換。** 全出力先で同じなら `build/transforms/shared/`、出力先に固有なら各出力先の下に置く。前処理・後処理（契約 HTML を作る段）では出力先で分岐しない。
+
+## 12.【F】ページの単位（固定レイアウト）の手順
+
+固定レイアウト（絵本）の本は、原稿をページの単位で書く（`picture-book-spec.md` §2）。`@page`・`@spread` の行でページを区切り、文字は `:::{.text …}` の箱に入れる。読むのは `Build::FixedPages::Manuscript`、組むのは段 `build page spreads`（`Build::PageSpreads`）で、リフローの前処理・VFM・後処理の代わりに、1 ページ 1 枚の契約 HTML（`theme-contract-spec.md` §2.7）を書く。
+
+- **ページの文字は段落と行内の記法だけ。** 箱の中身は、前処理の短い並び（`MarkdownPreprocessor::FIXED_LAYOUT_STEPS`）→ VFM → 後処理の短い並び（`PostProcessCommands::FIXED_LAYOUT_STEPS`）に通る。どちらも全部の段の表から名前で選ぶので、**行内の記法（【D】）を足せば、絵本のページにも自動で届く**。前処理・後処理の段を足したとき、それが行内の記法の段なら、固定レイアウトの並びにも名前を足す。
+- **ブロックの記法は届かない。** 見出し・箇条書き・表・コード・数式・脚注・囲みは、`Manuscript` がブロックごと落として 🟡 で示す（あふれても次のページへ送れない箱だから）。ブロックの記法を足したら、`Manuscript::UNSUPPORTED_BLOCKS` に形を足す（足さないと、記法の字がそのまま箱に組まれる）。
+- **ページの属性と位置。** `@page` の属性は `Manuscript::PAGE_KEYS`、箱の属性は `BOX_KEYS` と位置の名前。読めないものは 🔴（書き間違いを黙って読み飛ばすと、壊れたページが組み上がる）。位置は名前のクラスと `style` の `--vs-x`・`--vs-y`・`--vs-w` で渡し、`stylesheets/base/fixed.css` が読む。箱でない素材（動画の `figure.vs-video`。S10）も同じ位置の規則に載せる。
+- **指摘の重さ。** 組んだ紙面が壊れるもの（見開きの奇数始まり・絵のファイルが無い・読めない属性）は 🔴 で `Guards::FixedPageCheck` が止める。紙面は壊れないもの（`alt` が無い・縦横比・使えない記法）は 🟡 で段が出す。指摘を作るのはどちらも `FixedPages::PageSet` で、二度出さない。

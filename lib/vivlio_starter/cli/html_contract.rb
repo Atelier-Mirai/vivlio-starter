@@ -57,7 +57,8 @@ module VivlioStarter
         talk: { section: '2.4', label: '会話', added_by: '前処理' },
         generated_page: { section: '2.4', label: '目次・索引・用語集・奥付・扉・権利ページ・全巻目次の部品',
                           added_by: '各ページの生成' },
-        new_part: { section: '2.5', label: '2.0 で足す部品', added_by: '小説・絵本・動く絵本の段階（S8〜S10）' }
+        new_part: { section: '2.5', label: '2.0 で足す部品', added_by: '小説・絵本・動く絵本の段階（S8〜S10）' },
+        fixed_page: { section: '2.7', label: '固定レイアウトのページ', added_by: 'build page spreads（FixedPages::Renderer）' }
       }.freeze
 
       ClassEntry = Data.define(:name, :category, :level, :stage)
@@ -138,7 +139,11 @@ module VivlioStarter
             subtitle subtitle--wave subtitle--bar subtitle--none subtitle--two-lines subtitle-line
             author series release-info publication-info info-list copyright powered-by disclaimer trademark twemoji-credit]],
         [:generated_page, :guaranteed, :target, %w[vs-index-item vs-index-items vs-index-refs]],
-        [:new_part, :guaranteed, :contract, %w[tcy sesame vs-full-page vs-video vs-open-bracket]]
+        [:new_part, :guaranteed, :contract, %w[tcy sesame vs-full-page vs-video vs-open-bracket]],
+        # 固定レイアウト（絵本）の 1 ページ 1 枚の HTML（theme-contract-spec.md §2.7）。位置の名前は文字の箱に付く
+        [:fixed_page, :guaranteed, :contract,
+         %w[vs-page-picture vs-page-text vs-page-spread-left vs-page-spread-right vs-page-colophon vs-page-blank
+            vs-page-art vs-page-image vs-fit-contain vs-text top bottom center left right vs-colophon]]
       ].freeze
 
       CLASSES = GROUPS.each_with_object({}) do |(category, level, stage, names), table|

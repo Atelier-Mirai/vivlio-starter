@@ -59,6 +59,20 @@ module VivlioStarter
           end
         end
 
+        # 固定レイアウト（絵本）の本は、STEPS から行内の記法に関わる段だけを、同じ順と条件で走らせる
+        # （picture-book-spec.md §2.3・§10 の 6）。リフローの本は STEPS のまま
+        def test_should_run_only_the_inline_steps_in_a_fixed_layout_book
+          plan = BuildPlan.resolve
+          fixed = plan.with(traits: BookTraits.new(writing_mode: :horizontal, layout: :fixed))
+
+          assert_equal MarkdownPreprocessor::STEPS, MarkdownPreprocessor.new(@md_path, @entry, plan:).steps
+          steps = MarkdownPreprocessor.new(@md_path, @entry, plan: fixed).steps
+          assert_equal MarkdownPreprocessor::FIXED_LAYOUT_STEPS, steps.map(&:first), 'STEPS の順を保ち、どの名前も STEPS にある'
+          assert_operator steps.size, :<=, 10, '10 段を超えるなら、STEPS に印を足す形を考え直す'
+          checks = steps.filter_map { |method, kind, _| method if kind == :check }
+          assert_equal %i[warn_missing_glyphs!], checks, '原稿の行で指摘する検査は載せない（書体の検査は原稿を読み直して行を探す）'
+        end
+
         # --- phase: 索引が有効なら記法を温存する（スキャナがタグを付ける） ---
 
         # 前処理（Step 3）は索引スキャン（Step 4）より先に走る。ここで括弧を外すと

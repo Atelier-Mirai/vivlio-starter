@@ -293,16 +293,20 @@ module VivlioStarter
           need_viewing_pdf = plan.viewing_pdf?
           # リフローの本だけの段。固定レイアウト（絵本）の本は、前処理・VFM・後処理の代わりに
           # ページの HTML を作る段で組み、部扉・前付・目次・章扉を持たない（v2-architecture-spec.md §3.3・
-          # picture-book-spec.md §6）
+          # picture-book-spec.md §6）。prepare theme images は CSS の入口と book-settings.css を書くので、
+          # 固定レイアウトでも走る（扉絵・節絵は、テーマの機能が無ければ作らない）
           reflow = !plan.traits.fixed?
           [
             # --- :shared 共通前段（HTML と共有資産を作る・両枝が読む） ---
             ['clean',                     -> { run_step0_clean },                             true, :shared, :chapter],
             ['optimize images',           -> { run_step1_optimize_images },                   true, :shared, :chapter],
-            ['prepare theme images',      -> { Build::ImageOptimizer.prepare_theme_images! }, reflow, :shared, :chapter],
+            ['prepare theme images',      -> { Build::ImageOptimizer.prepare_theme_images! }, true, :shared, :chapter],
             # カバー資産は両枝が同じファイルを読む。分岐前に 1 回だけ作る（§3.2）。
             ['prepare cover assets',      -> { run_prepare_cover_assets },      plan.cover_assets?, :shared, :whole_book],
             ['preprocess sections',       -> { Build::SectionBuilder.preprocess_sections!(entries) }, reflow, :shared, :chapter],
+            # 固定レイアウトの本は、前処理・VFM・後処理の代わりに、原稿から 1 ページ 1 枚の HTML を作る
+            # （picture-book-spec.md §6）。単章のビルドでは、そのファイルのページだけを作る
+            ['build page spreads',        -> { Build::PageSpreads.build!(entries) },          !reflow, :shared, :chapter],
             ['index scan and build',      -> { run_step4_index_processing },               f.index, :shared, :chapter],
             ['convert sections html',     -> { Build::SectionBuilder.convert_sections_html!(entries) }, reflow, :shared, :chapter],
             ['generate part title pages', -> { Build::PartTitleGenerator.generate_all! },   reflow, :shared, :whole_book],
@@ -384,12 +388,14 @@ module VivlioStarter
         # preflight mode: Step 1〜4 と章扉のリードの見積もり（HTML変換・PDF生成なし）
         # build 側の Step 1〜4 変更が自動追従するよう、既存メソッドを直接呼ぶ
         def register_preflight_steps
-          # 固定レイアウトの本は、リフローの前処理と章扉の見積もりを載せない（ページの検査は S9-2 で足す）
+          # 固定レイアウトの本は、リフローの前処理と章扉の見積もりの代わりに、ページの原稿を検査する
+          # （build page spreads と同じ 🟡。ページの HTML は作らない）
           reflow = !plan.traits.fixed?
           [
             ['optimize images',      -> { run_step1_optimize_images }],
-            (['prepare theme images', -> { Build::ImageOptimizer.prepare_theme_images! }] if reflow),
+            ['prepare theme images', -> { Build::ImageOptimizer.prepare_theme_images! }],
             (['preprocess sections',  -> { Build::SectionBuilder.preprocess_sections!(entries) }] if reflow),
+            (['check page spreads',   -> { Build::PageSpreads.check!(entries) }] unless reflow),
             (['index scan and build', -> { run_step4_index_processing }] if plan.features.index),
             # 章扉からはみ出すリードを、組まずに見積もって知らせる（chapter-lead-size-spec.md §4.4）。
             # build は組んだ PDF で同じ知らせを出す。用語集の印 † も幅を取るので、索引の走査の後に置く

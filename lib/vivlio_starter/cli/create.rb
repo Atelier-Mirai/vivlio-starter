@@ -154,6 +154,15 @@ module VivlioStarter
       #
       # 生成ファイル: .cache/vs/_colophon.md
       def execute_colophon
+        # 常に上書き再生成する（book.yml 変更を確実に反映するため）
+        path = File.join(Common::CACHE_DIR, '_colophon.md')
+        safe_write(path, colophon_content)
+      end
+
+      # 奥付の中身（HTML のかたまりを並べた Markdown）。固定レイアウト（絵本）の本は、これを
+      # @page colophon のページにそのまま置く（picture-book-spec.md §2.2）
+      # @return [String]
+      def colophon_content
         title, subtitle = extract_title_and_subtitle
         author    = fetch_config_value(:book, :author)
         publisher = fetch_config_value(:book, :publisher)
@@ -173,7 +182,7 @@ module VivlioStarter
 
         # 中身を role="doc-colophon" の section で包む。role を付ける最上位の要素が要るため
         # （theme-contract-spec.md §2.3）。body に padding があるので、包んでも h1 の上の空きは変わらない
-        content = <<~MD
+        <<~MD
           <section role="doc-colophon">
 
           <h1 class="book-title">#{title}</h1>
@@ -197,10 +206,6 @@ module VivlioStarter
 
           </section>
         MD
-
-        # 常に上書き再生成する（book.yml 変更を確実に反映するため）
-        path = File.join(Common::CACHE_DIR, '_colophon.md')
-        safe_write(path, content)
       end
 
       # ================================================================

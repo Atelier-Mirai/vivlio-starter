@@ -392,3 +392,47 @@ S9-7 の完了のコミットで、基準を r6 に上げ、`P1`（`scaffolds/pi
 - 絵本の材料の設定（本書の `config/` に `book.type: picture_book`・`page.layout: fixed`）で、段の並びから上の段が外れ、`kindle` だけの組で `build overall pdf` が載り、`print_pdf` だけの組で導出しない経路（`generate entries.js`）になることを書き出しで見た。
 - テスト: `plan_test.rb`（＋3 件）・`output_target_test.rb`（＋1 件）・`fixed_layout_catalog_check_test.rb`（4 件）。`cover_size_test.rb` は全プリセットを回すので、足した 3 つの判型も検査している。`rake test` は 4,966 件・失敗 0・スキップ 1。`bundle exec rubocop` は指摘 0。
 - **本書と小説を r5.1 と比べた（§9.2 の S9-1 の太字）。** 作業ツリーで B1（`pdf`・`epub`・`kindle`）と N1（同じ 3 つ）を組んだ（台本は `../vivlio-starter-v2-baseline/check/s9-1/build_compare.sh`）。N1 は PDF 30 ページの画素の差 0・EPUB と Kindle 用 EPUB の差 0・Kindle の中間生成物の `computedstyle` の差 0。B1 は、PDF の違うページが 1（p88 の 30 画素）、EPUB と Kindle 用 EPUB の差が 1 件（`22-extensions.xhtml` の 2 行）で、どれも `@today` の出力（基準を組んだ 12/6 と、組んだ日の 12/9）だけである。Kindle の中間生成物は要素 27,590 で `computedstyle` の差 0。EPUBCheck は 4 つとも致命・エラー・警告 0。
+
+### 11.3 S9-2 ページの原稿と契約 HTML（2026-12-09）
+
+#### 作ったもの
+
+- **原稿の読み取り**（`build/fixed_pages/manuscript.rb`・`FixedPages::Manuscript`）: §2.2 の `@page`・`@spread`（属性 `image=`・`alt=`・`fit=`・`title=`、語 `colophon`・`blank`）と `:::{.text …}`（位置の名前・`x=`・`y=`・`w=`・著者のクラス）を読み、ページ（`Page`）と文字の箱（`Box`）にする。区切りの後の、箱に入れない段落は、位置のクラスの無い既定の箱に入る。ファイルも画像も見ない。
+- **本の全ページ**（`build/fixed_pages/page_set.rb`・`FixedPages::PageSet`）: `catalog.yml` の `CHAPTERS:` の順に原稿をつなぎ、紙のページ（`Sheet`）に番号と見開きの左右を振る。見開きの先のページは、左綴じなら左、右綴じなら右。ファイルと画像を見る検査もここに置いた。
+- **ページの HTML**（`build/fixed_pages/renderer.rb`）: `theme-contract-spec.md` §2.7 の形。`head` の `viewport` は判型を 96dpi の px に直した値（B5 で `width=688, height=971`）。`body` に `data-vs-page`（紙のページの番号）と、`title=` があれば `data-vs-title`（見開きでは先のページだけ）。どちらも内部の属性で、S9-3 のしおりと S9-4 の `nav` が読む。
+- **段 `build page spreads`**（`build/page_spreads.rb`）: 全章・単章で `prepare cover assets` の後に載る（`:chapter`）。ファイルごとに文字の箱を `<div data-vs-box="b1">` で包んだ Markdown を作り、前処理の短い並び → VFM → 後処理の短い並びに通して、箱の中身を引き当て、`.cache/vs/build/html/page-001.html`… を書く。中間の Markdown と HTML は `.cache/vs/build/fixed/` に置く（`html/` の `*.html` を拾う後段が、ページと取り違えないため）。単章のビルドは、そのファイルのページだけを書く（番号は本全体のまま）。preflight には `check page spreads`（ページを作らず、同じ 🟡 を出す）を足した。
+- **奥付**: `CreateCommands.colophon_content`（`execute_colophon` から中身を返す部分を抜き出した）を `@page colophon` のページの `div.vs-colophon` に置く。今の奥付と同じ中身。
+- **`stylesheets/base/fixed.css`** と、CSS の入口の種類 `fixed-page`（`Css::EntryWriter`）。入口は土台の `base/page.css`（余白・柱・ノンブル）を読まず、`base/fixed.css` と `parts/inline.css` を読む。固定レイアウトの本は、この入口だけを書く（リフローの本の `.cache/vs/` は前と同じ字面）。テーマの `parts_styles:` にも `fixed-page:` を書ける（`Theme::Manifest::PAGE_KINDS`。S9-6 の `picture-book` が使う）。Kindle の CSS の検査（`css_layer_test.rb` の落ちる宣言の表）は、この種類を見ない（Kindle は画像のページで CSS を持たない。§5.1）
+- **`HtmlContract`**: 分類 `fixed_page`（§2.7）に、`vs-page-picture`・`vs-page-text`・`vs-page-spread-left`・`vs-page-spread-right`・`vs-page-colophon`・`vs-page-blank`・`vs-page-art`・`vs-page-image`・`vs-text`・`top`・`bottom`・`center`・`left`・`right`。§2.7 の表に無い 2 つ、`vs-fit-contain`（`fit=contain` の絵の枠）と `vs-colophon`（奥付の中身の包み）も保証にした（契約の正典は `HtmlContract` の表）。
+- **原稿の検査**: 🔴 は `Guards::FixedPageCheck`（`vs build`・`vs preflight` の入口）、🟡 は段が出す。指摘を作るのはどちらも `PageSet` で、同じ原稿から同じ一覧になる（二度出さない）。
+
+  | 重さ | 指摘 |
+  | :--- | :--- |
+  | 🔴 | 見開きが奇数ページから始まる・絵のファイルが無い・読めない属性（`imgae=` など）や `fit=` の値・`@spread` に絵が無い・`colophon` と `blank` の併記や、それらに絵・読めない語・`x=` などに `%` が無い・箱の位置の名前の矛盾（`.top .bottom`） |
+  | 🟡 | 絵に `alt` が無い・絵の縦横比がページ（見開きは 2 ページぶん）と 3% を超えて違う（`fit=contain` の絵は見ない）・使えない記法（§2.3）・最初の `@page` より前の文字・奥付と白いページの後の文字 |
+
+#### §10 の論点の結果
+
+- **論点 2（Vivliostyle がページごとの HTML を寸法どおりに組むか）: 組める。** 材料の 4 ページ（scratchpad）と材料の本 F1（6 ページ）で、`@page` の余白 0・ページいっぱいの絵（`object-fit: cover`・`contain`）・見開きの半分・`--vs-x` などの変数で置いた文字の箱が、寸法どおりに出た。絵を前もって左右に切る手は取らない。見開きは、絵の枠（`div.vs-page-art`）を 2 ページぶんの幅にして（左のページは `right: -100%`、右のページは `left: -100%`）、絵は枠いっぱいに広げる。
+- **論点 6（前処理の段の選び方）: 別の並び。** 走る段は前処理が 8 段（`apply_frontmatter!`・`strip_html_comments!`・`escape_keycap_backticks!`・`transform_web_novel_marks!`・`transform_inline_spans!`・`strip_index_markup!`・`warn_missing_glyphs!`・`write_output!`）で 10 以下。`MarkdownPreprocessor::FIXED_LAYOUT_STEPS` に名前を並べ、`STEPS` から同じ順と条件で選ぶ（記法の実装は二重に持たない）。後処理も同じ考え方で、`page_steps` から 5 段（`apply_replacement_rules`・`mark_url_links`・`add_line_break_opportunities`・`mark_vertical_text`・`final_cleanup`）を選ぶ（`PostProcessCommands::FIXED_LAYOUT_STEPS`）。原稿の行で指摘する前処理の検査（`validate_*`）は載せない。箱の写しは行の番号が原稿と合わないため。ページの記法の検査は `Manuscript` が原稿の行で行う。
+
+#### 仕様と違えたこと
+
+1. **`prepare theme images` は、固定レイアウトの本でも走る**（§6 の表の「載らない」と違う。S9-1 で外したもの（§11.2 の「仕様と違えたこと」の 3）を戻した）。この段は、扉絵・節絵のほかに、ページが読む CSS の入口と `book-settings.css`（判型の `@page { size }` と、文字の箱が読む変数）を書く唯一の段だからである。扉絵・節絵は、テーマの機能が無ければ作らない（今の作りのまま）。
+
+#### 仕様に無かったので決めたこと
+
+1. **読めない属性・語・位置は 🔴。** 書き間違い（`imgae=`）を黙って読み飛ばすと、絵の無いページが組み上がる。`alt` が無いことは、組んだ紙面は壊れないので 🟡 のまま。
+2. **見開きの箱で `.left`・`.right` を書かなければ、先のページ（左綴じなら左）に置く。** 箱に入れない段落も同じ。
+3. **位置の名前と割合を一緒に書いた箱は、割合が勝つ。** `x=` を書いた箱からは横の名前を、`y=` を書いた箱からは縦の名前を、ページの HTML で外す（両方を残すと、上と下の両方から位置が決まり、箱が伸びる）。見開きの箱の `.left`・`.right` は、ページを選ぶのに使って外す。
+4. **既定の位置は「ページの下に幅いっぱい」**（`base/fixed.css`。左右 8%・下 6%）。名前の位置は、`.top`（上 6%）・`.center`（縦の中央）・`.bottom`・`.left`（左 6%・幅 42%）・`.right`（左 52%・幅 42%）。テーマ（S9-6）が上書きする。
+5. **使えない記法は、ブロック（空行で区切った塊）ごと落とす。** 行の中のコードと脚注の参照は、その字だけを落とす。フェンスと囲みは閉じまで落とす。どれも 🟡 で行を示す。複数行の HTML コメントの中の `@page` は区切りと読まない。
+6. **`image=` は本のルートからの相対。** 書いたとおりに無ければ `images/` の下を見る（`image=p01.jpg` でも通る）。
+7. **縦横比の 🟡 の閾値は 3%**（覆うように切ると、端が 1.5% ずつ欠ける）。直し方に、幅を保って高さを合わせた寸法（px）を示す。
+
+#### 確かめた結果
+
+- **材料の本 F1**（`../vivlio-starter-v2-baseline/check/s9-2/`。`make_f1.rb` で作り、`run_f1.rb` で段を走らせる。6 ページ・B5 縦・材料のテーマ `fixture-fixed`（`supports.layout: [fixed]`）・絵と文字・見開き・文字だけ・`fit=contain`・`title=` 2 つ・奥付）で、ページの HTML が 6 枚出て、どれも `HtmlContract` に無いクラスが 0。ページの HTML を Vivliostyle で直に組むと（`vs build` は固定レイアウトの 🔴 がまだあるので使わない。組む段は S9-3）、紙の寸法は 515.9 × 728.5pt（B5）で 6 ページ、文字の箱の位置は割合どおり（既定の左 8% が 41.27pt、`x=10%` が 51.59pt、`y=70%` が 511.2pt。差は 1mm 以内）、見開きの絵はノドの左右の画素の色が同じ、Type 3 の書体は 0。
+- **本書と N1 の設定と段の並び**を S9-1 の書き出しと比べ、バイト単位で同じだった（`scripts/dump_build_plan.rb`。630 行・575 行）。
+- **本書と小説を r5.1 と比べた**（段の表・CSS の入口・奥付の生成・前処理の入口に手を入れたので、§9.2 の決まり 2。台本は `../vivlio-starter-v2-baseline/check/s9-2/build_compare.sh`）。N1 は PDF 30 ページの画素の差 0・EPUB と Kindle 用 EPUB の差 0・Kindle の中間生成物の `computedstyle` の差 0。B1 は、PDF の違うページが 1（p88 の 30 画素）、EPUB と Kindle 用 EPUB の差が 1 件（`22-extensions.xhtml` の 2 行）で、どれも `@today` の出力（12/6 と 12/9）だけ。Kindle の中間生成物は要素 27,590 で `computedstyle` の差 0。EPUBCheck は 4 つとも致命・エラー・警告 0。
+- テスト: `manuscript_test.rb`（5 件）・`page_set_test.rb`（4 件）・`renderer_test.rb`（3 件）・`page_spreads_test.rb`（2 件。VFM を実際に走らせる）・`fixed_page_check_test.rb`（3 件）・`entry_writer_test.rb`（＋1 件）・`markdown_preprocessor_test.rb`（＋1 件）・`step_table_test.rb`（＋1 件）・`plan_test.rb`（期待を直した）。`rake test` は 4,986 件・失敗 0・スキップ 1。`bundle exec rubocop` は指摘 0。

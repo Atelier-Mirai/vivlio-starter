@@ -56,8 +56,9 @@ module VivlioStarter
 
         # parts_styles: に書けるページの種類（入口の名前。Css::EntryWriter::IMPORTS のキーと同じで、theme_test.rb が
         # 見張る）。設定の読み込みの途中でテーマを読むので、Css をここで読まない
+        # fixed-page は固定レイアウト（絵本）のページ（picture-book-spec.md §7）
         PAGE_KINDS = %w[chapter appendix preface postface toc index glossary colophon titlepage legalpage
-                        part-title].freeze
+                        part-title fixed-page].freeze
 
         # テーマの名前。ディレクトリの名前に使うので、パスの区切りや `..` を含めない
         NAME_PATTERN = /\A[a-z0-9][a-z0-9-]*\z/

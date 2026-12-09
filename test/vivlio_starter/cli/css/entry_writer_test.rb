@@ -176,12 +176,35 @@ module VivlioStarter
               File.symlink(STYLESHEETS, 'stylesheets')
               written = EntryWriter.write_all!
 
-              assert_equal EntryWriter::IMPORTS.size, written.size
+              assert_equal EntryWriter::IMPORTS.size - 1, written.size, 'リフローの本は、固定レイアウトのページの入口を書かない'
               css = Flattener.flatten(EntryWriter.path_for('chapter'), rebase: ->(path) { path })
 
               refute_match(/@import|@layer/, css)
               refute_match(/vs-kindle|vs-epub/, css, 'PDF の入口は target 層を読まない')
               assert_includes css, 'hr.pagebreak'
+            end
+          end
+        end
+
+        # 固定レイアウト（絵本）の本は、ページの入口だけを書く。土台の base/page.css（余白・柱・ノンブル）の
+        # 代わりに base/fixed.css を読み、部品は行内の記法の見た目だけ（picture-book-spec.md §7）
+        def test_should_write_only_the_fixed_page_entry_for_a_fixed_layout_book
+          imports = EntryWriter.render('fixed-page', theme: nil).scan(/@import url\("([^"]+)"\)/).flatten
+
+          assert_equal %w[../../stylesheets/fonts.css book-fonts.css
+                          ../../stylesheets/base/reset.css ../../stylesheets/base/elements.css
+                          ../../stylesheets/base/fixed.css ../../stylesheets/tokens.css ../../stylesheets/tokens-legacy.css
+                          ../../stylesheets/parts/inline.css book-settings.css ../../stylesheets/custom.css], imports
+          Dir.mktmpdir('vs-css-entry') do |root|
+            Dir.chdir(root) do
+              File.symlink(STYLESHEETS, 'stylesheets')
+              written = EntryWriter.write_all!(BookTraits.new(writing_mode: :horizontal, layout: :fixed))
+
+              assert_equal [EntryWriter.path_for('fixed-page')], written
+              css = Flattener.flatten(written.first, rebase: ->(path) { path })
+              refute_match(/@import|@layer/, css)
+              assert_includes css, 'body.vs-page-spread-right .vs-page-art'
+              refute_includes css, '@bottom-center', 'ノンブルの余白の箱を読まない'
             end
           end
         end

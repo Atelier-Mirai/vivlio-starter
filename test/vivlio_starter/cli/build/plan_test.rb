@@ -105,17 +105,21 @@ module VivlioStarter
         reflowable = with_layout(:reflowable) { step_labels(:full, all) }
         fixed = with_layout(:fixed) { step_labels(:full, all) }
 
-        assert_equal ["prepare theme images", "preprocess sections", "index scan and build", "convert sections html",
+        assert_equal ["preprocess sections", "index scan and build", "convert sections html",
                       "generate part title pages", "generate front and back matter html", "generate toc html",
                       "extract rotate table images", "backlink dedup", "build front and back matter",
                       "check chapter leads"], reflowable - fixed
-        assert_empty fixed - reflowable
+        assert_equal ["build page spreads"], fixed - reflowable, "前処理・VFM・後処理の代わりに、ページの HTML を作る"
+        assert_equal fixed.index("prepare cover assets") + 1, fixed.index("build page spreads")
         assert_includes with_layout(:fixed) { step_labels(:full, targets_from(%w[kindle])) }, "build overall pdf",
                         "Kindle のページの画像の元になる閲覧用 PDF を組む"
       end
 
       def test_should_drop_the_reflowable_steps_from_single_and_preflight_modes_of_a_fixed_layout_book
-        assert_equal ["optimize images"], with_layout(:fixed) { step_labels(:preflight, targets_from(%w[pdf])) }
+        assert_equal ["optimize images", "prepare theme images", "check page spreads"],
+                     with_layout(:fixed) { step_labels(:preflight, targets_from(%w[pdf])) }
+        refute_includes step_labels(:preflight, targets_from(%w[pdf])), "check page spreads"
+        assert_includes with_layout(:fixed) { step_labels(:single, targets_from(%w[pdf])) }, "build page spreads"
         refute_includes with_layout(:fixed) { step_labels(:single, targets_from(%w[pdf])) }, "check chapter leads"
       end
 

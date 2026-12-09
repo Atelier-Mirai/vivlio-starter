@@ -159,6 +159,19 @@ module VivlioStarter
       end
       module_function :page_steps
 
+      # 固定レイアウト（絵本）のページの文字にかける段（picture-book-spec.md §2.3）。行内の記法に関わる段だけを
+      # page_steps から名前で選ぶ（前処理の FIXED_LAYOUT_STEPS と同じ考え方）。見出し・脚注・図・コードの段は、
+      # ページで使えない記法のものなので載せない
+      FIXED_LAYOUT_STEPS = %i[apply_replacement_rules mark_url_links add_line_break_opportunities mark_vertical_text
+                              final_cleanup].freeze
+
+      # 固定レイアウトのページの文字（build page spreads が VFM に通した HTML）に後処理をかける
+      def execute_fixed_layout_post_process(html_file, entry, plan: BuildPlan.current)
+        steps = page_steps(->(_count) {}).select { FIXED_LAYOUT_STEPS.include?(it.first) }
+        run_post_process_steps(steps, html_file, entry, plan)
+      end
+      module_function :execute_fixed_layout_post_process
+
       # 表の段を 1 ページへ上から順にかける
       # @param steps [Array<Array>] first_pass_steps か page_steps
       # @param plan [BuildPlan] 条件の材料

@@ -299,7 +299,8 @@ module VivlioStarter
             File.write(File.join(dir, '.cache', 'vs', EntryWriter::BOOK_SETTINGS), PreProcessCommands::BookSettingsCss.render)
             File.write(File.join(dir, '.cache', 'vs', EntryWriter::BOOK_FONTS), '')
             Dir.chdir(dir) do
-              EntryWriter::IMPORTS.each_key do |kind|
+              # 固定レイアウトのページは、Kindle では画像のページで CSS を持たない（picture-book-spec.md §5.1 の css_form: :none）
+              (EntryWriter::IMPORTS.keys - [EntryWriter::FIXED_KIND]).each do |kind|
                 html = File.join(dir, "#{kind}.html")
                 File.write(html, %(<html><body class="#{KINDLE_BODY_CLASSES.fetch(kind, kind)}"></body></html>))
                 pieces = Bundle.flat_pieces(kind, target: :kindle, dest: File.join(dir, 'styles', "#{kind}.css"),

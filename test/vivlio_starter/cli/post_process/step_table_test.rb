@@ -72,6 +72,18 @@ module VivlioStarter
         assert_equal :normalize_page_breaks, tables[:page_steps].last.first, '二重改ページの正規化は最後'
       end
 
+      # 固定レイアウト（絵本）のページの文字には、page_steps のうち行内の記法の段だけを、同じ順でかける
+      def test_fixed_layout_steps_should_be_page_steps_in_the_same_order
+        names = PostProcessCommands.page_steps(->(_) {}).map(&:first)
+
+        assert_equal PostProcessCommands::FIXED_LAYOUT_STEPS, names & PostProcessCommands::FIXED_LAYOUT_STEPS
+        ran = []
+        PostProcessCommands.stub(:run_post_process_steps, ->(steps, html, _entry, _plan) { ran << [steps.map(&:first), html] }) do
+          PostProcessCommands.execute_fixed_layout_post_process('x.html', :entry, plan: :plan)
+        end
+        assert_equal [[PostProcessCommands::FIXED_LAYOUT_STEPS, 'x.html']], ran
+      end
+
       private
 
       def capture_log(level)
