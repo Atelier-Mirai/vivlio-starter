@@ -144,7 +144,7 @@ module VivlioStarter
             assert_empty pages.first.boxes
             assert_equal [[1, '最初の @page より前の文字は組みません'], [8, '奥付の後の文字は組みません']],
                          findings.map { [it.line, it.message] }
-            assert_equal '10-mori.md:1', findings.first.location
+            assert_equal 'contents/10-mori.md:1', findings.first.location
           end
 
           def test_should_not_read_pagebreak_as_a_page

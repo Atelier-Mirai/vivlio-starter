@@ -5,6 +5,7 @@ require 'English'
 require 'rbconfig'
 require 'fileutils'
 require 'open3'
+require 'shellwords'
 
 require_relative 'common'
 require_relative 'pdf/pdf_to_jpeg'
@@ -764,6 +765,9 @@ module VivlioStarter
           if print_cfg.crop_marks != false
             cmd += ' --crop-marks'
             cmd += " --bleed #{bleed}"
+            # 固定レイアウト（絵本）のページは、絵の枠を塗り足しの幅だけ外へ広げる（base/fixed.css の --vs-bleed。
+            # picture-book-spec.md §5.3）。閲覧用の組みでは渡さないので 0 のまま
+            cmd += " --css #{Shellwords.escape(":root { --vs-bleed: #{bleed}; }")}" if Common.traits.fixed?
           end
 
           cmd

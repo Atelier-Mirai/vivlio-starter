@@ -438,3 +438,41 @@ S9-7 の完了のコミットで、基準を r6 に上げ、`P1`（`scaffolds/pi
 - **本書と N1 の設定と段の並び**を S9-1 の書き出しと比べ、バイト単位で同じだった（`scripts/dump_build_plan.rb`。630 行・575 行）。
 - **本書と小説を r5.1 と比べた**（段の表・CSS の入口・奥付の生成・前処理の入口に手を入れたので、§9.2 の決まり 2。台本は `../vivlio-starter-v2-baseline/check/s9-2/build_compare.sh`）。N1 は PDF 30 ページの画素の差 0・EPUB と Kindle 用 EPUB の差 0・Kindle の中間生成物の `computedstyle` の差 0。B1 は、PDF の違うページが 1（p88 の 30 画素）、EPUB と Kindle 用 EPUB の差が 1 件（`22-extensions.xhtml` の 2 行）で、どれも `@today` の出力（12/6 と 12/9）だけ。Kindle の中間生成物は要素 27,590 で `computedstyle` の差 0。EPUBCheck は 4 つとも致命・エラー・警告 0。
 - テスト: `manuscript_test.rb`（5 件）・`page_set_test.rb`（4 件）・`renderer_test.rb`（3 件）・`page_spreads_test.rb`（2 件。VFM を実際に走らせる）・`fixed_page_check_test.rb`（3 件）・`entry_writer_test.rb`（＋1 件）・`markdown_preprocessor_test.rb`（＋1 件）・`step_table_test.rb`（＋1 件）・`plan_test.rb`（期待を直した）。`rake test` は 4,986 件・失敗 0・スキップ 1。`bundle exec rubocop` は指摘 0。
+
+### 11.4 S9-3 PDF と入稿用 PDF（2026-12-09）
+
+**了承待ち**（下の「仕様と違えたこと」と「決めたこと」の 2〜6）。「決めたこと」の 1（小説の PDF に表紙が綴じられるようになる出力の変化）は 2026-12-09 にユーザー了承。
+
+#### 作ったもの
+
+- **組む並び**（`Build::PageSpreads.page_htmls`）: 閲覧用 PDF（`PdfBuilder.sections_entry_htmls`）・入稿用 PDF（同じ `entries.sections.js` を共用）・単章の PDF（`generate_entries_and_pdf`）が、ページの HTML を原稿の順に並べる。並びは原稿（`PageSet`）から決め、置き場の glob は使わない。`--no-clean` で前のビルドのページ（ページを減らす前の `page-009.html` など）が残っていても拾わない。本文ガードの下限は、1 枚が 1 ページちょうどなので「ページの HTML の数」（リフローの本は今のまま半分）。
+- **入稿用 PDF の組み直しと塗り足し**（§5.3）: 固定レイアウトの本は導出しない（S9-1 の `derive_print?`）ので、今の組み直しの経路（`--crop-marks --bleed`）を通る。前付・奥付を個別に組む分かれ道は通らず、`_sections_print.pdf` をそのまま本文の区間にする（奥付は原稿の 1 ページ）。Vivliostyle には `--css ":root { --vs-bleed: 3mm; }"`（値は `output.print_pdf.bleed`）を渡し、`base/fixed.css` が絵の枠をその幅だけ外へ広げ、body の切り取りを `overflow-clip-margin` で同じ幅だけ緩める。文字の箱は body（仕上がりの大きさ）の割合のままなので動かない。`--vs-bleed` の既定は 0 で、閲覧用 PDF と EPUB の組みは変わらない。
+- **しおり**（§6）: `title=` を書いたページ（契約 HTML の `data-vs-title`）から作る。閲覧用 PDF は前に綴じた表紙のページ数だけずらし、入稿用 PDF はずらさない。`title=` が 1 つも無ければ付けない。しおりを書くのは今と同じ `Pdf.provider.add_outline!`（標準の経路では書かず 💡 を出す。今のリフローの本と同じ）。
+- **見開きで開く指定**（§4.3。段 `set page layout`）: 閲覧用 PDF の文書カタログに `/PageLayout` を書く。qpdf の JSON（`--json-object` で読み、`--update-from-json` で書く）で 2 回の呼び出しで済んだので入れた。本文の 1 ページ目が 1 枚で見える側に来るよう、前に綴じた表紙のページ数が偶数なら `TwoPageRight`、奇数なら `TwoPageLeft`。右綴じの `/ViewerPreferences /Direction /R2L` は Vivliostyle がすでに書いていて、結合の後も残る（小説 N1 の PDF で確かめた）ので、足さない。
+- **文字のあふれの検査**（§2.3・§10 の論点 8。段 `check text overflow`。単章のビルドでも走る）: 箱の外に出た行は紙面で切られ、PDF の字に出てこない（材料の本で 40 行の箱を組むと、切れた 2 行が `pdftotext` に出ない）。そこで、ページの HTML（`pdf/` の写し。techbook 後処理の絵文字の画像化・外字の図形化の後で、PDF と同じ字になる）の箱の字と、PDF のそのページの字を、字ごとの数で突き合わせる（文字と数字だけ。約物と空白は組版で形や数が変わるので見ない）。端で切れかけた行は PDF に残るので、語の位置が仕上がり線（TrimBox）の外に 0.5pt を超えて出ていることで見る。どちらかがあれば、そのページの `@page` の行を示して 🟡。入稿用は絵の枠が広がるだけで文字の組みは同じなので、閲覧用の本文で 1 回だけ見る。
+- **固定レイアウトを止める 🔴 を、`epub`・`kindle` だけに絞った**（§9.2 の決まり 1）。文面は「固定レイアウト（page.layout: fixed）の本は、この版ではまだ epub・kindle を組めません」と「config/book.yml の output.targets から epub・kindle を外してください（pdf と print_pdf は組めます）」。止めている間は索引の 🟡 を重ねない（PDF だけの本には出る）。テーマがレイアウトに対応するかの 🔴 は、固定レイアウトの本でも出すようにした（standard で組もうとすると止まる）。
+- **`techbook post-process`** は `html/*.html` を全部読むので、手を入れずにページの HTML に当たる（材料の本の奥付の副題の波ダッシュが置き換わったことで確かめた）。
+
+#### 仕様と違えたこと
+
+1. **入稿用 PDF の絵は「元の絵のまま」ではなく、閲覧用と同じ置き場（`pdf/`）の絵を読む**（§4.2 の表と違う）。入稿用は閲覧用と同じ `entries.sections.js` の HTML を組み直すためで、リフローの本の `full_bleed` の経路も同じである。置き場の絵は、PDF 向けの派生（JPEG 化）と、組んだ紙面の実効解像度による縮小（`DerivedImage`。印刷に要る 350ppi を下回らせない。B5 の全面の絵は段の上限 2048px を超えるので縮まない）を経ている。元の絵のままにするには入稿用だけの置き場が要り、手間に比べて印刷の質の差は小さいと判断した。
+
+#### 仕様に無かったので決めたこと
+
+1. **結合の表紙の判型の名前を、表紙を書く側（`CoverCommands.trim_size`）と同じ出どころにした。** 結合はプリセットの名前から推していた（`b5l_standard` → `b5`、`sq210_standard` → 既定の `a4`）ので、S9-1 で足した横長・正方形の判型と、幅と高さを書いた本で、書いた表紙を見つけられなかった（本の判型と表紙の名前は `cover-size-independence-spec.md` §2）。今の判型（A4・A5・B5）では同じ名前になる。文庫（`bunko_standard`）では、結合が `a4` と推していたので、小説の雛形の閲覧用 PDF に `combined: true` の表紙が綴じられていなかった。直した後は綴じられる（2026-12-09 ユーザー了承。小説の基準とは表紙の 2 ページが違い、次の基準 r6 で正す）。master（1.x）の判型は A4・A5・B5 だけなので、1.x には無い不具合である。
+2. **固定レイアウトの本では `:::{.text}` を既知のクラスにした**（`ContainerClassCheck`）。契約 HTML では `div.vs-text` になるので CSS に `.text` が無く、S9-2 のままでは `vs build` の入口で「未知のコンテナクラス」の 🟡 が箱ごとに出ていた（S9-2 は段を直接走らせて確かめたので、入口の検査を通っていなかった）。リフローの本では既知にしない。
+3. **絵本の入稿用 PDF には、vs は白紙のページを足さない。** 製本の方式（`bookbinding`）の倍数にそろえる今の作りは、白紙を奥付の前（無ければ最後）に足す。固定レイアウトでは奥付が原稿の 1 ページで、白紙が奥付の後ろに並ぶ。著者がページを並べる本なので、足りないページ数と `@page blank` の書き足しを示す。製本の方式を書いた本は、その倍数が要るので 🟡（「入稿用 PDF の本文は 7 ページです。無線綴じは偶数のページが要ります（あと 1 ページ）」）、書いていない本は §5.3 のとおり中綴じの 4 の倍数を 💡 で示す。
+4. **見開きで開く指定は、閲覧用 PDF にだけ書く**（入稿用は印刷所が読むもので、表示の指定は要らない）。リフローの本には書かない（本書と小説の出力を変えないため。要るなら別に決める）。
+5. **あふれの 🟡 の文面**: 「contents/30-nagai.md:1 - 7 ページ目の文字が、紙面からあふれています（28 字が切れています）」（端にかかるだけなら「端で切れかけた行があります」）。直し方は「→ 文を短くするか、箱の位置（:::{.text .top} や y=10%）・幅（w=90%）を変えて、紙面に収めてください」。
+6. **原稿の指摘の場所に `contents/` を付けた**（S9-2 の 🔴・🟡 も）。ほかの原稿の指摘（`contents/10-mori.md:8 - 未知のコンテナクラス …`）と形をそろえた。
+
+#### 確かめた結果
+
+- **材料の本 F1**（`../vivlio-starter-v2-baseline/check/s9-3/`。S9-2 の `make_f1.rb` の写しで作り、`scripts/build_copy.rb --targets pdf,print_pdf` で `vs build` を走らせた）は終了コード 0。🟡 は材料の本の設定（この本の `book.yml` の写し）による索引とテーマのキーのものだけで、`.text` の 🟡 は 0。
+  - 閲覧用 PDF は 8 ページ（表紙・本文 6・裏表紙）で、紙の寸法は 515.9 × 728.4pt（B5）。`/PageLayout` は `TwoPageLeft`（表紙が 1 枚）。しおりは「森へ」が 2 ページ、「よる」が 6 ページ。
+  - 入稿用 PDF は 6 ページ。MediaBox 606.6 × 819.2pt、TrimBox は B5 の大きさで、BleedBox はその外側 3mm（8.5pt）。絵のあるページは、BleedBox の 4 辺から 2pt 内側の画素がどれも絵の色（文字だけのページと奥付は白、`fit=contain` のページの左右は白で、正しい）。見開きの 2 ページは塗り足しまで絵が続く。文字の位置は、閲覧用の本文と比べて、仕上がり線のずれを引いた差が 0.07pt 以内（入稿用だけにある語は隠しノンブル）。しおりは 1・5 ページ。💡「入稿用 PDF の本文は 6 ページです。…（あと 2 ページ）」が出た。
+  - 閲覧用の本文 6 ページを S9-2 の直の組み（`f1-check.pdf`）と比べると、文字だけのページは同じで、差は絵の輪郭（PDF 向けの派生の JPEG 化）と奥付の副題の波ダッシュ（techbook 後処理）だけ。変えた CSS のままページの HTML を直に組むと、S9-2 と画素の差 0（`--vs-bleed` が 0 の組みは変わらない）。
+  - Type 3 の書体は 0（`pdffonts`。入稿用の TrueType は隠しノンブル）。
+- **あふれの検査**: F1 に 40 行の箱のページを足した本（F2）を単章で組む（`vs build 30-nagai`）と、🟡「contents/30-nagai.md:1 - 7 ページ目の文字が、紙面からあふれています（28 字が切れています）」が出た。F1 では 0。
+- **本書と小説を r5.1 と比べた**（結合・入稿用・CSS の入口・入口の検査に手を入れたので、§9.2 の決まり 2。台本は `check/s9-3/build_compare.sh`）。B1 は S9-2 と同じく `@today` の出力（12/6 と 12/9）だけが違う（PDF p88 の 30 画素・EPUB と Kindle 用 EPUB の `22-extensions.xhtml` の 2 行・Kindle の中間生成物の `computedstyle` の差 0）。N1 は、閲覧用 PDF に表紙と裏表紙が綴じられて 30 → 32 ページになった（「決めたこと」の 1。表紙を除いた本文 30 ページは画素の差 0）。EPUB と Kindle 用 EPUB の差 0、Kindle の中間生成物の差 0。EPUBCheck は 4 つとも致命・エラー・警告 0。
+- テスト: `page_spreads_pdf_test.rb`（7 件。組む並び・しおり・見開きの指定・あふれ・ページ数の知らせ・`--vs-bleed` の渡し方）・`trait_combination_check_test.rb`（固定レイアウトの 2 件を 4 件に書き換えた）・`container_class_check_test.rb`（＋1 件）・`pdf_builder_test.rb`（＋1 件。結合のテストの設定を、プリセットを当てた後の形（`size:` がある）に直した）・`plan_test.rb`（期待を直した）・S9-2 の 4 つのテストの場所の期待（`contents/`）。`rake test` は 4,997 件・失敗 0・スキップ 1。`bundle exec rubocop` は指摘 0。

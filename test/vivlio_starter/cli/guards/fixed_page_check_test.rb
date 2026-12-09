@@ -25,8 +25,8 @@ module VivlioStarter
                            catalog: "CHAPTERS:\n  - 20-yoru\n  - 10-mori\n", layout: 'fixed')
 
         assert(violations.all?(&:error?))
-        assert_equal ['20-yoru.md:1 - 見開き（@spread）が 1 ページ（奇数）から始まっています',
-                      '20-yoru.md:1 - 絵のファイルが見つかりません: images/nai.jpg'], violations.map(&:message),
+        assert_equal ['contents/20-yoru.md:1 - 見開き（@spread）が 1 ページ（奇数）から始まっています',
+                      'contents/20-yoru.md:1 - 絵のファイルが見つかりません: images/nai.jpg'], violations.map(&:message),
                      'p01.jpg の alt が無いのは 🟡 なので返さない'
         assert_match(/@page blank を入れてください/, violations.first.detail.first)
       end

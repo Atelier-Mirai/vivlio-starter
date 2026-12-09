@@ -404,6 +404,9 @@ module VivlioStarter
         # @param entries_or_keep [Array<TokenResolver::Entry>, Array<String>, nil]
         # @return [Array<String>] 結合順の HTML パス配列
         def sections_entry_htmls(base_dir, entries_or_keep = nil)
+          # 固定レイアウト（絵本）の本は、前付・目次・章を持たず、ページの HTML を原稿の順に並べる（picture-book-spec.md §6）
+          return Build::PageSpreads.page_htmls(base_dir, entries_or_keep) if Common.traits.fixed?
+
           # 前書きは組む章で絞らない（置き場にあるものをすべて載せる）。単章ビルドの置き場には組んだ前書きしかない
           preface_htmls = Build::ChapterConfig.htmls_for_kind(base_dir, :preface)
           toc_html = [File.join(base_dir, '_toc.html')].select { |f| File.exist?(f) }
@@ -479,7 +482,7 @@ module VivlioStarter
           Common.log_info("[Step 7] 対象: #{targets_for_pdf.map { |p| File.basename(p) }.join(', ')}")
 
           sections_pdf = File.join(Common::BUILD_PDF_DIR, '_sections.pdf')
-          min_pages    = [(targets_for_pdf.size / 2.0).floor, 5].max
+          min_pages    = body_min_pages(targets_for_pdf)
 
           Build::Utilities.build_pdf_with_body_guard!(sections_pdf, min_pages:) do
             config = VivliostyleConfigWriter.write!(name: 'sections', entry_htmls: targets_for_pdf,
@@ -490,7 +493,15 @@ module VivlioStarter
           Common.log_success('[Step 7] _sections.pdf を生成しました')
         end
 
-        # 本扉・権利ページ・奥付の Markdown と HTML を html/ に用意する（共通前段）。
+# 本文ガードの下限のページ数。リフローの本は HTML の数の半分（章は 2 ページ以上になる）。
+# 固定レイアウトの本は 1 枚が 1 ページちょうどなので、欠けてよいページは無い
+def body_min_pages(entry_htmls)
+  return entry_htmls.size if Common.traits.fixed?
+
+  [(entry_htmls.size / 2.0).floor, 5].max
+end
+
+# 本扉・権利ページ・奥付の Markdown と HTML を html/ に用意する（共通前段）。
         #
         # 本文レンダより前に置く理由は 2 つ。
         #   1. 本文スパインの末尾へ相乗りさせるので、レンダ開始時点で HTML が要る

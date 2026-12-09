@@ -46,8 +46,8 @@ module VivlioStarter
           def test_should_stop_a_spread_that_starts_on_an_odd_page_and_a_missing_picture
             set = page_set(['10-mori', "@spread image=images/spread.jpg alt=\"b\"\n\n@page image=images/nai.jpg alt=\"c\"\n"])
 
-            assert_equal [['10-mori.md:1', '見開き（@spread）が 1 ページ（奇数）から始まっています'],
-                          ['10-mori.md:3', '絵のファイルが見つかりません: images/nai.jpg']],
+            assert_equal [['contents/10-mori.md:1', '見開き（@spread）が 1 ページ（奇数）から始まっています'],
+                          ['contents/10-mori.md:3', '絵のファイルが見つかりません: images/nai.jpg']],
                          set.errors.map { [it.location, it.message] }
             assert_match(/@page blank を入れてください/, set.errors.first.detail)
           end
@@ -57,8 +57,8 @@ module VivlioStarter
                                        "@page image=images/p01.jpg alt=\"e\"\n"])
 
             assert_empty set.errors, 'image= に images/ を書き忘れても、images/ の下を見る'
-            assert_equal [['10-mori.md:1', '絵に alt がありません: images/wide.jpg'],
-                          ['10-mori.md:1', '絵の縦横比がページと合いません（絵 1600×1200px・182×257mm）']],
+            assert_equal [['contents/10-mori.md:1', '絵に alt がありません: images/wide.jpg'],
+                          ['contents/10-mori.md:1', '絵の縦横比がページと合いません（絵 1600×1200px・182×257mm）']],
                          set.warnings.map { [it.location, it.message] }, 'fit=contain の絵と、ページに合う絵は知らせない'
             assert_match(/1600×2259px/, set.warnings.last.detail)
           end

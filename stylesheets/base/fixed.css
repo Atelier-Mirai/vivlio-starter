@@ -13,6 +13,13 @@
      - 名前と割合のどちらでも書けるよう、vs が HTML をそろえる（見開きの .left・.right は
        ページを選ぶのに使って外し、y= を書いた箱からは縦の名前を外す。FixedPages::Renderer）
      - 動画（figure.vs-video。S10）にも同じ位置の規則を当てる
+
+   塗り足し（入稿用 PDF。picture-book-spec.md §5.3）:
+     - 入稿用の組みでだけ、vs が Vivliostyle に :root { --vs-bleed: 3mm } を渡す（PrintPdfCommandRunner）。
+       絵の枠をその幅だけ外へ広げ、body の切り取りもその幅だけ緩める（overflow-clip-margin）。
+       絵は object-fit: cover で枠に合わせて少し大きく刷られ、文字の箱は body（仕上がりの大きさ）の
+       割合のままなので動かない。閲覧用と EPUB では 0 なので、今の組みと同じ
+     - overflow: clip を読まない読み手は、前の overflow: hidden を使う
 ========================================================================== */
 
 @charset "utf-8";
@@ -31,6 +38,8 @@ body {
 body.vs-fixed {
   position: relative;
   overflow: hidden;
+  overflow: clip;
+  overflow-clip-margin: var(--vs-bleed, 0mm);
   box-sizing: border-box;
   width: var(--page-width);
   height: var(--page-height);
@@ -48,19 +57,19 @@ body.vs-fixed {
    かからない */
 .vs-page-art {
   position: absolute;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  left: 0;
+  top: calc(-1 * var(--vs-bleed, 0mm));
+  right: calc(-1 * var(--vs-bleed, 0mm));
+  bottom: calc(-1 * var(--vs-bleed, 0mm));
+  left: calc(-1 * var(--vs-bleed, 0mm));
   overflow: hidden;
 }
 
 body.vs-page-spread-left .vs-page-art {
-  right: -100%;
+  right: calc(-100% - var(--vs-bleed, 0mm));
 }
 
 body.vs-page-spread-right .vs-page-art {
-  left: -100%;
+  left: calc(-100% - var(--vs-bleed, 0mm));
 }
 
 .vs-page-image {

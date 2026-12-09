@@ -149,9 +149,12 @@ module VivlioStarter
           build_sections!
 
           sections_print = pdf_path('_sections_print.pdf')
-          ranges = Build::PdfBuilder.embedded_special_page_ranges(sections_print)
+          ranges = Build::PdfBuilder.embedded_special_page_ranges(sections_print) unless Common.traits.fixed?
 
-          segments = if ranges
+          # 固定レイアウトの本は、前付と奥付をページの原稿として本文に持つ（picture-book-spec.md §6）
+          segments = if Common.traits.fixed?
+                       [Build::PdfMerger.whole_file_segment(:body, sections_print)]
+                     elsif ranges
                        Build::PdfMerger.embedded_segments(sections_print, ranges)
                      else
                        Build::PdfBuilder.ensure_separate_render_is_safe!
@@ -199,7 +202,10 @@ module VivlioStarter
         # 閲覧用本文 _sections.pdf（既に生成済みの既知良）があればその半分、
         # 無ければ（print_pdf 単独ビルド）本文エントリ数の半分を下限にする。
         # いずれも degenerate（約4ページ）は確実に下回り、正常ビルドは余裕で上回る。
+        # 固定レイアウトの本は 1 枚が 1 ページちょうどなので、ページの HTML の数そのもの
         def sections_min_pages
+          return Build::PageSpreads.page_htmls(Common::BUILD_PDF_DIR, entries).size if Common.traits.fixed?
+
           viewing = Build::Utilities.page_count(pdf_path('_sections.pdf')).to_i
           return [(viewing * 0.5).floor, 5].max if viewing.positive?
 
@@ -253,8 +259,14 @@ module VivlioStarter
 
           # 奥付が偶数ページ（左ページ）に来るよう空白ページ挿入判定
           existing = Build::PdfMerger.insert_blank_page_before_colophon(existing, blank_page:)
-          # 製本の方式（無線綴じ・中綴じ）の倍数へそろえる。くるみ表紙の背幅はそろえた後のページ数で求める
-          existing = Build::PdfMerger.pad_for_bookbinding(existing, BuildPlan.current.features.bookbinding, blank_page:)
+          # 製本の方式（無線綴じ・中綴じ）の倍数へそろえる。くるみ表紙の背幅はそろえた後のページ数で求める。
+          # 固定レイアウトの本はページを著者が並べるので足さず、足りないページ数を知らせる
+          bookbinding = BuildPlan.current.features.bookbinding
+          if Common.traits.fixed?
+            report_fixed_page_count(existing.sum(&:pages), bookbinding)
+          else
+            existing = Build::PdfMerger.pad_for_bookbinding(existing, bookbinding, blank_page:)
+          end
           base = Build::PdfMerger.base_pdf_for(existing)
 
           if Build::PdfMerger.merge_pdfs_with_qpdf!(existing, output: output_print_pdf, base_pdf: base)
@@ -263,6 +275,26 @@ module VivlioStarter
           else
             Common.log_error('[print pdf] 入稿用 PDF 結合に失敗しました')
             false
+          end
+        end
+
+        # 固定レイアウトの本のページ数の知らせ（picture-book-spec.md §5.3）。白紙を最後に足すと奥付の後ろに
+        # 白紙が並ぶので、vs は足さず、@page blank の書き足しを案内する。製本の方式を書いた本は
+        # その倍数が要るので 🟡、書いていない本は中綴じの 4 の倍数を 💡 で示す（止めはしない）
+        # @param total [Integer] 入稿用の本文のページ数
+        # @param bookbinding [Symbol, nil] :perfect・:saddle・nil
+        def report_fixed_page_count(total, bookbinding)
+          multiple = CoverCommands::Spine::MULTIPLES.fetch(bookbinding || :saddle)
+          short = (-total) % multiple
+          return if short.zero? || total.zero?
+
+          detail = "→ 奥付の前などに @page blank を #{short} つ書くと、白紙のページになります"
+          if bookbinding
+            rule = CoverCommands::Spine::PAGE_RULES.fetch(bookbinding)
+            Common.log_warn("入稿用 PDF の本文は #{total} ページです。#{rule}のページが要ります（あと #{short} ページ）", detail:)
+          else
+            Common.log_always("💡 入稿用 PDF の本文は #{total} ページです。中綴じで刷るなら、ページ数を 4 の倍数にそろえてください（あと #{short} ページ）")
+            Common.log_always("#{Common::DETAIL_INDENT}#{detail}")
           end
         end
 
@@ -276,6 +308,9 @@ module VivlioStarter
         # 入稿用 PDF にアウトラインを付与する
         def add_outline!
           return unless File.exist?(output_print_pdf)
+
+          # 固定レイアウトの本は title= を書いたページから作る。入稿用 PDF には表紙を綴じないので、ずらさない
+          return Build::PageSpreads.add_outline!(output_print_pdf, entries) if Common.traits.fixed?
 
           chapter_htmls = Build::Utilities.outline_target_htmls(entries)
 

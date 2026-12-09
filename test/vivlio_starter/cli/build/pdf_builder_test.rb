@@ -104,6 +104,15 @@ module VivlioStarter
                        'front/back カバーが結合対象に含まれるべき'
         end
 
+        # 表紙の名前は、表紙を書く側（CoverCommands.trim_size）と同じ判型の名前。横長の B5（b5l_standard）を
+        # プリセットの名前から推すと b5 になり、書いた表紙（_b5l_rgb.pdf）を見つけられなかった（S9-3）
+        def test_should_find_the_covers_of_a_landscape_page_size
+          install_config(targets: ['pdf'], cover: 'master', combined: true, page: { use: 'b5l_standard', size: 'B5L' })
+          covers = [cover_path('frontcover', 'b5l'), cover_path('backcover', 'b5l')]
+
+          assert_equal [covers[0], *matter_paths, covers[1]], segment_paths(existing: covers)
+        end
+
         # pdf ターゲットが無ければ表紙は綴じない（EPUB 用の表紙は別経路）
         def test_should_omit_covers_when_pdf_is_not_targeted
           install_config(targets: ['epub'], cover: 'master', combined: true)
@@ -142,12 +151,13 @@ module VivlioStarter
 
         # book.yml 相当を CONFIG として差し込む。CONFIG は Data なので、生の Hash を
         # const_set するとドット記法が壊れる——必ず wrap_config を通すこと。
-        def install_config(targets:, cover:, combined:)
+        # page は判型のプリセットを当てた後の形（size: がある）。表紙の名前は size: から決まる
+        def install_config(targets:, cover:, combined:, page: { use: 'a4_standard', size: 'A4' })
           Common.install_configuration!(
             Common.wrap_config(
               book: { cover: },
               output: { targets:, pdf: { combined: } },
-              page: { use: 'a4_standard' },
+              page:,
               cache: { dir: Common::CACHE_DIR, enabled: true },
               directories: { covers: 'covers' }
             ).freeze
@@ -155,7 +165,7 @@ module VivlioStarter
         end
 
         # 生成済み表紙の置き場は キャッシュ dir（final clean を生き延びる）
-        def cover_path(kind) = File.join(Common.cover_cache_dir, "#{kind}_master_a4_rgb.pdf")
+        def cover_path(kind, size = 'a4') = File.join(Common.cover_cache_dir, "#{kind}_master_#{size}_rgb.pdf")
 
         # 前付・奥付が本文へ相乗りできなかったときの 3 分割（フォールバック経路）。
         # 相乗り判定は _sections.pdf の実在が前提なので、存在しない環境ではこちらを通る。

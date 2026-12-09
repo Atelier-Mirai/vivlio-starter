@@ -40,14 +40,15 @@ module VivlioStarter
           return segments unless Common.pdf_combined?
 
           begin
-            page_use = resolve_page_use(cfg.page)
-
             # カバー資産は共通前段の `prepare cover assets` が作り済み。ここでは並べるだけ。
             # かつては本メソッドが生成も担っていたが、EPUB 枝・入稿用も同じ関数を呼んで
             # おり、枝を並列に走らせると同じパスへ同時に書く
             #（build-target-parallelization-spec.md §3.2）。
+            # 判型の名前は表紙を書く側（CoverCommands.trim_size）と同じ出どころから取る。プリセットの名前から
+            # 推すと、横長・正方形の判型（b5l_standard → b5）や幅と高さを書いた本で、書いた表紙を見つけられない
+            # （cover-size-independence-spec.md §2）
             theme = Common.cover_theme
-            size = extract_size_from_preset(page_use)
+            size = CoverCommands.trim_size&.name or return segments
 
             # パス生成（生成物は cover_cache_dir に出ている）
             front = File.join(Common.cover_cache_dir, "frontcover_#{theme}_#{size}_rgb.pdf")
@@ -113,24 +114,6 @@ module VivlioStarter
           in String => s then s.split(',').map(&:strip).reject(&:empty?)
           in Array  => a then a.map(&:to_s).map(&:strip).reject(&:empty?)
           else []
-          end
-        end
-
-        def resolve_page_use(page_cfg)
-          # Data オブジェクトからプリセット名を優先順位付きで取得
-          %i[use preset preset_name size].each do |key|
-            val = page_cfg&.[](key)
-            return val.to_s if val && !val.to_s.strip.empty?
-          end
-          'b5_standard'
-        end
-
-        def extract_size_from_preset(preset_name)
-          case preset_name.to_s
-          when /a4/ then 'a4'
-          when /a5/ then 'a5'
-          when /b5/ then 'b5'
-          else 'a4' # デフォルト
           end
         end
 
@@ -282,6 +265,9 @@ module VivlioStarter
           Common.log_warn(message, detail:) if message
         end
 
+        # 閲覧用 PDF で本文の前に綴じた表紙のページ数（しおりと見開きの指定が、本文のページの位置に使う）
+        def front_cover_pages = cover_enhanced_segments.select { File.exist?(it.path) }.take_while { it.role == :cover_front }.sum(&:pages)
+
         # 閲覧用の奥付前の白紙（仕上がりの大きさ）
         def viewing_blank_page = Build::Utilities.ensure_blank_page_pdf(File.join(Common::BUILD_PDF_DIR, '_blank_before_colophon.pdf'))
 
@@ -305,8 +291,10 @@ module VivlioStarter
         # ================================================================
         # 5. アウトライン付与 (Step 11)
         # ================================================================
-        def add_outline_to_output_pdf!(entries_or_keep = nil)
-          return false unless File.exist?(merged_output_pdf)
+def add_outline_to_output_pdf!(entries_or_keep = nil)
+  return false unless File.exist?(merged_output_pdf)
+  # 固定レイアウトの本は見出しを持たず、title= を書いたページがしおりになる（picture-book-spec.md §6）
+  return Build::PageSpreads.add_outline!(merged_output_pdf, entries_or_keep, offset: front_cover_pages) if Common.traits.fixed?
 
           # 抽出対象HTMLの絞り込み（dedup 済み HTML はワークスペース pdf/ 内・P4 §5.1）
           chapter_htmls = Build::Utilities.outline_target_htmls(entries_or_keep)

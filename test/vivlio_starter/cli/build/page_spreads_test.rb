@@ -54,7 +54,7 @@ module VivlioStarter
             warnings = []
             written = Common.stub(:log_warn, ->(message, **) { warnings << message }) { PageSpreads.build!([], page_set:) }
 
-            assert_equal ['10-mori.md:6 - 絵本のページでは見出しを使えません（組まずに落とします）'], warnings
+            assert_equal ['contents/10-mori.md:6 - 絵本のページでは見出しを使えません（組まずに落とします）'], warnings
             assert_equal %w[page-001.html page-002.html page-003.html page-004.html], written.map { File.basename(it) }
             first = Nokogiri::HTML5(File.read(written[0]))
             text = first.at('div.vs-text')

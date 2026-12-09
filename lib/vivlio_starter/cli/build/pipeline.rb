@@ -326,6 +326,9 @@ module VivlioStarter
             # いずれも html/ → pdf/ のステージングを内包する（P4 §3.4-2）。
             ['build overall pdf', -> { Build::PdfBuilder.build_overall_pdf_from_dir!(entries) },
              need_viewing_pdf, :pdf, :whole_book],
+            # 固定レイアウトの本で、紙面からあふれた文字を、組んだ本文の PDF で調べる（picture-book-spec.md §2.3）。
+            # 入稿用は絵の枠が広がるだけで文字の組みは同じなので、閲覧用の本文で 1 回見れば足りる
+            ['check text overflow', -> { Build::PageSpreads.check_overflow!(entries) }, need_viewing_pdf && !reflow, :pdf, :whole_book],
             # Kindle は KFX が transform を解さず回転テーブルが素の表に戻るため、組み上がった
             # ページを画像へ焼く。**dedup 前のこのレンダ**を使う——後段の再レンダを待つと
             # Kindle 枝の開始が 150 秒遅れ、PDF 枝の陰に収まらなくなる
@@ -354,6 +357,9 @@ module VivlioStarter
             # 結合までは長い名前を手がかりに使うので、付け替えは仕上がった閲覧用 PDF にだけ行う
             ['shorten destination names', -> { Build::DestinationNames.shorten!(Build::PdfMerger.merged_output_pdf) },
              t.pdf, :pdf, :whole_book],
+            # 固定レイアウトの閲覧用 PDF を見開きで開くようにする（picture-book-spec.md §4.3）
+            ['set page layout', -> { Build::PageSpreads.apply_page_layout!(Build::PdfMerger.merged_output_pdf, front_pages: Build::PdfMerger.front_cover_pages) },
+             t.pdf && !reflow, :pdf, :whole_book],
             # 章扉に収まらず次のページへ送られたリードを、仕上がった閲覧用 PDF で調べる（chapter-lead-size-spec.md §4）。
             # リードの文は HTML から取るので、片付け（compress, rename and final clean）より前に置く
             ['check chapter leads', -> { Build::ChapterLeadCheck.check!(Build::PdfMerger.merged_output_pdf, entries) },
@@ -428,8 +434,10 @@ module VivlioStarter
           # 全章の 'shorten destination names' とは対象の PDF が違うので、名前も分ける
           add_step('shorten single pdf destination names', -> { Build::DestinationNames.shorten!(single_mode_output_pdf) })
           # リードを推敲する著者は単章で組み直すので、単章でも章扉からのはみ出しを知らせる（chapter-lead-size-spec.md §4.3）。
-          # 固定レイアウトの本には章扉が無い
-          unless plan.traits.fixed?
+          # 固定レイアウトの本には章扉が無く、代わりに紙面からあふれた文字を調べる
+          if plan.traits.fixed?
+            add_step('check text overflow', -> { Build::PageSpreads.check_overflow!(entries, pdf: single_mode_output_pdf) })
+          else
             add_step('check chapter leads', -> { Build::ChapterLeadCheck.check!(single_mode_output_pdf, entries) })
           end
           add_step('rename output pdfs', -> { rename_single_mode_pdf })
@@ -588,8 +596,11 @@ module VivlioStarter
         def generate_entries_and_pdf
           Common.log_action('[entries.js + pdf] entries/config を生成して PDF をビルドします…')
           Build::PdfBuilder.stage_workspace_htmls!
-          entry_htmls = entries.map { File.join(Common::BUILD_PDF_DIR, "#{it.basename}.html") }
-                               .select { File.exist?(it) }
+          entry_htmls = if plan.traits.fixed?
+                          Build::PageSpreads.page_htmls(Common::BUILD_PDF_DIR, entries)
+                        else
+                          entries.map { File.join(Common::BUILD_PDF_DIR, "#{it.basename}.html") }.select { File.exist?(it) }
+                        end
           config = Build::VivliostyleConfigWriter.write!(name: 'single', entry_htmls:,
                                                          output: single_mode_output_pdf)
           PdfCommands.execute_pdf({}, config_path: config, output_path: single_mode_output_pdf)

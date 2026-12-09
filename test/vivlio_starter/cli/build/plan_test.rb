@@ -99,7 +99,8 @@ module VivlioStarter
       end
 
       # 固定レイアウトの本は、前処理・VFM・後処理・部扉・前付・目次・章扉・索引の段を載せない
-      # （v2-architecture-spec.md §3.3・picture-book-spec.md §6）。ページの HTML を作る段は S9-2 で足す
+      # （v2-architecture-spec.md §3.3・picture-book-spec.md §6）。ページの HTML を作る段（S9-2）と、文字のあふれの検査・
+      # 見開きで開く指定（S9-3）を足す
       def test_should_drop_the_reflowable_steps_from_a_fixed_layout_book
         all = targets_from(%w[pdf print_pdf epub kindle])
         reflowable = with_layout(:reflowable) { step_labels(:full, all) }
@@ -109,7 +110,10 @@ module VivlioStarter
                       "generate part title pages", "generate front and back matter html", "generate toc html",
                       "extract rotate table images", "backlink dedup", "build front and back matter",
                       "check chapter leads"], reflowable - fixed
-        assert_equal ["build page spreads"], fixed - reflowable, "前処理・VFM・後処理の代わりに、ページの HTML を作る"
+        assert_equal ["build page spreads", "check text overflow", "set page layout"], fixed - reflowable,
+                     "前処理・VFM・後処理の代わりに、ページの HTML を作る"
+        assert_equal fixed.index("build overall pdf") + 1, fixed.index("check text overflow")
+        assert_equal fixed.index("shorten destination names") + 1, fixed.index("set page layout")
         assert_equal fixed.index("prepare cover assets") + 1, fixed.index("build page spreads")
         assert_includes with_layout(:fixed) { step_labels(:full, targets_from(%w[kindle])) }, "build overall pdf",
                         "Kindle のページの画像の元になる閲覧用 PDF を組む"
@@ -121,6 +125,8 @@ module VivlioStarter
         refute_includes step_labels(:preflight, targets_from(%w[pdf])), "check page spreads"
         assert_includes with_layout(:fixed) { step_labels(:single, targets_from(%w[pdf])) }, "build page spreads"
         refute_includes with_layout(:fixed) { step_labels(:single, targets_from(%w[pdf])) }, "check chapter leads"
+        assert_includes with_layout(:fixed) { step_labels(:single, targets_from(%w[pdf])) }, "check text overflow"
+        refute_includes step_labels(:single, targets_from(%w[pdf])), "check text overflow"
       end
 
       # --- 段の表は plan だけを読む（完了の条件 3） ---

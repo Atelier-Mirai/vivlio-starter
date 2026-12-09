@@ -34,8 +34,7 @@ module VivlioStarter
         def validate
           return [] unless @config
 
-          # 固定レイアウトを 🔴 で止めている間は、索引の 🟡 を重ねない（組めない本に、次の直しを示さない）。
-          # S9 で fixed_layout を外すと、🟡 が出るようになる
+          # 固定レイアウトの EPUB・Kindle を 🔴 で止めている間は、索引の 🟡 を重ねない（組めない本に、次の直しを示さない）
           [unknown_type, unknown_value(:writing_mode, BookTraits::WRITING_MODES),
            unknown_value(:layout, BookTraits::LAYOUTS), fixed_layout || fixed_layout_with_index,
            vertical_with_index, *theme_violations].compact
@@ -62,14 +61,19 @@ module VivlioStarter
                 detail: "書ける値: #{known.join('・')}")
         end
 
-        # 固定レイアウトの経路は S9 で作る。無いまま組むとリフローの段が走り、壊れた本ができる
-        # （v2-architecture-spec.md §8 の S5 の決め 2）。S9 で外す
+        # 固定レイアウトの経路は、出力先ごとに作る（picture-book-spec.md §9.2 の決まり 1）。PDF と入稿用 PDF は
+        # S9-3 で組めるようになった。EPUB（S9-4）と Kindle（S9-5）は、作るまで止める。無いまま組むと
+        # リフローの EPUB の段が走り、壊れた本ができる
         def fixed_layout
           return unless traits.fixed?
 
-          error('固定レイアウト（page.layout: fixed）の本は、この版ではまだ組めません',
-                detail: 'config/book.yml の page.layout を reflowable にしてください' \
-                        "（book.type: picture_book の既定も fixed です）")
+          targets = Build::Targets.resolve(@config)
+          blocked = %i[epub kindle].select { targets.public_send(it) }
+          return if blocked.empty?
+
+          names = blocked.join('・')
+          error("固定レイアウト（page.layout: fixed）の本は、この版ではまだ #{names} を組めません",
+                detail: "config/book.yml の output.targets から #{names} を外してください（pdf と print_pdf は組めます）")
         end
 
         def fixed_layout_with_index
@@ -90,12 +94,12 @@ module VivlioStarter
 
         # テーマが読めない（無い・壊れている・契約の版が合わない）なら 🔴 だけを出す。
         # 読めたら、知らないキーの 🟡 と、テーマが対応しない組方向・レイアウト・出力先の 🔴
-        # （v2-architecture-spec.md §2.5）。固定レイアウトは上で止めているので、レイアウトは重ねない
+        # （v2-architecture-spec.md §2.5）
         def theme_violations
           theme = Theme.resolve(Theme.selected_name(@config), root: @root)
           [*theme.warnings.map { warning(it) }, *unknown_theme_keys(theme),
            unsupported(theme, :writing_mode, [traits.writing_mode], 'page.writing_mode'),
-           (unsupported(theme, :layout, [traits.layout], 'page.layout') unless traits.fixed?),
+           unsupported(theme, :layout, [traits.layout], 'page.layout'),
            unsupported(theme, :targets, Build::Targets.resolve(@config).to_h.filter_map { |target, on| target if on }, 'output.targets')]
         rescue Theme::Error => e
           [error(e.message, detail: e.detail)]

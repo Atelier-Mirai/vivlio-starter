@@ -39,7 +39,8 @@ module VivlioStarter
         Finding = Data.define(:severity, :file, :line, :message, :detail) do
           def error? = severity == :error
           def warn? = severity == :warn
-          def location = "#{file}:#{line}"
+          # ほかの原稿の指摘（ContainerClassCheck など）と同じく、本のルートからの場所で示す
+          def location = "contents/#{file}:#{line}"
         end
 
         # 原稿 1 ファイルの読み取り

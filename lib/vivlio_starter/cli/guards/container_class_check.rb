@@ -39,6 +39,11 @@ module VivlioStarter
           book-card rotate-table long-table text-right text-center text-left showcase talk
         ].freeze
 
+        # 固定レイアウト（絵本）の本の文字の箱 `:::{.text}`。FixedPages::Manuscript が読んで、契約 HTML では
+        # div.vs-text になる（picture-book-spec.md §2.2）ので、CSS に `.text` の選択子は無い。位置の名前
+        # （.top・.left など）は base/fixed.css の `.vs-text.top` から拾える。リフローの本では既知にしない
+        FIXED_LAYOUT_CLASSES = %w[text].freeze
+
         # 規則の選択子の部分（`{` の直前の、`;`・`{`・`}` で区切られた一塊）。入れ子の CSS
         # （`.a { color: red; .b { … } }`）でも、宣言は `;` で切れるので選択子だけが残る。
         # 宣言を外すので、小数（`0.5em`）や `url(a.png)` の `.5em`・`.png` を拾わない。
@@ -249,7 +254,7 @@ module VivlioStarter
         # sort するのは、SpellChecker の sort_by! が安定ソートではなく、Dir.glob 由来の
         # 辞書順が環境依存だと Jaro-Winkler 同点時の候補順がぶれるため。
         def known_classes
-          @known_classes ||= (css_classes + PREPROCESSED_CLASSES).uniq.sort.freeze
+          @known_classes ||= (css_classes + PREPROCESSED_CLASSES + (Common.traits.fixed? ? FIXED_LAYOUT_CLASSES : [])).uniq.sort.freeze
         end
 
         def css_classes

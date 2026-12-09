@@ -42,6 +42,21 @@ module VivlioStarter
         end
       end
 
+      # 絵本の文字の箱 `:::{.text}` は、固定レイアウトの本でだけ既知（picture-book-spec.md §2.2）。
+      # 契約 HTML では div.vs-text になるので、CSS に `.text` は無い
+      def test_should_know_the_text_box_only_in_a_fixed_layout_book
+        with_temp_project do
+          File.write('contents/10-mori.md', "@page\n\n:::{.text}\nことば\n:::\n")
+          fixed = Common.stub(:traits, BookTraits.new(writing_mode: :horizontal, layout: :fixed)) do
+            Guards::ContainerClassCheck.new.validate
+          end
+
+          assert_empty fixed.map(&:message)
+          assert_equal ["contents/10-mori.md:3 - 未知のコンテナクラス '.text' を検出しました"],
+                       Guards::ContainerClassCheck.new.validate.map(&:message)
+        end
+      end
+
       # 行内の属性 `[文字]{.class}` も同じ許可リストで照合する。コードの中と、行末の段落に付けるクラスは見ない。
       # 色の名前は短いので、隣り合う 2 字の入れ替え（rde → red）も候補にする
       def test_should_warn_on_unknown_inline_attribute_class

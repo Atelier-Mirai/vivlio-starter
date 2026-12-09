@@ -159,21 +159,45 @@ end
         assert_equal '書ける値: reflowable・fixed', violations[1].detail
       end
 
-      def test_should_stop_a_fixed_layout_book_until_the_fixed_pipeline_exists
-        violations = validate(page: { writing_mode: 'horizontal', layout: 'fixed' }, index_glossary: { enabled: false })
+      # 固定レイアウトは出力先ごとに開く（picture-book-spec.md §9.2 の決まり 1）。PDF と入稿用 PDF は S9-3 で組める
+      def test_should_build_a_fixed_layout_book_into_pdf_and_print_pdf
+        with_themes(FIXED_THEME) do |root|
+          assert_empty validate({ theme: { name: 'fixed' }, page: { writing_mode: 'horizontal', layout: 'fixed' },
+                                  output: { targets: %w[pdf print_pdf] }, index_glossary: { enabled: false } }, root)
+        end
+      end
+
+      def test_should_stop_a_fixed_layout_book_from_epub_and_kindle_until_they_exist
+        with_themes(FIXED_THEME) do |root|
+          violations = validate({ theme: { name: 'fixed' }, page: { writing_mode: 'horizontal', layout: 'fixed' },
+                                  output: { targets: %w[pdf epub kindle] }, index_glossary: { enabled: false } }, root)
+
+          assert_equal 1, violations.size
+          assert_predicate violations.first, :error?
+          assert_equal '固定レイアウト（page.layout: fixed）の本は、この版ではまだ epub・kindle を組めません', violations.first.message
+          assert_equal 'config/book.yml の output.targets から epub・kindle を外してください（pdf と print_pdf は組めます）',
+                       violations.first.detail
+        end
+      end
+
+      # EPUB・Kindle を止めている間は索引の 🟡 を重ねず、PDF だけの本には 🟡 を出す
+      def test_should_add_the_index_warning_only_when_the_fixed_book_can_be_built
+        with_themes(FIXED_THEME) do |root|
+          fixed = { theme: { name: 'fixed' }, page: { writing_mode: 'horizontal', layout: 'fixed' }, index_glossary: { enabled: true } }
+
+          assert_equal %i[warn], validate(fixed.merge(output: { targets: %w[pdf] }), root).map(&:severity)
+          assert_equal %i[error], validate(fixed.merge(output: { targets: %w[pdf epub] }), root).map(&:severity)
+        end
+      end
+
+      # 固定レイアウトに対応しないテーマ（standard）は、レイアウトの 🔴 で止める
+      def test_should_stop_a_fixed_layout_book_with_a_reflowable_theme
+        violations = validate(page: { writing_mode: 'horizontal', layout: 'fixed' }, output: { targets: %w[pdf] },
+                              index_glossary: { enabled: false })
 
         assert_equal 1, violations.size
         assert_predicate violations.first, :error?
-        assert_includes violations.first.message, 'page.layout: fixed'
-        assert_includes violations.first.detail, 'reflowable'
-      end
-
-      # 固定レイアウトを 🔴 で止めている間は、索引の 🟡 を重ねない。S9 で 🔴 を外したら、
-      # このテストを「🟡 が 1 件」に書き換える
-      def test_should_not_add_the_index_warning_while_fixed_layout_is_stopped
-        violations = validate(page: { writing_mode: 'horizontal', layout: 'fixed' }, index_glossary: { enabled: true })
-
-        assert_equal %i[error], violations.map(&:severity)
+        assert_includes violations.first.message, 'page.layout'
       end
 
       def test_should_pass_without_a_configuration
@@ -186,6 +210,9 @@ end
                index_glossary: { enabled: true } }.freeze
 
       REPO_ROOT = File.expand_path('../../../..', __dir__)
+
+      # 固定レイアウトに対応する材料のテーマ（絵本のテーマ picture-book は S9-6 で作る）
+      FIXED_THEME = { 'fixed' => { 'supports' => { 'layout' => %w[fixed] } } }.freeze
 
       # 既定では、リポジトリの themes/（standard）を本の themes/ とみなす。同梱のテーマは空の置き場にし、
       # 対応するテーマの探索に雛形の写しを混ぜない
