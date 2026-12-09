@@ -395,6 +395,8 @@ S9-7 の完了のコミットで、基準を r6 に上げ、`P1`（`scaffolds/pi
 
 ### 11.3 S9-2 ページの原稿と契約 HTML（2026-12-09）
 
+**2026-12-09 ユーザー了承。** 記法の名前（`@page`・`@spread`・`colophon`・`blank`・`image=`・`alt=`・`fit=`・`title=`・`:::{.text}` と位置の名前・`x=`・`y=`・`w=`）と既定の位置・🔴 と 🟡 の重さと文面（読めない属性は 🔴）・下の「仕様と違えたこと」の 1。
+
 #### 作ったもの
 
 - **原稿の読み取り**（`build/fixed_pages/manuscript.rb`・`FixedPages::Manuscript`）: §2.2 の `@page`・`@spread`（属性 `image=`・`alt=`・`fit=`・`title=`、語 `colophon`・`blank`）と `:::{.text …}`（位置の名前・`x=`・`y=`・`w=`・著者のクラス）を読み、ページ（`Page`）と文字の箱（`Box`）にする。区切りの後の、箱に入れない段落は、位置のクラスの無い既定の箱に入る。ファイルも画像も見ない。
