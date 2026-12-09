@@ -82,6 +82,32 @@ module VivlioStarter
         assert_equal %w[vs-epub vs-kindle], Build::OutputTarget.for(:kindle).body_classes
       end
 
+      # 固定レイアウト（絵本）の宣言（picture-book-spec.md §5.1）。PDF はリフローと同じ、EPUB は vs が梱包し、
+      # Kindle は HTML も CSS も使わずにページの画像を梱包する
+      def test_should_declare_fixed_layout_targets_by_the_book_traits
+        fixed = BookTraits.new(writing_mode: :horizontal, layout: :fixed)
+        reflowable = BookTraits.new(writing_mode: :horizontal, layout: :reflowable)
+
+        %i[pdf print_pdf].each do |id|
+          assert_equal Build::OutputTarget.for(id, reflowable), Build::OutputTarget.for(id, fixed), "#{id} はリフローと同じ"
+        end
+
+        epub = Build::OutputTarget.for(:epub, fixed)
+        assert_equal [Build::Transforms::Shared::MarkBody], epub.transforms
+        assert_equal %w[vs-epub], epub.body_classes
+        assert_equal [:flat, :fixed_epub, :webp], [epub.css_form, epub.packager, epub.assets.images]
+        assert_equal [Build::Finalizers::AuthorPriority, Build::Finalizers::InversionReport], epub.finalizers
+
+        kindle = Build::OutputTarget.for(:kindle, fixed)
+        assert_empty kindle.transforms
+        assert_empty kindle.finalizers
+        assert_empty kindle.body_classes
+        assert_equal [:none, :fixed_epub_images, :jpeg], [kindle.css_form, kindle.packager, kindle.assets.images]
+        assert_equal [:epub, Common::BUILD_KINDLE_DIR], [kindle.branch, kindle.workspace]
+
+        assert_equal :vivliostyle_epub_to_kpf, Build::OutputTarget.for(:kindle, reflowable).packager, 'リフローの宣言は変わらない'
+      end
+
       # 変換の段は call(doc, ctx) か rewrite(html, ctx)、本全体の段は call(book, ctx)
       def test_should_give_every_step_a_two_argument_entry
         kindle = Build::OutputTarget.for(:kindle)

@@ -971,7 +971,11 @@ module VivlioStarter
         'BUNKO' => { width: '105mm', height: '148mm', label: '文庫' },
         'B6' => { width: '128mm', height: '182mm', label: 'B6' },
         'SHINSHO' => { width: '103mm', height: '182mm', label: '新書' },
-        'SHIROKU' => { width: '127mm', height: '188mm', label: '四六' }
+        'SHIROKU' => { width: '127mm', height: '188mm', label: '四六' },
+        # 絵本の横長と正方形の判型（picture-book-spec.md §4.1）。L は横（landscape）、SQ は正方形の一辺
+        'B5L' => { width: '257mm', height: '182mm', label: 'B5 の横' },
+        'A4L' => { width: '297mm', height: '210mm', label: 'A4 の横' },
+        'SQ210' => { width: '210mm', height: '210mm', label: '210mm の正方形' }
       }.freeze
 
       # ページサイズを解決する（シンボルキーの Hash 前提）
@@ -1344,9 +1348,9 @@ module VivlioStarter
       # （index-markup-plain-fallback-spec.md §2.1）。IndexCommands.index_enabled? も
       # ここへ委譲する。前処理から IndexCommands を参照すると index/* → pre_process/* の
       # 逆向き依存と噛み合って読み込み順が壊れるため、述語だけを共通の置き場へ出す。
-      # 縦書きの本は、索引と用語集のページを作らない（novel-vertical-spec.md §2.2）。
-      # 設定に true とあっても偽を返し、Guards::TraitCombinationCheck が 🟡 で示す
-      def index_enabled?     = CONFIG&.index_glossary&.enabled == true && !traits.vertical?
+      # 縦書きの本と固定レイアウトの本は、索引と用語集のページを作らない（novel-vertical-spec.md §2.2・
+      # picture-book-spec.md §6）。設定に true とあっても偽を返し、Guards::TraitCombinationCheck が 🟡 で示す
+      def index_enabled?     = CONFIG&.index_glossary&.enabled == true && !traits.vertical? && !traits.fixed?
       # 小説投稿サイトの書き方を読むか（notation.web_novel。novel-vertical-spec.md §5.4）。
       # 前処理の段の条件（BuildPlan）と、同じ読み替えを通して原稿を見る vs lint が読む
       def web_novel?         = truthy?(CONFIG&.dig(:notation, :web_novel))

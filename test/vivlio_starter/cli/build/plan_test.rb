@@ -44,6 +44,15 @@ module VivlioStarter
         refute_predicate plan(%w[print_pdf kindle], print_full_bleed: true), :rotate_table_images?
       end
 
+      # 固定レイアウトの入稿用 PDF は組み直し、Kindle は閲覧用 PDF のページを画像にする（picture-book-spec.md §5.1・§5.3）
+      def test_should_rebuild_print_pdf_and_feed_kindle_from_the_viewing_pdf_in_a_fixed_layout_book
+        refute_predicate plan(%w[print_pdf], layout: :fixed), :derive_print?
+        refute_predicate plan(%w[print_pdf], layout: :fixed), :viewing_pdf?, "導出しないので中間の閲覧用 PDF も要らない"
+        assert_predicate plan(%w[kindle], layout: :fixed), :viewing_pdf?, "output.targets に pdf が無くても組む"
+        refute_predicate plan(%w[kindle]), :viewing_pdf?, "リフローの Kindle は閲覧用 PDF を読まない"
+        refute_predicate plan(%w[pdf kindle], layout: :fixed), :rotate_table_images?, "絵本のページに回転する表は無い"
+      end
+
       def test_should_need_cover_assets_only_when_a_branch_reads_them
         assert_predicate plan(%w[pdf]), :cover_assets?
         refute_predicate plan(%w[pdf epub], pdf_cover: false, epub_cover: false), :cover_assets?
@@ -89,6 +98,27 @@ module VivlioStarter
         end
       end
 
+      # 固定レイアウトの本は、前処理・VFM・後処理・部扉・前付・目次・章扉・索引の段を載せない
+      # （v2-architecture-spec.md §3.3・picture-book-spec.md §6）。ページの HTML を作る段は S9-2 で足す
+      def test_should_drop_the_reflowable_steps_from_a_fixed_layout_book
+        all = targets_from(%w[pdf print_pdf epub kindle])
+        reflowable = with_layout(:reflowable) { step_labels(:full, all) }
+        fixed = with_layout(:fixed) { step_labels(:full, all) }
+
+        assert_equal ["prepare theme images", "preprocess sections", "index scan and build", "convert sections html",
+                      "generate part title pages", "generate front and back matter html", "generate toc html",
+                      "extract rotate table images", "backlink dedup", "build front and back matter",
+                      "check chapter leads"], reflowable - fixed
+        assert_empty fixed - reflowable
+        assert_includes with_layout(:fixed) { step_labels(:full, targets_from(%w[kindle])) }, "build overall pdf",
+                        "Kindle のページの画像の元になる閲覧用 PDF を組む"
+      end
+
+      def test_should_drop_the_reflowable_steps_from_single_and_preflight_modes_of_a_fixed_layout_book
+        assert_equal ["optimize images"], with_layout(:fixed) { step_labels(:preflight, targets_from(%w[pdf])) }
+        refute_includes with_layout(:fixed) { step_labels(:single, targets_from(%w[pdf])) }, "check chapter leads"
+      end
+
       # --- 段の表は plan だけを読む（完了の条件 3） ---
 
       def test_step_table_should_not_read_the_configuration_for_its_conditions
@@ -112,12 +142,15 @@ module VivlioStarter
 
       private
 
-      def plan(list, print_full_bleed: false, pdf_cover: true, epub_cover: true)
+      def plan(list, print_full_bleed: false, pdf_cover: true, epub_cover: true, layout: :reflowable)
         features = BuildFeatures.new(index: true, techbook_post_process: true, web_novel: false,
                                      print_full_bleed:, pdf_cover:, epub_cover:, whole_toc: false,
                                      frontispiece: true, ornament: true, bookbinding: nil)
-        BuildPlan.new(targets: targets_from(list), traits: BookTraits.resolve(nil), features:)
+        BuildPlan.new(targets: targets_from(list), traits: BookTraits.new(writing_mode: :horizontal, layout:), features:)
       end
+
+      # 本の軸だけを差し替えて段を組む（索引の有効・無効も軸を読む）
+      def with_layout(layout, &) = Common.stub(:traits, BookTraits.new(writing_mode: :horizontal, layout:), &)
 
       def targets_from(list)
         Build::Targets.new(pdf: list.include?('pdf'), print_pdf: list.include?('print_pdf'),

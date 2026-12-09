@@ -1,7 +1,7 @@
 # 絵本（固定レイアウトの経路・原稿の形・テーマ `picture-book`・雛形）
 
 > 作成日: 2026-11-17
-> ステータス: **仕様済み・着手待ち**（段階 S9。S9-0 は S8 の間に行ってよい）
+> ステータス: **実装中**（段階 S9。S9-1 完了・S9-0 は KDP の結果待ち。実装記録は §11）
 > 対象: 絵本を固定レイアウトで `pdf`・`print_pdf`・`epub`・`kindle` の四つに組むための、原稿の形・契約 HTML・寸法と見開き・出力先・段の表・既定のテーマ `picture-book`・雛形 `scaffolds/picture_book/`
 > 出自: `v2-s9-picture-book-consultation.md` §4（2026-11-17・Fable）。確かめの点（§0 の末尾）は同日にユーザーが「勧めのとおり」と答えた。段階の順と判断の線は `v2-plan-review-consultation.md` §4
 > 組になる仕様書: `v2-architecture-spec.md`（§3.5 の固定レイアウトの経路・§4 の出力先）・`theme-contract-spec.md`（§2.7 の固定レイアウトの契約 HTML）・`video-spec.md`（動画。S10）・`v2-migration-plan.md`（段階の順・基準・判断の線）
@@ -347,3 +347,46 @@ S9-7 の完了のコミットで、基準を r6 に上げ、`P1`（`scaffolds/pi
 | 11 | 読み上げ（EPUB の Media Overlays）・音声・絵の色の管理（CMYK）・塗り足しつきの絵・自動再生・ページごとの字数の表示 | 2.0 の後 | `PLANNED.md` |
 | 12 | 固定レイアウトの分冊 | 2.0 の後 | S9-1 で 🔴 にする |
 | 13 | 4 本目の答えの「う」（絵本と動画を 2.1 へ） | §10 の 2・3 などの危険が二つ以上当たったとき | `v2-migration-plan.md` §4.4。ユーザーに示す |
+
+---
+
+## 11. 実装記録
+
+### 11.1 S9-0 入口の確かめ（2026-12-06〜・KDP の結果待ち）
+
+- 2 つの EPUB は、リポジトリの外の `../vivlio-starter-v2-baseline/s9-0/` に作った（作り直しは `ruby make_s9_0.rb`、KDP での手順と見る 6 点は同じ場所の `README.md`）。8 ページ・B5 縦（viewport 688 × 971）・左綴じ・見開きは 4–5 ページ・表紙つき。EPUBCheck は A・B とも致命・エラー・警告 0。Kindle Previewer 4.0.5 の変換は A・B とも Success・エラー 0（Enhanced Typesetting は Not Supported・Mobi）。
+- A の文字の箱は、位置を `style` の `left`・`top`・`width`（割合）で直接書いた（§3 の `--vs-x` などの変数ではない）。KDP で崩れたときに、原因が変数か重ねる作りそのものかを分けるためである。A だけが通って Kindle を A の作りにするなら、`var()` を値に解く段が要る。
+- B のページの画像は、A と同じページの HTML を Vivliostyle で PDF に組み、`pdftoppm` で長辺 1920px・品質 85 の JPEG にした（§2.4・§4.2 の作り方）。§10 の論点 2 の手前の確かめにもなり、見開きの半分（`img` を幅 200% で置き、右のページは左へ 1 ページぶんずらす）・ページいっぱいの絵・割合の位置が、寸法どおりに組めた。
+- Kindle 向けのメタデータは、`v2-feasibility-notes.md` §4 の V1 の組（`fixed-layout`・`original-resolution`・`orientation-lock: none`・`primary-writing-mode: horizontal-lr`・`book-type: children`）。
+- **KDP への登録の仕方（2026-12-09 ユーザー決定）。** 手で上げず、`vivlio-starter-kdp` スキル（技術書典のスキルと同じく Playwright で専用のプロフィールの Chrome を動かす）を作って行う。範囲は、ログイン（初回だけ手）・詳細の入力・EPUB と表紙の上げ・プレビューアーで端末 3 種の全ページを撮る・Claude が PDF と見比べて報告するまで。「保存」「出版」は押さない。順は S9-1〜S9-4 が先（S9-0 の答えは S9-5 まで要らない）で、スキルの最初の本番として A・B を上げる。結果は `v2-feasibility-notes.md` §4 に書き足す。
+
+### 11.2 S9-1 軸を開く（2026-12-09）
+
+#### 作ったもの
+
+- **`OutputTarget.for(id, traits)`**（`build/output_target.rb`）: 登録表の鍵を `[id, layout]` にし、`register(target, layout:)`（既定 `:reflowable`）で登録する。`for` の `traits` は既定で `Common.traits`。`EpubFlow#run!` はビルドの開始時に決めた `BuildPlan.current.traits` を渡す（`v2-architecture-spec.md` §3.2 の「ビルドの途中で設定を読み直さない」）。
+- **固定レイアウトの宣言**（`build/targets/*.rb`）: §5.1 の表の値で登録した。リフローの宣言を `with` で写して違う項目だけを書く。`pdf`・`print_pdf` はリフローと同じ。`epub` は変換が `MarkBody` だけ・`packager: :fixed_epub`。`kindle` は変換・本全体の段・`body_classes` が空・`css_form: :none`・`assets.images: :jpeg`・`packager: :fixed_epub_images`。どれもまだ読む箇所は無い（固定レイアウトを止める 🔴 があるため）。
+- **`BuildPlan`**: `derive_print?` に `!traits.fixed?`、`viewing_pdf?` に「固定レイアウトで `kindle`」、`rotate_table_images?` に `!traits.fixed?`。
+- **段の表**（`pipeline.rb`）: `reflow = !plan.traits.fixed?` を条件に足した段は、`prepare theme images`・`preprocess sections`・`convert sections html`・`generate part title pages`・`generate front and back matter html`・`generate toc html`・`build front and back matter`・`check chapter leads`（全章と単章）。preflight では `prepare theme images`・`preprocess sections`・`estimate chapter leads`。`Common.index_enabled?` は固定レイアウトの本で偽を返す（縦書きと同じ。`index scan and build`・`backlink dedup` が載らない）。
+- **判型**: `Common::PAGE_SIZES` に `B5L`・`A4L`・`SQ210`、`config/page_presets.yml` に `b5l_standard`・`a4l_standard`・`sq210_standard`。表紙は `cover-size-independence-spec.md` §8.5。
+- **`Guards::FixedLayoutCatalogCheck`**（新）: 固定レイアウトの本の `catalog.yml` に `VOLUMES:` か、中身のある `PREFACE:`・`APPENDICES:`・`POSTFACE:` があれば 🔴（行の番号と直し方を示す）。`vs build` と `vs preflight` の入口に足した。
+- **`scripts/dump_build_plan.rb`**（新）: 本の `Common::CONFIG` と、段の並び（出力先 8 組 × 3 モード＋本の設定のままの全章）を書き出す。前の小段階までは scratchpad の使い捨てだったものを、S9 の小段階で繰り返し使うので `scripts/` に置いた。
+
+#### 仕様と違えたこと
+
+1. **`BookProfile` の `picture_book` に `page.use` と `theme.name` を足していない。** `page.use` は、絵本の判型 `b5_standard` が `ConfigKeys` の既定と同じで、`book_profile_test.rb` の「既定値と同じ値は書かない」に当たる。`theme.name` は、`book_profile_test.rb` が「同梱のテーマにある名前だけ」を求め、`picture-book` は S9-6 で同梱するので、S9-6 で足す（`v2-architecture-spec.md` §2.2 の「そのテーマを同梱する段階で足す」に合わせた）。中身の無いテーマを先に同梱すると、`vs theme:list` などで著者に見えるため。それまで、固定レイアウトの材料の本は `theme.name` を書いて材料のテーマを選ぶ。
+2. **固定レイアウトの宣言は、空の枠でなく §5.1 の値で書いた。** 値は仕様で決まっており、空にしておく理由が無いため。
+3. **`prepare theme images` は、`v2-architecture-spec.md` §3.3 の「テーマが扉絵・節絵の機能を使う」の条件でなく、`reflow` の条件で外した。** 機能の条件に替えると技術書の段の並びが変わりうる（`features` を持たない本で外れる）ので、S9 の範囲では固定レイアウトだけを外す。
+
+#### 仕様に無かったので決めたこと
+
+1. `assets.images` に `:jpeg`（JPEG だけ）を足した。§4.2 の Kindle のページの画像。
+2. 判型の名前（`size:` に書く値）は `B5L`・`A4L`・`SQ210`。窓口の名前（表紙のファイル名の部分）は `b5l`・`a4l`・`sq210` で、`cover-size-independence-spec.md` §4.4 の例（`frontcover_b5l.png`）と合う。プリセットの基準の字の大きさは仮の値（10.5pt）で、S9-6 でテーマと一緒に決める。余白と行送りは、リフローの本でこの判型を選んだときのための値。
+3. `FixedLayoutCatalogCheck` の 🔴 は、固定レイアウトを止める 🔴 と一緒に出す。索引の 🟡 を止めている間は出さない（`TraitCombinationCheck` の決まり）のと違うのは、どちらも組むために直さなければならない 🔴 だからである。中身の無い区分（`APPENDICES:` だけが残っている）は止めない。
+
+#### 確かめた結果
+
+- 本書と N1 の `Common::CONFIG` と段の並び（各 25 通り）を前後で書き出し、バイト単位で同じだった（`scripts/dump_build_plan.rb`。前は `a33f41c7` の作業ツリー）。
+- 絵本の材料の設定（本書の `config/` に `book.type: picture_book`・`page.layout: fixed`）で、段の並びから上の段が外れ、`kindle` だけの組で `build overall pdf` が載り、`print_pdf` だけの組で導出しない経路（`generate entries.js`）になることを書き出しで見た。
+- テスト: `plan_test.rb`（＋3 件）・`output_target_test.rb`（＋1 件）・`fixed_layout_catalog_check_test.rb`（4 件）。`cover_size_test.rb` は全プリセットを回すので、足した 3 つの判型も検査している。`rake test` は 4,966 件・失敗 0・スキップ 1。`bundle exec rubocop` は指摘 0。
+- **本書と小説を r5.1 と比べた（§9.2 の S9-1 の太字）。** 作業ツリーで B1（`pdf`・`epub`・`kindle`）と N1（同じ 3 つ）を組んだ（台本は `../vivlio-starter-v2-baseline/check/s9-1/build_compare.sh`）。N1 は PDF 30 ページの画素の差 0・EPUB と Kindle 用 EPUB の差 0・Kindle の中間生成物の `computedstyle` の差 0。B1 は、PDF の違うページが 1（p88 の 30 画素）、EPUB と Kindle 用 EPUB の差が 1 件（`22-extensions.xhtml` の 2 行）で、どれも `@today` の出力（基準を組んだ 12/6 と、組んだ日の 12/9）だけである。Kindle の中間生成物は要素 27,590 で `computedstyle` の差 0。EPUBCheck は 4 つとも致命・エラー・警告 0。

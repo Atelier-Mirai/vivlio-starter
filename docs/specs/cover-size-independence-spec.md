@@ -265,3 +265,9 @@ S8-3（判型のプリセットと `BookProfile`）の中で、次の順に行�
 - 技術書の雛形には、技術書の判型（A4・A5・B5）の下敷きだけを入れる。`copy_to_scaffold.rb` がほかの判型の下敷きを除く。種類ごとの分け方の表は S8-7（§5）で持つ。
 - `Common.master_cover_guidance`（`master` の画像が足りないときの案内）が、その本の判型の下敷きを名指す（`→ covers/templates/frontcover_b5.png（裏表紙は backcover_b5.png）を下敷きに…`）。判型が決まらない本では、今までどおり置き場だけを示す。
 - テスト: `cover_size_test.rb` に全プリセットの下敷きがあること。`cover_test.rb` の下敷きの画素数の検査を、判型の表の全部の判型へ広げた。
+
+### 8.5 S9-1 の横長と正方形（2026-12-09）
+
+- §6 の 3: `Common::PAGE_SIZES` に `B5L`（257 × 182）・`A4L`（297 × 210）・`SQ210`（210 × 210）を、`config/page_presets.yml` に `b5l_standard`・`a4l_standard`・`sq210_standard` を足した（`picture-book-spec.md` §4.1）。窓口の名前は `b5l`・`a4l`・`sq210`。`cover_size_test.rb` の全プリセットを回す検査が 3 つも回し、3 つとも同梱のひな形を使わずに 🔴 で `master` の画像へ案内する（§4.4。高さ ÷ 幅は 0.71・0.71・1.0）。
+- §6 の 5: `scripts/make_cover_templates.rb` で 6 枚の下敷きを足した（B5 の横 3541 × 2508 px・A4 の横 4093 × 2894 px・正方形 2894 × 2894 px）。電子書籍の表紙は縦長（1.6）なので、横長と正方形では左右の帯（B5 の横で左右 72mm ずつ）が切れる範囲として描かれる。今の 14 枚は書き直さない（PNG のバイトは書き出しの時刻で変わるので、作り直した後に元のファイルへ戻した）。
+- 技術書の雛形には入らない（`copy_to_scaffold.rb` が技術書の判型でない下敷きを除く）。絵本の雛形へ入れる表（`TYPE_UNDERLAY_SIZES`）は、雛形を作る S9-7 で足す。

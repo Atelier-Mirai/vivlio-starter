@@ -59,23 +59,30 @@ module VivlioStarter
 
       # クリーンな EPUB。::before の角タブ・var() のテーマ色・WebP を保った、劣化させない EPUB。
       # 層を外した CSS はどのリーダーでも同じに読まれるので、Kindle と同じく平らな CSS を渡す。
+      epub = OutputTarget.new(
+        id: :epub,
+        branch: :epub,
+        workspace: Common::BUILD_EPUB_DIR,
+        body_classes: [Transforms::Shared::MarkBody::BODY_CLASS],
+        transforms: SHARED_EPUB_TRANSFORMS,
+        css_form: :flat,
+        finalizers: [
+          # custom.css の宣言を、平らな CSS でも PDF と同じに勝たせる
+          Finalizers::AuthorPriority,
+          # 層を外すと勝ち負けが変わる組を --log=debug で一覧にする（書き直した後の CSS を見る）
+          Finalizers::InversionReport
+        ],
+        assets: OutputTarget::Assets.new(images: :webp, svg: true),
+        packager: :vivliostyle_epub
+      )
+      OutputTarget.register(epub)
+
+      # 固定レイアウト（絵本）のクリーンな EPUB。ページの HTML に vs-epub の印だけを付け、vs が自分で梱包する
+      # （Vivliostyle CLI の EPUB 出力はリフロー型を前提にするため。picture-book-spec.md §5.1・§5.2）。
+      # 動画の段は S10 で足す
       OutputTarget.register(
-        OutputTarget.new(
-          id: :epub,
-          branch: :epub,
-          workspace: Common::BUILD_EPUB_DIR,
-          body_classes: [Transforms::Shared::MarkBody::BODY_CLASS],
-          transforms: SHARED_EPUB_TRANSFORMS,
-          css_form: :flat,
-          finalizers: [
-            # custom.css の宣言を、平らな CSS でも PDF と同じに勝たせる
-            Finalizers::AuthorPriority,
-            # 層を外すと勝ち負けが変わる組を --log=debug で一覧にする（書き直した後の CSS を見る）
-            Finalizers::InversionReport
-          ],
-          assets: OutputTarget::Assets.new(images: :webp, svg: true),
-          packager: :vivliostyle_epub
-        )
+        epub.with(transforms: [Transforms::Shared::MarkBody].freeze, packager: :fixed_epub),
+        layout: :fixed
       )
     end
   end

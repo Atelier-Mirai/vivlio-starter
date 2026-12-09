@@ -23,26 +23,39 @@ module VivlioStarter
       # @!attribute workspace [String] 出力先の HTML と CSS を置くディレクトリ
       # @!attribute body_classes [Array<String>] body に足すクラス（transforms の MarkBody の段が付ける）
       # @!attribute transforms [Array<Module>] 1 ページの HTML だけを見て書き換える段の並び
-      # @!attribute css_form [Symbol] :layered / :flat / :flat_literal（css-layer-restructure-spec.md §4）
+      # @!attribute css_form [Symbol] :layered / :flat / :flat_literal（css-layer-restructure-spec.md §4）/
+      #   :none（CSS を持たない。固定レイアウトの kindle はページを画像にする。picture-book-spec.md §5.1）
       # @!attribute finalizers [Array<Module>] 本の全部のページと CSS を見る段の並び（変換の後・梱包の前）
       # @!attribute assets [OutputTarget::Assets] 素材の方針
       # @!attribute packager [Symbol] 梱包の方法
-      #   （:vivliostyle_pdf / :print_pdf / :vivliostyle_epub / :vivliostyle_epub_to_kpf）
+      #   （:vivliostyle_pdf / :print_pdf / :vivliostyle_epub / :vivliostyle_epub_to_kpf。固定レイアウトは
+      #   :fixed_epub（vs が梱包する EPUB）/ :fixed_epub_images（ページの画像の EPUB））
       OutputTarget = Data.define(:id, :branch, :workspace, :body_classes, :transforms, :css_form, :finalizers,
                                  :assets, :packager) do
-        # 出力先の宣言を登録する（build/targets/*.rb が読み込みのときに呼ぶ）
-        def self.register(target) = registry[target.id] = target
+        # 出力先の宣言を登録する（build/targets/*.rb が読み込みのときに呼ぶ）。
+        # 同じ出力先でも、リフローと固定レイアウトで変換の並び・CSS の形・梱包が違うので、
+        # レイアウトごとに別の宣言を持つ（v2-architecture-spec.md §4.1）
+        #
+        # @param target [OutputTarget]
+        # @param layout [Symbol] BookTraits::LAYOUTS の値
+        def self.register(target, layout: :reflowable) = registry[[target.id, layout]] = target
 
+        # 本の軸に合った出力先の宣言を引く。
+        #
         # @param id [Symbol] 出力先の名前
+        # @param traits [BookTraits] 本の軸（ビルドの中では BuildPlan の traits を渡す）
         # @return [OutputTarget]
-        def self.for(id) = registry.fetch(id) { raise ArgumentError, "知らない出力先です: #{id.inspect}" }
+        def self.for(id, traits = Common.traits)
+          registry.fetch([id, traits.layout]) { raise ArgumentError, "知らない出力先です: #{id.inspect}" }
+        end
 
         def self.registry = (@registry ||= {})
       end
 
       # 素材の方針。
       # @!attribute images [Symbol] 画像の形式
-      #   （:as_is そのまま / :webp WebP へ寄せる / :jpeg_png JPEG と PNG だけ）
+      #   （:as_is そのまま / :webp WebP へ寄せる / :jpeg_png JPEG と PNG だけ / :jpeg JPEG だけ。:jpeg は
+      #   固定レイアウトの kindle のページの画像）
       # @!attribute svg [Boolean] SVG を同梱できるか
       OutputTarget::Assets = Data.define(:images, :svg)
     end

@@ -80,15 +80,19 @@ module VivlioStarter
       end
 
       # 入稿用 PDF を閲覧用 PDF から導出するか。導出するときは、print_pdf だけの本でも
-      # 閲覧用の中間 PDF が要る。フチなしの要素がある本は塗り足しを復元できないので、個別に組む
-      def derive_print? = targets.print_pdf && !features.print_full_bleed
+      # 閲覧用の中間 PDF が要る。フチなしの要素がある本は塗り足しを復元できないので、個別に組む。
+      # 固定レイアウトの本は、絵を塗り足しまで拡大して組み直すので導出しない（picture-book-spec.md §5.3）
+      def derive_print? = targets.print_pdf && !features.print_full_bleed && !traits.fixed?
 
-      # 本文・前付・奥付の閲覧用 PDF を組むか（最終成果物にするかは targets.pdf）
-      def viewing_pdf? = targets.pdf || derive_print?
+      # 本文・前付・奥付の閲覧用 PDF を組むか（最終成果物にするかは targets.pdf）。
+      # 固定レイアウトの Kindle は閲覧用 PDF のページを画像にするので、output.targets に pdf が
+      # 無くても組む（picture-book-spec.md §5.1）
+      def viewing_pdf? = targets.pdf || derive_print? || (traits.fixed? && targets.kindle)
 
       # 回転テーブルのページを画像にする段を PDF 枝が担うか。Kindle を作らないビルドでは不要、
-      # 本文 PDF を作らないビルドでは不能（素の表になり、Kindle 枝が 🟡 で案内する）
-      def rotate_table_images? = targets.kindle && viewing_pdf?
+      # 本文 PDF を作らないビルドでは不能（素の表になり、Kindle 枝が 🟡 で案内する）。
+      # 固定レイアウトの本には回転する表が無い（ページで使える記法は段落と行内だけ。picture-book-spec.md §2.3）
+      def rotate_table_images? = targets.kindle && viewing_pdf? && !traits.fixed?
 
       # 表紙の PDF・JPG を読む枝があるか。閲覧用 PDF は結合が有効なときだけ表紙を綴じ、
       # EPUB・Kindle は埋め込みが有効なときだけ表紙の JPG を埋める

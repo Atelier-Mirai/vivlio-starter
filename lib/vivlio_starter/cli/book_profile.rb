@@ -26,8 +26,9 @@ module VivlioStarter
       # 種類ごとに、ConfigKeys の既定値と違うキーだけを書く。
       #
       # 載せるのは ConfigKeys::KEYS にあるキーだけ（book_profile_test.rb が検査する）。
-      # テーマの名前（theme.name）は、そのテーマを同梱する段階で足す（小説の novel は S8-5 で足した・
-      # 絵本は S9-1。v2-architecture-spec.md §2.2）。絵本の判型のプリセット（page.use）は S9-1 で足す。
+      # テーマの名前（theme.name）は、そのテーマを同梱する段階で足す（小説の novel は S8-5 で足した。
+      # 絵本の picture-book は、テーマを同梱する S9-6 で足す。v2-architecture-spec.md §2.2）。
+      # 絵本の判型は B5 の縦（picture-book-spec.md §4.1）で、ConfigKeys の既定（b5_standard）と同じなので書かない。
       #
       # 小説の節は改ページしない。テーマの tokens: でなく種類の既定値で決めるので、著者が book.yml に
       # section_pagebreak: true と書けばそれが勝つ（novel-vertical-spec.md §4.3）。

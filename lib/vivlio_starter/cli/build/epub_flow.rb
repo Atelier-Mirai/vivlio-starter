@@ -9,6 +9,7 @@ require_relative '../pre_process/frontmatter_generator'
 require_relative '../pre_process/generated_asset_cache'
 require_relative '../css/entry_writer'
 require_relative 'output_target'
+require_relative 'plan'
 require_relative 'targets/epub'
 require_relative 'targets/kindle'
 require_relative 'transforms/runner'
@@ -55,8 +56,10 @@ module VivlioStarter
         def run!
           Common.log_action('[generate epub] EPUB を生成します…')
 
-          build_target(OutputTarget.for(:epub)) if targets.epub
-          build_target(OutputTarget.for(:kindle)) if targets.kindle
+          # 宣言は本の軸で変わる（固定レイアウトは別の梱包）。軸はビルドの開始時に決めた plan から読む
+          traits = BuildPlan.current.traits
+          build_target(OutputTarget.for(:epub, traits)) if targets.epub
+          build_target(OutputTarget.for(:kindle, traits)) if targets.kindle
         end
 
         # 出力先のワークスペースの HTML を、出力先の宣言のとおりに書き換える

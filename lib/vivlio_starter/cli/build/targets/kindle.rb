@@ -79,27 +79,34 @@ module VivlioStarter
 
       # Kindle。EPUB と同じ変換の後ろに Kindle だけの段を足し、CSS は値に解いた平らな形で渡す
       # （KFX は @layer の囲みを中身ごと捨て、var()・calc() の宣言も捨てる）。
+      kindle = OutputTarget.new(
+        id: :kindle,
+        branch: :epub,
+        workspace: Common::BUILD_KINDLE_DIR,
+        body_classes: [Transforms::Shared::MarkBody::BODY_CLASS, Transforms::Kindle::MarkBody::BODY_CLASS],
+        transforms: [*SHARED_EPUB_TRANSFORMS, *KINDLE_TRANSFORMS].freeze,
+        css_form: :flat_literal,
+        finalizers: [
+          # custom.css の宣言を、平らな CSS でも PDF と同じに勝たせる。判定の後に CSS を書き直すので、
+          # 異体字の規則を CSS の末尾へ足す VariantGlyphFonts より前に置く
+          Finalizers::AuthorPriority,
+          # 異体字セレクタ付きの字を 1 字書体で出す（KFX はセレクタを読まない）。
+          # ほかの書き換えでテキストノードが動き終わった後に置く
+          Finalizers::VariantGlyphFonts,
+          # 層を外すと勝ち負けが変わる組を --log=debug で一覧にする
+          Finalizers::InversionReport
+        ],
+        assets: OutputTarget::Assets.new(images: :jpeg_png, svg: false),
+        packager: :vivliostyle_epub_to_kpf
+      )
+      OutputTarget.register(kindle)
+
+      # 固定レイアウト（絵本）の Kindle。HTML も CSS も使わず、閲覧用 PDF のページを画像にして梱包する
+      # （紙面が PDF と同じになることが作りで決まる。picture-book-spec.md §2.4）。KPF にせず EPUB を出す
       OutputTarget.register(
-        OutputTarget.new(
-          id: :kindle,
-          branch: :epub,
-          workspace: Common::BUILD_KINDLE_DIR,
-          body_classes: [Transforms::Shared::MarkBody::BODY_CLASS, Transforms::Kindle::MarkBody::BODY_CLASS],
-          transforms: [*SHARED_EPUB_TRANSFORMS, *KINDLE_TRANSFORMS].freeze,
-          css_form: :flat_literal,
-          finalizers: [
-            # custom.css の宣言を、平らな CSS でも PDF と同じに勝たせる。判定の後に CSS を書き直すので、
-            # 異体字の規則を CSS の末尾へ足す VariantGlyphFonts より前に置く
-            Finalizers::AuthorPriority,
-            # 異体字セレクタ付きの字を 1 字書体で出す（KFX はセレクタを読まない）。
-            # ほかの書き換えでテキストノードが動き終わった後に置く
-            Finalizers::VariantGlyphFonts,
-            # 層を外すと勝ち負けが変わる組を --log=debug で一覧にする
-            Finalizers::InversionReport
-          ],
-          assets: OutputTarget::Assets.new(images: :jpeg_png, svg: false),
-          packager: :vivliostyle_epub_to_kpf
-        )
+        kindle.with(body_classes: [], transforms: [], css_form: :none, finalizers: [],
+                    assets: OutputTarget::Assets.new(images: :jpeg, svg: false), packager: :fixed_epub_images),
+        layout: :fixed
       )
     end
   end

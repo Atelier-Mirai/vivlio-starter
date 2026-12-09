@@ -291,17 +291,21 @@ module VivlioStarter
           # 導出のソースは「dedup 済みの閲覧用中間 PDF」。よって print_pdf 単独でも
           # 本文・前付・奥付の閲覧用 PDF を作る。最終成果物（merge 以降）は従来どおり t.pdf 次第。
           need_viewing_pdf = plan.viewing_pdf?
+          # リフローの本だけの段。固定レイアウト（絵本）の本は、前処理・VFM・後処理の代わりに
+          # ページの HTML を作る段で組み、部扉・前付・目次・章扉を持たない（v2-architecture-spec.md §3.3・
+          # picture-book-spec.md §6）
+          reflow = !plan.traits.fixed?
           [
             # --- :shared 共通前段（HTML と共有資産を作る・両枝が読む） ---
             ['clean',                     -> { run_step0_clean },                             true, :shared, :chapter],
             ['optimize images',           -> { run_step1_optimize_images },                   true, :shared, :chapter],
-            ['prepare theme images',      -> { Build::ImageOptimizer.prepare_theme_images! }, true, :shared, :chapter],
+            ['prepare theme images',      -> { Build::ImageOptimizer.prepare_theme_images! }, reflow, :shared, :chapter],
             # カバー資産は両枝が同じファイルを読む。分岐前に 1 回だけ作る（§3.2）。
             ['prepare cover assets',      -> { run_prepare_cover_assets },      plan.cover_assets?, :shared, :whole_book],
-            ['preprocess sections',       -> { Build::SectionBuilder.preprocess_sections!(entries) }, true, :shared, :chapter],
+            ['preprocess sections',       -> { Build::SectionBuilder.preprocess_sections!(entries) }, reflow, :shared, :chapter],
             ['index scan and build',      -> { run_step4_index_processing },               f.index, :shared, :chapter],
-            ['convert sections html',     -> { Build::SectionBuilder.convert_sections_html!(entries) }, true, :shared, :chapter],
-            ['generate part title pages', -> { Build::PartTitleGenerator.generate_all! },     true, :shared, :whole_book],
+            ['convert sections html',     -> { Build::SectionBuilder.convert_sections_html!(entries) }, reflow, :shared, :chapter],
+            ['generate part title pages', -> { Build::PartTitleGenerator.generate_all! },   reflow, :shared, :whole_book],
             ['generate whole toc',        -> { Build::WholeTocGenerator.generate! },
              f.whole_toc, :shared, :whole_book],
             # 前付・奥付の HTML は本文レンダへ相乗りさせるため、techbook 後処理より前に置く。
@@ -309,10 +313,10 @@ module VivlioStarter
             # （front-back-matter-single-render-spec.md §2.1）。EPUB のスパイン末尾も
             # _colophon.html を読むので、生成が :shared にあることが枝の独立を支えている（§3.3）。
             ['generate front and back matter html',
-             -> { Build::PdfBuilder.generate_front_and_back_matter_html! },                   true, :shared, :whole_book],
+             -> { Build::PdfBuilder.generate_front_and_back_matter_html! },                 reflow, :shared, :whole_book],
             ['techbook post-process',     -> { run_techbook_post_process }, f.techbook_post_process, :shared, :chapter],
             ['generate toc html',
-             -> { Build::TocGenerator.generate_toc_html!(Common::BUILD_HTML_DIR, entries) },  true, :shared, :whole_book],
+             -> { Build::TocGenerator.generate_toc_html!(Common::BUILD_HTML_DIR, entries) }, reflow, :shared, :whole_book],
             # --- :pdf 枝（臨界経路。書き換えはワークスペース pdf/ に閉じる） ---
             # 閲覧用 PDF は本文全体を、入稿用のみ経路は entries/config だけを生成する。
             # いずれも html/ → pdf/ のステージングを内包する（P4 §3.4-2）。
@@ -339,7 +343,7 @@ module VivlioStarter
             # 前付・奥付。HTML は共通前段で作り済みなので、ここは相乗りできなかった
             # ときのフォールバックレンダだけを持つ。生成するのは扉・権利ページ（前付）と
             # 奥付（後付）。旧称の "tail" は奥付を指す曖昧語だったため、出版用語に合わせた
-            ['build front and back matter', -> { run_step9_front_pages_and_tail }, need_viewing_pdf, :pdf, :whole_book],
+            ['build front and back matter', -> { run_step9_front_pages_and_tail }, need_viewing_pdf && reflow, :pdf, :whole_book],
             ['merge all pdfs', -> { Build::PdfMerger.merge_all_pdfs!(entries) },            t.pdf, :pdf, :whole_book],
             ['apply outline to output pdf', -> { Build::PdfMerger.add_outline_to_output_pdf!(entries) },
              t.pdf, :pdf, :whole_book],
@@ -349,7 +353,7 @@ module VivlioStarter
             # 章扉に収まらず次のページへ送られたリードを、仕上がった閲覧用 PDF で調べる（chapter-lead-size-spec.md §4）。
             # リードの文は HTML から取るので、片付け（compress, rename and final clean）より前に置く
             ['check chapter leads', -> { Build::ChapterLeadCheck.check!(Build::PdfMerger.merged_output_pdf, entries) },
-             t.pdf, :pdf, :whole_book],
+             t.pdf && reflow, :pdf, :whole_book],
             # 閲覧用 PDF 単独はリネーム＋圧縮＋クリーンを一括。この行が立つのは他ターゲットが
             # 無いときだけなので、掃除を :pdf 相に含めても EPUB 枝と競合しない。
             ['compress, rename and final clean', -> { run_step12_rename_and_clean },
@@ -380,14 +384,16 @@ module VivlioStarter
         # preflight mode: Step 1〜4 と章扉のリードの見積もり（HTML変換・PDF生成なし）
         # build 側の Step 1〜4 変更が自動追従するよう、既存メソッドを直接呼ぶ
         def register_preflight_steps
+          # 固定レイアウトの本は、リフローの前処理と章扉の見積もりを載せない（ページの検査は S9-2 で足す）
+          reflow = !plan.traits.fixed?
           [
             ['optimize images',      -> { run_step1_optimize_images }],
-            ['prepare theme images', -> { Build::ImageOptimizer.prepare_theme_images! }],
-            ['preprocess sections',  -> { Build::SectionBuilder.preprocess_sections!(entries) }],
+            (['prepare theme images', -> { Build::ImageOptimizer.prepare_theme_images! }] if reflow),
+            (['preprocess sections',  -> { Build::SectionBuilder.preprocess_sections!(entries) }] if reflow),
             (['index scan and build', -> { run_step4_index_processing }] if plan.features.index),
             # 章扉からはみ出すリードを、組まずに見積もって知らせる（chapter-lead-size-spec.md §4.4）。
             # build は組んだ PDF で同じ知らせを出す。用語集の印 † も幅を取るので、索引の走査の後に置く
-            ['estimate chapter leads', -> { Build::ChapterLeadCheck.estimate!(entries) }]
+            (['estimate chapter leads', -> { Build::ChapterLeadCheck.estimate!(entries) }] if reflow)
           ].compact.each { |label, handler| add_step(label, handler) }
         end
 
@@ -415,8 +421,11 @@ module VivlioStarter
           add_step('entries.js + pdf',   -> { generate_entries_and_pdf })
           # 全章の 'shorten destination names' とは対象の PDF が違うので、名前も分ける
           add_step('shorten single pdf destination names', -> { Build::DestinationNames.shorten!(single_mode_output_pdf) })
-          # リードを推敲する著者は単章で組み直すので、単章でも章扉からのはみ出しを知らせる（chapter-lead-size-spec.md §4.3）
-          add_step('check chapter leads', -> { Build::ChapterLeadCheck.check!(single_mode_output_pdf, entries) })
+          # リードを推敲する著者は単章で組み直すので、単章でも章扉からのはみ出しを知らせる（chapter-lead-size-spec.md §4.3）。
+          # 固定レイアウトの本には章扉が無い
+          unless plan.traits.fixed?
+            add_step('check chapter leads', -> { Build::ChapterLeadCheck.check!(single_mode_output_pdf, entries) })
+          end
           add_step('rename output pdfs', -> { rename_single_mode_pdf })
           add_step('final clean',        -> { run_final_clean })
         end

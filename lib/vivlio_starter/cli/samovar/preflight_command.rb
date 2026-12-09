@@ -88,6 +88,7 @@ module VivlioStarter
             Guards::DuplicateNumberCheck.new,
             Guards::CatalogSectionCheck.new,
             Guards::VolumeDefinitionCheck.new,
+            Guards::FixedLayoutCatalogCheck.new,
             Guards::DuplicateSlugCheck.new,
             Guards::ContentsDirCheck.new,
             Guards::NodeCheck.new,
