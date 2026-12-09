@@ -19,6 +19,7 @@
 #   - TokenResolver: 章トークンの解決
 # ================================================================
 
+require 'open3'
 require_relative '../build'
 require_relative '../build/build_lock'
 require_relative '../build/direct_build'
@@ -484,13 +485,27 @@ module VivlioStarter
         # --compress だけを見ていたときは、book.yml で圧縮した PDF が作成の一覧から漏れていた
         def compress_requested? = options[:compress].nil? ? Common.pdf_compress? : options[:compress]
 
+        # 作成の一覧の 1 項目。固定レイアウト（絵本）の EPUB には、大きさと同梱した書体を添える。
+        # 絵が中身なので大きくなりやすく、ストアには上限がある（Kobo は 100 MB。picture-book-spec.md §4.2）。
+        # 書体は本の中に入るので、著者が利用の条件を確かめられるよう名前を示す（v2-migration-plan.md §2.4 の 14）。
+        # リフローの本の一覧は変えない
+        def created_file_label(path)
+          name = File.basename(path)
+          return name unless path.end_with?('.epub') && Common.traits.fixed?
+
+          fonts = Open3.capture2('zipinfo', '-1', path).first.lines
+                       .filter_map { File.basename(it.chomp, '.*') if it.start_with?('EPUB/fonts/') }
+          size = "#{format('%.1f', File.size(path) / 1024.0 / 1024.0)} MB"
+          fonts.empty? ? "#{name}（#{size}）" : "#{name}（#{size}・同梱した書体: #{fonts.join('・')}）"
+        end
+
         # 作成されたファイルメッセージを表示
         # build_timings が渡された場合は所要時間を末尾に付加する（通常時のみ）。
         # 枝を並列に走らせるとステップ計時の合計は実際に待った時間より長くなるため、
         # 著者へ見せるのは壁時計（wall_time）を優先する（§3.5）。
         def print_created_files_message(files, build_timings: nil, wall_time: nil)
           unless files.empty?
-            file_list = files.map { |f| File.basename(f) }.join(', ')
+            file_list = files.map { created_file_label(it) }.join(', ')
 
             if build_timings && Common.current_log_level < 3
               aggregated, = aggregate_step_timings(build_timings)

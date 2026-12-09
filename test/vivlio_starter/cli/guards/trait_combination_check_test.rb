@@ -159,34 +159,34 @@ end
         assert_equal '書ける値: reflowable・fixed', violations[1].detail
       end
 
-      # 固定レイアウトは出力先ごとに開く（picture-book-spec.md §9.2 の決まり 1）。PDF と入稿用 PDF は S9-3 で組める
-      def test_should_build_a_fixed_layout_book_into_pdf_and_print_pdf
+      # 固定レイアウトは出力先ごとに開く（picture-book-spec.md §9.2 の決まり 1）。PDF と入稿用 PDF は S9-3、EPUB は S9-4 で組める
+      def test_should_build_a_fixed_layout_book_into_pdf_print_pdf_and_epub
         with_themes(FIXED_THEME) do |root|
           assert_empty validate({ theme: { name: 'fixed' }, page: { writing_mode: 'horizontal', layout: 'fixed' },
-                                  output: { targets: %w[pdf print_pdf] }, index_glossary: { enabled: false } }, root)
+                                  output: { targets: %w[pdf print_pdf epub] }, index_glossary: { enabled: false } }, root)
         end
       end
 
-      def test_should_stop_a_fixed_layout_book_from_epub_and_kindle_until_they_exist
+      def test_should_stop_a_fixed_layout_book_from_kindle_until_it_exists
         with_themes(FIXED_THEME) do |root|
           violations = validate({ theme: { name: 'fixed' }, page: { writing_mode: 'horizontal', layout: 'fixed' },
                                   output: { targets: %w[pdf epub kindle] }, index_glossary: { enabled: false } }, root)
 
           assert_equal 1, violations.size
           assert_predicate violations.first, :error?
-          assert_equal '固定レイアウト（page.layout: fixed）の本は、この版ではまだ epub・kindle を組めません', violations.first.message
-          assert_equal 'config/book.yml の output.targets から epub・kindle を外してください（pdf と print_pdf は組めます）',
+          assert_equal '固定レイアウト（page.layout: fixed）の本は、この版ではまだ kindle を組めません', violations.first.message
+          assert_equal 'config/book.yml の output.targets から kindle を外してください（pdf・print_pdf・epub は組めます）',
                        violations.first.detail
         end
       end
 
-      # EPUB・Kindle を止めている間は索引の 🟡 を重ねず、PDF だけの本には 🟡 を出す
+      # Kindle を止めている間は索引の 🟡 を重ねず、組める本（PDF・EPUB）には 🟡 を出す
       def test_should_add_the_index_warning_only_when_the_fixed_book_can_be_built
         with_themes(FIXED_THEME) do |root|
           fixed = { theme: { name: 'fixed' }, page: { writing_mode: 'horizontal', layout: 'fixed' }, index_glossary: { enabled: true } }
 
-          assert_equal %i[warn], validate(fixed.merge(output: { targets: %w[pdf] }), root).map(&:severity)
-          assert_equal %i[error], validate(fixed.merge(output: { targets: %w[pdf epub] }), root).map(&:severity)
+          assert_equal %i[warn], validate(fixed.merge(output: { targets: %w[pdf epub] }), root).map(&:severity)
+          assert_equal %i[error], validate(fixed.merge(output: { targets: %w[pdf kindle] }), root).map(&:severity)
         end
       end
 

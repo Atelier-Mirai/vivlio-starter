@@ -34,7 +34,7 @@ module VivlioStarter
         def validate
           return [] unless @config
 
-          # 固定レイアウトの EPUB・Kindle を 🔴 で止めている間は、索引の 🟡 を重ねない（組めない本に、次の直しを示さない）
+          # 固定レイアウトの Kindle を 🔴 で止めている間は、索引の 🟡 を重ねない（組めない本に、次の直しを示さない）
           [unknown_type, unknown_value(:writing_mode, BookTraits::WRITING_MODES),
            unknown_value(:layout, BookTraits::LAYOUTS), fixed_layout || fixed_layout_with_index,
            vertical_with_index, *theme_violations].compact
@@ -62,18 +62,18 @@ module VivlioStarter
         end
 
         # 固定レイアウトの経路は、出力先ごとに作る（picture-book-spec.md §9.2 の決まり 1）。PDF と入稿用 PDF は
-        # S9-3 で組めるようになった。EPUB（S9-4）と Kindle（S9-5）は、作るまで止める。無いまま組むと
-        # リフローの EPUB の段が走り、壊れた本ができる
+        # S9-3、EPUB は S9-4 で組めるようになった。Kindle（S9-5）は、作るまで止める。無いまま組むと
+        # リフローの Kindle の段が走り、壊れた本ができる
         def fixed_layout
           return unless traits.fixed?
 
           targets = Build::Targets.resolve(@config)
-          blocked = %i[epub kindle].select { targets.public_send(it) }
+          blocked = %i[kindle].select { targets.public_send(it) }
           return if blocked.empty?
 
           names = blocked.join('・')
           error("固定レイアウト（page.layout: fixed）の本は、この版ではまだ #{names} を組めません",
-                detail: "config/book.yml の output.targets から #{names} を外してください（pdf と print_pdf は組めます）")
+                detail: "config/book.yml の output.targets から #{names} を外してください（pdf・print_pdf・epub は組めます）")
         end
 
         def fixed_layout_with_index

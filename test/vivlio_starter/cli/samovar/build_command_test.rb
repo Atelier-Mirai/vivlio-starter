@@ -43,6 +43,23 @@ module VivlioStarter
         end
 
         # --[no]-clean は開発用の内部オプション。解釈はするが、使い方には出さない
+        # 固定レイアウトの EPUB だけ、作成の一覧に大きさと同梱した書体を添える（picture-book-spec.md §4.2）
+        def test_should_label_a_fixed_layout_epub_with_its_size_and_fonts
+          Dir.mktmpdir('vs-created-label') do |dir|
+            FileUtils.mkdir_p(File.join(dir, 'EPUB', 'fonts'))
+            File.write(File.join(dir, 'EPUB', 'fonts', 'NotoSerifJP-Regular.ttf'), 'x' * 1024)
+            epub = File.join(dir, 'mori.epub')
+            system('zip', '-q', epub, 'EPUB/fonts/NotoSerifJP-Regular.ttf', chdir: dir, exception: true)
+            command = BuildCommand.new([])
+
+            fixed = Common.stub(:traits, BookTraits.new(writing_mode: :horizontal, layout: :fixed)) { command.send(:created_file_label, epub) }
+            reflow = Common.stub(:traits, BookTraits.new(writing_mode: :horizontal, layout: :reflowable)) { command.send(:created_file_label, epub) }
+
+            assert_equal 'mori.epub（0.0 MB・同梱した書体: NotoSerifJP-Regular）', fixed
+            assert_equal 'mori.epub', reflow
+          end
+        end
+
         def test_should_hide_clean_option_from_usage
           output = StringIO.new
           BuildCommand.new(['--help'], name: 'build', output:).print_usage

@@ -20,6 +20,7 @@ require_relative 'epub/images'
 require_relative 'epub/config'
 require_relative 'epub/opf'
 require_relative 'epub/kpf'
+require_relative 'epub/fixed_flow'
 
 module VivlioStarter
   module CLI
@@ -82,16 +83,22 @@ module VivlioStarter
             return []
           end
 
-          ctx = Transforms::Context.new(target:, workspace: dir)
-          # 入口の CSS を平らにしてワークスペースの styles/ へ置き、link を付け替える（KFX は @layer を捨てる）
-          sheets = Epub::Stylesheets.bundle_flat!(pages, dir, flavor: target.id)
-          Transforms::Runner.apply!(target.transforms, pages, ctx)
-          # 書き換えが全部終わった DOM で、要素ごとに判定する
-          target.finalizers.reduce(Finalizers::Book.new(pages:, sheets:)) { |book, finalizer| finalizer.call(book, ctx) }
-
+          transform_pages!(target, pages, dir)
           Epub::Config.write_epub_entries(dir, pages)
           Common.log_success("[EPUB] entries.epub.js を生成しました（#{pages.size} エントリ・flavor: #{target.id}）")
           pages
+        end
+
+        # 平らな CSS を書いて link を付け替え、変換（1 ページずつ）と本全体の段を当てる。
+        # リフローの EPUB と固定レイアウトの EPUB（Epub::FixedFlow）が同じ順で使う。
+        # @param embed_fonts [Boolean] @font-face を残すか（固定レイアウトは書体を同梱する。picture-book-spec.md §5.2）
+        def self.transform_pages!(target, pages, dir, embed_fonts: Epub::Workspace.embed_fonts?)
+          ctx = Transforms::Context.new(target:, workspace: dir)
+          # 入口の CSS を平らにしてワークスペースの styles/ へ置き、link を付け替える（KFX は @layer を捨てる）
+          sheets = Epub::Stylesheets.bundle_flat!(pages, dir, flavor: target.id, embed_fonts:)
+          Transforms::Runner.apply!(target.transforms, pages, ctx)
+          # 書き換えが全部終わった DOM で、要素ごとに判定する
+          target.finalizers.reduce(Finalizers::Book.new(pages:, sheets:)) { |book, finalizer| finalizer.call(book, ctx) }
         end
 
         private
@@ -101,6 +108,9 @@ module VivlioStarter
         # 1 つの出力先の EPUB を生成する（クリーンは .epub、Kindle は中間 .epub→.kpf）。
         # 出力先ごとのワークスペース（epub/・kindle/）は html/ 直系で、ここで完結する（P4 §3.1）。
         def build_target(target)
+          # 固定レイアウトの EPUB は vs が自分で梱包する（Vivliostyle CLI の EPUB 出力はリフロー型が前提）
+          return Epub::FixedFlow.build!(target) if target.packager == :fixed_epub
+
           dir = target.workspace
           flavor = target.id
 
