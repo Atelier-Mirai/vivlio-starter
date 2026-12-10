@@ -1,0 +1,122 @@
+# =============================================================
+#  📚 Vivlio Starter 書籍プロジェクト設定（絵本）📚
+# -------------------------------------------------------------
+#  本全体の設定を書くファイルです。ここに書いていない設定は、
+#  絵本の既定値（固定レイアウト・B5 判・テーマ picture-book など）で組まれます。
+#
+#  • book     : 書籍情報（書名、著者、発行者など）
+#  • project  : プロジェクト情報（出力ファイル名、版）
+#  • theme    : テーマ
+#  • page     : ページ設定（判型・組方向・レイアウト）
+#  • typography : 書体
+#  • output   : 出力設定（PDF、印刷用 PDF、EPUB、Kindle）
+#  • furigana : 振り仮名（vs furigana）
+#  • lint     : 文章校正（vs lint）
+# =============================================================
+
+# ======= 書籍情報 =======
+book:
+  type: picture_book # 本の種類（picture_book: 絵本）。種類ごとに、ほかの設定の既定値が変わる
+
+  # ------- 書籍名 -------
+  main_title: "まるくんの さんぽ"
+  subtitle: "" # 副題（任意）
+  subtitle_style: wave # 奥付の副題の飾り（wave | bar | none）
+
+  # ------- 付帯情報（任意） -------
+  release: "" # 発行日（例: 令和九年一月一日）
+  publisher: "" # 発行者・サークル名
+  contact: "" # 連絡先
+  author: "Vivlio Starter" # 著者名（本名・ペンネーム）
+  language: "ja" # 言語
+  isbn: "" # 任意（独自 ISBN を取得した場合、EPUB の識別子 urn:isbn に使う）
+
+  # ------- 表紙・裏表紙 -------
+  cover: master # master は covers/ に置いた画像（frontcover_master.png・backcover_master.png。下敷きは covers/templates/）
+                # 雛形の表紙は、書名と著者名が入る SVG（covers/frontcover_master.svg）。PNG を置けば、そちらを使う
+                # light / dark は標準添付の、文字だけの表紙
+
+# ======= プロジェクト情報 =======
+project:
+  name: "picture_book" # 出力ファイル名のもと
+  version: "0.1.0" # 本の版
+  include_version: true # true:  picture_book_v0.1.0.pdf
+                        # false: picture_book.pdf
+
+# ======= テーマ =======
+theme:
+  name: picture-book # テーマ（themes/ の中のディレクトリの名前）。picture-book は絵本のテーマ
+
+# ======= ページ設定 =======
+page:
+  use: b5_standard # 判型（config/page_presets.yml のプリセットから選ぶ）
+  # use: b5l_standard   # B5 の横（257 × 182mm）
+  # use: a4l_standard   # A4 の横（297 × 210mm）
+  # use: sq210_standard # 正方形（210 × 210mm）
+
+  writing_mode: horizontal # 組方向（horizontal: 横書き・左綴じ／vertical: 縦書き・右綴じ）
+  layout: fixed            # レイアウト（fixed: ページの大きさが決まった固定レイアウト）
+
+# ======= 書体 =======
+typography:
+  # 標準添付の書体: Noto Serif JP（明朝体）・Noto Sans JP（ゴシック体）・Zen Maru Gothic（丸ゴシック体）
+  body:
+    font: Zen Maru Gothic # 文字の箱
+  heading:
+    font: Zen Maru Gothic # 奥付の書名
+
+# ======= 出力設定 =======
+output:
+  targets: pdf                          # 閲覧用 PDF
+  # targets: pdf, print_pdf               # 閲覧用 PDF と印刷所入稿用 PDF
+  # targets: pdf, print_pdf, epub, kindle # 電子書籍（EPUB と Kindle 用 EPUB）も
+
+  # ------- PDF プレビュー（macOS のみ） -------
+  pdf_preview:
+    close_existing_windows: true # 開く前にプレビューのウィンドウをすべて閉じる（false: 開くだけ）
+    window_bounds: "{0, 0, 1280, 960}" # PDF を開く位置と大きさ
+
+  # ------- 閲覧用 PDF -------
+  pdf:
+    combined: true  # 表紙と裏表紙を綴じる
+    compress: false # 自動で圧縮する（時間が掛かる。vs build --compress でも指定できる）
+    techbook: true  # 絵文字を画像に差し替え、入稿できない Type 3 フォントになるのを防ぐ
+
+  # ------- 印刷所入稿用 PDF -------
+  print_pdf:
+    bleed: 3mm # 塗り足しの幅（絵は、この幅まで拡大して刷る）
+    crop_marks: true # トンボを付ける
+    cover_bleed: scale # 著者が用意した表紙の塗り足し（scale: 拡大して使う・keep: 拡大しない）
+    icc_profile: # CMYK 変換用の ICC プロファイルのパス（空なら Japan Color 2001 Coated）
+    binding: # 製本の方式（saddle: 中綴じ / perfect: 無線綴じ・くるみ表紙 / 空: 表紙と裏表紙を別々に）
+    spine: # 背（binding: perfect のとき）。背幅を何も書かなければ、上質紙 70〜110kg の目安を示す
+      width: # 印刷所の背幅の計算で出した値（例: 5.3mm）。書けば下の paper より優先する
+      pages: # その計算に入れたページ数（表紙込み）。今のページ数と違えば知らせる
+      paper: # 本文の紙 1 枚の厚さ（例: 0.095mm。95μ なら 0.095mm）
+      cover_paper: 0.23mm # 表紙の紙の厚さ（paper で計算するときに足す）
+      title: # 背に載せる書名（空なら book.main_title）
+      author: # 背に載せる著者名（空なら book.author）
+
+  # ------- EPUB（楽天 Kobo・Apple Books 向け） -------
+  epub:
+    embed: true # 表紙の画像を EPUB に埋め込む
+
+  # ------- Kindle（KDP へ出す EPUB。ページを画像にして並べる） -------
+  kindle:
+    embed: false # 表紙の画像を埋め込む（Kindle は表紙が二重になるのを避けるため false）
+
+# ======= 振り仮名（vs furigana:auto → vs furigana:apply） =======
+furigana:
+  level:          # 対象の読者。この水準より上の漢字を含む語に振る
+                  # grade1〜grade6 … 小学 N 年生までに習う漢字には振らない（例: grade1）
+                  # junior … 小学校で習う漢字には振らない（中学で習う字から振る）
+                  # non_joyo … 常用漢字の外の字だけに振る
+  repeat: all     # all … 出てくるたびに振る
+                  # chapter … ファイルごとに、最初の 1 回だけ振る
+
+# ======= 文章校正（vs lint） =======
+lint:
+  ruleset: minimal # 校正の規則の組（minimal: 誤字と表記の揺れだけ。分かち書きの空白は指摘しない）
+
+  disabled_rules: # 無効にする規則の名前（vs lint の指摘の [ ] の中の名前）
+    - arabic-kanji-numbers # 「一つ→1つ」を無効にする

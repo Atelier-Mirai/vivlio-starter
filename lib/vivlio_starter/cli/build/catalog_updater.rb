@@ -143,10 +143,13 @@ module VivlioStarter
           Common.log_info("catalog.yml の #{changed.size} 行を新しい章名に書き換えました")
         end
 
-        # basename から適切なセクションを決定
+        # basename から適切なセクションを決定。固定レイアウトの本は番号に依らず CHAPTERS（ほかの区分は
+        # FixedLayoutCatalogCheck が 🔴 で止める。picture-book-spec.md §2.1）
         # @param basename [String]
         # @return [String] セクションキー
         def section_for_basename(basename)
+          return 'CHAPTERS' if Common.traits.fixed?
+
           num = CatalogLoader.extract_chapter_number(basename)
           return 'CHAPTERS' unless num
 

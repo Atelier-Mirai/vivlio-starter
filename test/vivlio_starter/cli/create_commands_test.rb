@@ -35,6 +35,23 @@ module VivlioStarter
         end
       end
 
+      # 固定レイアウト（絵本）の本は、番号に依らず CHAPTERS に入れ、ページの見本を使う（picture-book-spec.md §6）。
+      # 00 を前書きに入れると、FixedLayoutCatalogCheck が次の vs build を 🔴 で止める
+      def test_should_put_every_number_in_chapters_with_the_page_template_in_a_fixed_layout_book
+        within_temp_dir do
+          FileUtils.mkdir_p('templates')
+          File.write('templates/page.md', "@page title=\"{{TITLE}}\"\n\nぶん。\n")
+          File.write('templates/preface.md', "# {{TITLE}}\n")
+          Common.stub(:traits, BookTraits.new(writing_mode: :horizontal, layout: :fixed)) do
+            File.write('config/catalog.yml', "CHAPTERS:\n  - 01-intro\n")
+            capture_io { CreateCommands.execute_create(%w[00-hajime 95-omake]) }
+          end
+
+          assert_equal "@page title=\"hajime\"\n\nぶん。\n", File.read('contents/00-hajime.md')
+          assert_equal({ 'CHAPTERS' => %w[00-hajime 01-intro 95-omake] }, YAML.load_file('config/catalog.yml'))
+        end
+      end
+
       def test_create_supports_numeric_only_name
         within_temp_dir do
           capture_io { CreateCommands.execute_create(['15']) }

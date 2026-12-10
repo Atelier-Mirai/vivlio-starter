@@ -332,7 +332,10 @@ module VivlioStarter
         end
       end
 
+      # 固定レイアウトの本は、番号に依らずページの見本を使う（picture-book-spec.md §6。前書き・付録の区分が無い）
       def template_path_for(entry)
+        return Common.page_template_path if Common.traits.fixed?
+
         case entry&.kind
         when :preface  then Common.preface_template_path
         when :appendix then Common.appendix_template_path

@@ -15,6 +15,7 @@
 # ================================================================
 
 require 'test_helper'
+require 'vivlio_starter/cli/common'
 require 'vivlio_starter/cli/metrics/sentence_collector'
 
 module VivlioStarter
@@ -89,6 +90,17 @@ module VivlioStarter
           sentences = SentenceCollector.new.collect(content, 2)
 
           assert_equal ['本文の文です。'], sentences.map(&:text)
+        end
+
+        # 絵本のページの区切りの行は、固定レイアウトの本でだけ文に含めない
+        def test_should_skip_page_directives_in_fixed_layout_books
+          content = "@page image=images/p01.jpg alt=\"森。\"\nもりの おくに。\n"
+          fixed = Common.stub(:traits, BookTraits.new(writing_mode: :horizontal, layout: :fixed)) do
+            SentenceCollector.new.collect(content, 10)
+          end
+
+          assert_equal ['もりの おくに。'], fixed.map(&:text)
+          assert_equal 2, SentenceCollector.new.collect(content, 10).size
         end
       end
     end

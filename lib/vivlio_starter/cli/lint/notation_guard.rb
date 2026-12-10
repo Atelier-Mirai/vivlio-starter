@@ -42,6 +42,7 @@ require_relative '../pre_process/math_transformer'
 require_relative '../pre_process/cross_reference_processor'
 require_relative '../pre_process/qr_transformer'
 require_relative '../pre_process/web_novel_mark_transformer'
+require_relative '../build/fixed_pages/manuscript'
 
 module VivlioStarter
   module CLI
@@ -277,6 +278,16 @@ module VivlioStarter
         # 形は query-stream の判定そのものを使い、ビルド・スペルチェック（Tokenizer）と食い違わせない
         DATA_STREAM_LINE = QueryStream::QUERY_STREAM_PATTERN
 
+        # 絵本のページの区切りの行（`@page image=images/p01.jpg alt="…" title="…"`・`@spread …`・`@page colophon`）。
+        # ページの属性を並べた行で、地の文ではない（picture-book-spec.md §6）。読むと `colophon` がスペルチェックの
+        # 未知語になり、`--fix` が属性の値（絵のパス・`fit=contain`）を書き換えれば、ページが組まれなくなる。
+        # 綴りはビルドの読み取り（FixedPages::Manuscript::DIRECTIVE）を使う。固定レイアウトの本でだけ見る
+        # （リフローの本では、行頭の `@page` は CSS の説明の地の文でありうる）
+        PAGE_DIRECTIVE = Build::FixedPages::Manuscript::DIRECTIVE
+
+        # 絵本のページの区切りの行の退避に使う目印
+        PAGE_PLACEHOLDER = 'VSPAGE'
+
         # データ展開の行の退避に使う目印
         DATA_PLACEHOLDER = 'VSDATA'
 
@@ -311,7 +322,7 @@ module VivlioStarter
         #
         # spans は退避した順に積む（restore_masked が逆順に剥がす前提）。
         # @return [Array(String, Hash)] 退避後テキストと { 目印 => 原文 }
-        def mask_for_fix(text, web_novel: Common.web_novel?)
+        def mask_for_fix(text, web_novel: Common.web_novel?, fixed: Common.traits.fixed?)
           masked, math = mask_math(text)
           protected_text, code = Masking.protect_code(masked)
           inline = {}
@@ -321,7 +332,9 @@ module VivlioStarter
             inline[key] = original
             key
           end
-          replaced = protected_text
+          # ページの区切りの行は、行内の記法（ふりがな・属性）より先に行ごと退避する
+          replaced = fixed ? protected_text.gsub(/^@[^\n]*/) { PAGE_DIRECTIVE.match?(it) ? stash.call(PAGE_PLACEHOLDER) : it } : protected_text
+          replaced = replaced
                      .gsub(KEYCAP_WITH_BACKTICK) { stash.call(KEYCAP_PLACEHOLDER) }
                      .gsub(QR_DIRECTIVE)    { stash.call(QR_PLACEHOLDER) }
                      .gsub(VALUE_ATTRIBUTE) { stash.call(ATTRIBUTE_PLACEHOLDER) }
@@ -411,7 +424,8 @@ module VivlioStarter
         # 組むための読み替え（行頭の全角空白を落とす・1 行を 1 段落にする）は掛けない。全角空白は
         # 小説の規則 novel-paragraph-indent が見て、行数は原稿と同じに保つ（I1）
         # @param keep_sources [Boolean] 出典の囲みの中を残すか（スペルチェックだけが true で呼ぶ）
-        def strip_notation(text, web_novel: Common.web_novel?, keep_sources: false)
+        # @param fixed [Boolean] 固定レイアウトの本か（ページの区切りの行を見せない）
+        def strip_notation(text, web_novel: Common.web_novel?, keep_sources: false, fixed: Common.traits.fixed?)
           text = PreProcessCommands::WebNovelMarkTransformer.transform(text, layout: false) if web_novel
           text = blank_math(text)
           prose   = prose_lines(text)
@@ -423,6 +437,7 @@ module VivlioStarter
             elsif machine.include?(lineno)      then blank(line)   # G1 機械データ・ブロック
             elsif line.match?(CONTAINER_MARKER) then blank(line)   # G2 コンテナのマーカー行
             elsif line.match?(DATA_STREAM_LINE) then blank(line)   # データ展開の行
+            elsif fixed && page_directive?(line) then blank(line)  # 絵本のページの区切りの行
             else neutralize_inline(delist_fancy_marker(line))      # G6 fancy list → G3 ふりがな → G4 クラス属性
             end
           end.join
@@ -547,6 +562,9 @@ module VivlioStarter
           Masking.restore_code(neutralized, spans)
         end
         private_class_method :neutralize_inline
+
+        def page_directive?(line) = PAGE_DIRECTIVE.match?(line.chomp)
+        private_class_method :page_directive?
 
         # 行の中身を落として改行だけ残す（行数保存 = I1）。
         # 末尾に改行が無い最終行は空文字になり、行数も末尾の形状も変わらない。

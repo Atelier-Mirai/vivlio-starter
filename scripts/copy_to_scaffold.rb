@@ -211,7 +211,7 @@ TYPES_ROOT = File.join(ROOT, 'lib/project_scaffold_types')
 
 # 種類ごとに配る表紙の下敷きの判型（cover-size-independence-spec.md §5）。共通の雛形は技術書の
 # A4・A5・B5 を配るので、ここにはそれ以外の判型を書く
-TYPE_UNDERLAY_SIZES = { 'novel' => %w[bunko b6 shinsho shiroku] }.freeze
+TYPE_UNDERLAY_SIZES = { 'novel' => %w[bunko b6 shinsho shiroku], 'picture_book' => %w[b5l a4l sq210] }.freeze
 
 Dir.glob(File.join(ROOT, 'scaffolds', '*')).select { File.directory?(it) }.each do |type_root|
   type = File.basename(type_root)

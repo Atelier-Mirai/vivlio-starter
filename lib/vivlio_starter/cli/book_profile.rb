@@ -30,7 +30,9 @@ module VivlioStarter
       # 絵本の picture-book は S9-6 で足した。v2-architecture-spec.md §2.2）。
       # 絵本の判型は B5 の縦（picture-book-spec.md §4.1）で、ConfigKeys の既定（b5_standard）と同じなので書かない。
       # 絵本の文字（文字の箱と奥付）は丸ゴシックで組む。小説の見出しと同じく、書体は settings 層が書くので
-      # テーマでなく種類の既定値で決める（picture-book-spec.md §11.7）
+      # テーマでなく種類の既定値で決める（picture-book-spec.md §11.7）。
+      # 絵本の表紙は絵なので、著者が covers/ に置く画像（master）を既定にする（同 §5.4。雛形は covers/ に
+      # 書名の入る SVG を置く）。置いていなければ、下敷きの場所と light への切り替えを示して止まる
       #
       # 小説の節は改ページしない。テーマの tokens: でなく種類の既定値で決めるので、著者が book.yml に
       # section_pagebreak: true と書けばそれが勝つ（novel-vertical-spec.md §4.3）。
@@ -64,7 +66,8 @@ module VivlioStarter
           %i[furigana repeat]         => 'all',
           %i[theme name]              => 'picture-book',
           %i[typography body font]    => 'Zen Maru Gothic',
-          %i[typography heading font] => 'Zen Maru Gothic'
+          %i[typography heading font] => 'Zen Maru Gothic',
+          %i[book cover]              => 'master'
         }
       }.freeze
 

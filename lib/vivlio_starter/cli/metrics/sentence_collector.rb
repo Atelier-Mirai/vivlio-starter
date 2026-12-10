@@ -18,6 +18,7 @@
 # ================================================================
 
 require_relative '../masking'
+require_relative '../build/fixed_pages/manuscript'
 
 module VivlioStarter
   module CLI
@@ -63,12 +64,18 @@ module VivlioStarter
 
         # 段落境界（空行）や構造行で、未完の文バッファを破棄する。
         def reset_on_boundary(raw)
-          return false unless raw.strip.empty? || raw.match?(STRUCTURAL)
+          return false unless raw.strip.empty? || raw.match?(STRUCTURAL) || page_directive?(raw)
 
           @buffer = +''
           @codes = []
           @start_line = nil
           true
+        end
+
+        # 絵本のページの区切りの行（`@page image=… alt="…"`）。固定レイアウトの本でだけ構造の行と読む
+        def page_directive?(raw)
+          @fixed = Common.traits.fixed? if @fixed.nil?
+          @fixed && Build::FixedPages::Manuscript::DIRECTIVE.match?(raw.chomp)
         end
 
         # 1 行を取り込み、文末が現れた分だけ確定して結果へ積む。

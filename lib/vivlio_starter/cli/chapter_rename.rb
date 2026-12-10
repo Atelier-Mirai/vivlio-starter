@@ -26,6 +26,7 @@
 
 require_relative 'common'
 require_relative 'build/catalog_updater'
+require_relative 'build/fixed_pages/manuscript'
 require_relative 'index/unified_terms_manager'
 require_relative 'masking'
 require_relative 'pre_process/cross_reference_processor'
@@ -66,6 +67,28 @@ module VivlioStarter
         end
 
         FileUtils.mv(old_dir, new_dir)
+      end
+
+      # 絵本のページの絵（`@page image=images/<basename>/p01.jpg`）を、移した画像ディレクトリへ向け直す
+      # （picture-book-spec.md §6）。絵本の image= は書いたパス（か images/ の下）で引き、章の画像ディレクトリを
+      # 自動では見ないので、ディレクトリだけを移すと絵が見つからなくなる。区切りの行の image= の値だけを書き換える
+      def follow_page_images(old_basename, new_basename)
+        return unless Common.traits.fixed?
+
+        pattern = %r{(\simage="?)((?:images/)?)#{Regexp.escape(old_basename)}/}
+        count = Dir.glob(File.join(Common::CONTENTS_DIR, '*.md')).sum do |path|
+          rewritten = 0
+          text = File.read(path, encoding: 'utf-8').each_line.map do |line|
+            next line unless Build::FixedPages::Manuscript::DIRECTIVE.match?(line.chomp)
+
+            line.gsub(pattern) { rewritten += 1; "#{Regexp.last_match(1)}#{Regexp.last_match(2)}#{new_basename}/" }
+          end.join
+          File.write(path, text) if rewritten.positive?
+          rewritten
+        end
+        return if count.zero?
+
+        Common.log_result("ページの絵のパス #{count} か所を #{old_basename}/ から #{new_basename}/ へ書き換えました", status: :success)
       end
 
       # 索引辞書が持つ章名（main: と scanned_chapters）を差し替える。
@@ -172,6 +195,7 @@ module VivlioStarter
       FOLLOWERS = [
         Follower.new(label: 'catalog.yml', handler: method(:follow_catalog), batch: true),
         Follower.new(label: '画像ディレクトリ', handler: method(:follow_image_dir)),
+        Follower.new(label: 'ページの絵のパス', handler: method(:follow_page_images)),
         Follower.new(label: '索引辞書', handler: method(:follow_index_dictionary)),
         Follower.new(label: '本文の章参照', handler: method(:follow_chapter_references)),
         Follower.new(label: 'book.yml の index_glossary.exclude_chapters', handler: method(:follow_index_exclusions), batch: true)

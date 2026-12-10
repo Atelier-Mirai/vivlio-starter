@@ -534,6 +534,33 @@ module VivlioStarter
           assert_equal src, NotationGuard.restore_masked(masked, spans)
         end
 
+        # 絵本のページの区切りの行は、固定レイアウトの本でだけ、解析パスでは空行にし、修正パスでは退避する
+        # （picture-book-spec.md §6）。`colophon` がスペルチェックに掛かり、`--fix` が属性の値を書き換えないように。
+        # 文字の箱の行（:::{.text …}）は囲みのマーカーとしてすでに空行になる
+        def test_should_hide_page_directives_only_in_fixed_layout_books
+          src = <<~MD
+            @page image=images/p01.jpg alt="森の入り口" title="森へ"
+
+            :::{.text .right x=10% y=70% w=80%}
+            {森|もり}の おくに
+            :::
+
+            @page colophon
+            おしまい
+          MD
+          stripped = NotationGuard.strip_notation(src, fixed: true)
+
+          assert_equal ['', '', '', '語の おくに', '', '', '', 'おしまい'], stripped.lines(chomp: true)
+          assert_includes NotationGuard.strip_notation(src, fixed: false), 'colophon', 'リフローの本の行頭の @page は地の文'
+
+          masked, spans = NotationGuard.mask_for_fix(src, fixed: true)
+          refute_includes masked, 'images/p01.jpg'
+          refute_includes masked, 'colophon'
+          assert_includes masked, 'おしまい'
+          assert_equal src, NotationGuard.restore_masked(masked, spans)
+          assert_includes NotationGuard.mask_for_fix(src, fixed: false).first, 'colophon'
+        end
+
         # リードの囲みの開始行と終了行だけを、目印のコメントに置き換える（改善案 #196）
         def test_should_mark_lead_containers
           src = <<~MD

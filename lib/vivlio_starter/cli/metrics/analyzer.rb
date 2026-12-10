@@ -22,6 +22,7 @@
 
 require_relative '../masking'
 require_relative '../pre_process/inline_span_transformer'
+require_relative '../build/fixed_pages/manuscript'
 require_relative 'readability'
 require_relative 'content_words'
 
@@ -304,7 +305,14 @@ module VivlioStarter
         # 実態より平易側に歪めるため、文章品質の分析対象からは外す。
         # フェンス／インラインのコード除去は Masking（唯一の実装）に委ねる。
         def extract_prose(text)
+          text = drop_page_directives(text) if Common.traits.fixed?
           strip_markdown(Masking.strip_code(text))
+        end
+
+        # 絵本のページの区切りの行（`@page image=… alt="…"`）は記法として数える（picture-book-spec.md §6）。
+        # 絵のパスと属性の英字が本文に入ると、字種の割合と読みやすさの値が原稿と食い違う
+        def drop_page_directives(text)
+          text.each_line.map { Build::FixedPages::Manuscript::DIRECTIVE.match?(it.chomp) ? "\n" : it }.join
         end
 
         # Markdown 記法を除去する。行内の属性 `[文字]{.red}` と蛍光ペン `==文字==` は字だけを残す

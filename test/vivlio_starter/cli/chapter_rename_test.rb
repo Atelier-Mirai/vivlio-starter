@@ -243,6 +243,34 @@ module VivlioStarter
         assert_equal before, File.read('config/book.yml'), '指していない章の改名では書き換えない'
       end
 
+      # --- phase: 絵本のページの絵のパス ---
+
+      # 固定レイアウトの本では、区切りの行の image= を移した画像ディレクトリへ向け直す（picture-book-spec.md §6）。
+      # 文字の行と、ほかの章のディレクトリは書き換えない。リフローの本では何もしない
+      def test_page_images_follow_the_rename_in_a_fixed_layout_book
+        source = <<~MD
+          @page image=images/30-umi/p01.jpg alt="海" title="海"
+
+          images/30-umi/p01.jpg は文字の行
+
+          @spread image="30-umi/p02.jpg" alt="浜"
+          @page image=images/30-umiya/p03.jpg alt="店"
+        MD
+        File.write('contents/40-umi.md', source)
+        fixed = BookTraits.new(writing_mode: :horizontal, layout: :fixed)
+
+        Common.stub(:traits, BookTraits.new(writing_mode: :horizontal, layout: :reflowable)) do
+          ChapterRename.follow_page_images('30-umi', '40-umi')
+        end
+        assert_equal source, File.read('contents/40-umi.md')
+
+        out, = capture_io { Common.stub(:traits, fixed) { ChapterRename.follow_page_images('30-umi', '40-umi') } }
+
+        assert_equal source.sub('images/30-umi/p01.jpg alt', 'images/40-umi/p01.jpg alt').sub('"30-umi/', '"40-umi/'),
+                     File.read('contents/40-umi.md')
+        assert_includes out, '2 か所'
+      end
+
       # --- phase: 登録簿の健全性 ---
 
       # 追随先を足すときに label を書き忘れると、失敗しても何が落ちたか分からない

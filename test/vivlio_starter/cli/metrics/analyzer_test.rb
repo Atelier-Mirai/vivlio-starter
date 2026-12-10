@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'test_helper'
+require 'vivlio_starter/cli/common'
 require 'vivlio_starter/cli/metrics/analyzer'
 
 module VivlioStarter
@@ -217,6 +218,15 @@ module VivlioStarter
           assert_equal 'Easy', Analyzer.new(content, readability: { easy: 0, standard: 0 }).readability.label
           assert_equal 'Professional',
                        Analyzer.new(content, readability: { easy: 999, standard: 999 }).readability.label
+        end
+
+        # 絵本のページの区切りの行は、固定レイアウトの本でだけ記法として数える（picture-book-spec.md §6）
+        def test_should_count_page_directives_as_notation_only_in_fixed_layout_books
+          content = "@page image=images/p01.jpg alt=\"森\" title=\"森へ\"\n\nもりの おくに。\n"
+          fixed = Common.stub(:traits, BookTraits.new(writing_mode: :horizontal, layout: :fixed)) { Analyzer.prose_of(content) }
+
+          assert_equal "\n\nもりの おくに。\n", fixed
+          assert_includes Analyzer.prose_of(content), 'images/p01.jpg', 'リフローの本の行頭の @page は地の文'
         end
       end
     end

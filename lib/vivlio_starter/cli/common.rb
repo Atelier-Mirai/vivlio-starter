@@ -1285,6 +1285,8 @@ module VivlioStarter
       def preface_template_path = template_path('preface')
       def appendix_template_path = template_path('appendix')
       def postface_template_path = template_path('postface')
+      # 固定レイアウト（絵本）の原稿の見本。番号の範囲に意味が無いので、どの番号でもこれを使う
+      def page_template_path = template_path('page')
 
       # キャッシュ関連（directories 同様、2026-08-08 にシステム定数へ戻した）
       def cache_dir          = CACHE_DIR
@@ -1437,7 +1439,7 @@ module VivlioStarter
                       :index_matches_file, :ensure_build_workspace!,
                       :stylesheets_dir, :templates_dir, :to_roman_lower,
                       :template_path, :chapter_template_path, :preface_template_path,
-                      :appendix_template_path, :postface_template_path,
+                      :appendix_template_path, :postface_template_path, :page_template_path,
                       :config_dir_path,
                       :consume_vivliostyle_build_timings, :contents_dir, :covers_dir,
                       :cover_theme, :cover_setting_label, :master_cover_guidance, :cover_raster_path, :cover_source?, :pdf_combined?, :pdf_compress?, :epub_embed?, :kindle_embed?,

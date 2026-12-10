@@ -16,6 +16,10 @@ body.vs-fixed .vs-text {
   color: var(--book-text-box-color);
   background: var(--book-text-box-bg);
   border-radius: 0.5em;
+  /* 絵本の文は分かち書き（語の間に空白）なので、空白と約物の所でだけ折り返し、語の途中で切らない。
+     空白の無い長い文は、箱からあふれる前にどこでも折り返す */
+  word-break: keep-all;
+  overflow-wrap: anywhere;
 }
 
 /* 段落の間は半行あける */
