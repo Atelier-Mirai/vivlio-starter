@@ -1,7 +1,7 @@
 # 絵本（固定レイアウトの経路・原稿の形・テーマ `picture-book`・雛形）
 
 > 作成日: 2026-11-17
-> ステータス: **実装中**（段階 S9。S9-1〜S9-6 完了・了承。S9-7 は 2026-12-10 に完了・了承（KDP のプレビューを除く）。S9-0 と S9-7 の KDP の確かめは、vivlio-starter-kdp スキルを作ってから。実装記録は §11）
+> ステータス: **実装中**（段階 S9。S9-1〜S9-6 完了・了承。S9-7 は 2026-12-10 に完了・了承（KDP のプレビューを除く）。S9-0 と S9-7 の KDP の確かめは 2026-12-11 に済んだ（§11.1・§11.8・`v2-feasibility-notes.md` §4.2。リンクを押せるかは未確認）。実装記録は §11）
 > 対象: 絵本を固定レイアウトで `pdf`・`print_pdf`・`epub`・`kindle` の四つに組むための、原稿の形・契約 HTML・寸法と見開き・出力先・段の表・既定のテーマ `picture-book`・雛形 `scaffolds/picture_book/`
 > 出自: `v2-s9-picture-book-consultation.md` §4（2026-11-17・Fable）。確かめの点（§0 の末尾）は同日にユーザーが「勧めのとおり」と答えた。段階の順と判断の線は `v2-plan-review-consultation.md` §4
 > 組になる仕様書: `v2-architecture-spec.md`（§3.5 の固定レイアウトの経路・§4 の出力先）・`theme-contract-spec.md`（§2.7 の固定レイアウトの契約 HTML）・`video-spec.md`（動画。S10）・`v2-migration-plan.md`（段階の順・基準・判断の線）
@@ -352,13 +352,14 @@ S9-7 の完了のコミットで、基準を r6 に上げ、`P1`（`scaffolds/pi
 
 ## 11. 実装記録
 
-### 11.1 S9-0 入口の確かめ（2026-12-06〜・KDP の結果待ち）
+### 11.1 S9-0 入口の確かめ（2026-12-06〜12-11）
 
 - 2 つの EPUB は、リポジトリの外の `../vivlio-starter-v2-baseline/s9-0/` に作った（作り直しは `ruby make_s9_0.rb`、KDP での手順と見る 6 点は同じ場所の `README.md`）。8 ページ・B5 縦（viewport 688 × 971）・左綴じ・見開きは 4–5 ページ・表紙つき。EPUBCheck は A・B とも致命・エラー・警告 0。Kindle Previewer 4.0.5 の変換は A・B とも Success・エラー 0（Enhanced Typesetting は Not Supported・Mobi）。
 - A の文字の箱は、位置を `style` の `left`・`top`・`width`（割合）で直接書いた（§3 の `--vs-x` などの変数ではない）。KDP で崩れたときに、原因が変数か重ねる作りそのものかを分けるためである。A だけが通って Kindle を A の作りにするなら、`var()` を値に解く段が要る。
 - B のページの画像は、A と同じページの HTML を Vivliostyle で PDF に組み、`pdftoppm` で長辺 1920px・品質 85 の JPEG にした（§2.4・§4.2 の作り方）。§10 の論点 2 の手前の確かめにもなり、見開きの半分（`img` を幅 200% で置き、右のページは左へ 1 ページぶんずらす）・ページいっぱいの絵・割合の位置が、寸法どおりに組めた。
 - Kindle 向けのメタデータは、`v2-feasibility-notes.md` §4 の V1 の組（`fixed-layout`・`original-resolution`・`orientation-lock: none`・`primary-writing-mode: horizontal-lr`・`book-type: children`）。
 - **KDP への登録の仕方（2026-12-09 ユーザー決定）。** 手で上げず、`vivlio-starter-kdp` スキル（技術書典のスキルと同じく Playwright で専用のプロフィールの Chrome を動かす）を作って行う。範囲は、ログイン（初回だけ手）・詳細の入力・EPUB と表紙の上げ・プレビューアーで端末 3 種の全ページを撮る・Claude が PDF と見比べて報告するまで。「保存」「出版」は押さない。順は S9-1〜S9-4 が先（S9-0 の答えは S9-5 まで要らない）で、スキルの最初の本番として A・B を上げる。結果は `v2-feasibility-notes.md` §4 に書き足す。
+- **KDP の結果（2026-12-11）。** A・B とも受け付けられ、ページの順・絵・文字の位置とルビ・表紙が通った。§9.1 の表は「B が通る」に当たり、計画どおり（S9-5 の作りのまま）。A だけ、オンラインのプレビューアーで端末が 2 つ・縦だけになり「インタラクティブ機能はプレビューできません」と出た。見開きの左右（オンラインのプレビューアーは組まない）と、B のリンクを押せるか（S10 の動画のリンクの形に関わる）は未確認。表は `v2-feasibility-notes.md` §4.2。
 
 ### 11.2 S9-1 軸を開く（2026-12-09）
 
@@ -628,7 +629,7 @@ S9-7 の完了のコミットで、基準を r6 に上げ、`P1`（`scaffolds/pi
 8. Kindle Previewer 4.0.6 は Kindle 用の EPUB を変換して Success・エラー 0・品質の問題 0（Enhanced Typesetting は Not Supported。固定レイアウトとして正しい）。
 9. クリーン EPUB は 298,327 バイト、Kindle 用の EPUB は 439,224 バイト。
 
-**§9.3 の目で見るもの**（画面は基準 r6 の `screens/P1/`）: PDF・Apple Books・Kindle Previewer の 3 つで、表紙・最初のページ（右に 1 枚）・見開きの絵がつながること・絵に重ねた文字とルビ（「散歩」に「さんぽ」・「森」に「もり」）・文字だけのページ・目次（「あさ」「よる」）・奥付・左から右へのめくりを見た。Apple Books では文字の箱が PDF と同じ位置にあり、書体は同梱の Zen Maru Gothic で出る。Kindle Previewer と Apple Books は、表紙を入れて書名を `vs-test S9-7 P1` にした写しで見た（Apple Books の写しは、ユーザーがライブラリから消す）。**KDP のプレビューは未了**（`vivlio-starter-kdp` スキルを作ってから、ユーザーが雛形の Kindle 用の EPUB を上げて見る）。
+**§9.3 の目で見るもの**（画面は基準 r6 の `screens/P1/`）: PDF・Apple Books・Kindle Previewer の 3 つで、表紙・最初のページ（右に 1 枚）・見開きの絵がつながること・絵に重ねた文字とルビ（「散歩」に「さんぽ」・「森」に「もり」）・文字だけのページ・目次（「あさ」「よる」）・奥付・左から右へのめくりを見た。Apple Books では文字の箱が PDF と同じ位置にあり、書体は同梱の Zen Maru Gothic で出る。Kindle Previewer と Apple Books は、表紙を入れて書名を `vs-test S9-7 P1` にした写しで見た（Apple Books の写しは、ユーザーがライブラリから消す）。**KDP のプレビュー**（2026-12-11。`vivlio-starter-kdp` スキル）: 雛形の Kindle 用の EPUB（P1）を KDP に下書きとして上げた。受け付けられ（処理 30 秒・原稿チェックは「誤字脱字はありません」）、オンラインのプレビューアーで 3 つの端末（タブレット・スマートフォン・Kindle 電子書籍リーダー）の縦横とも 13 画面（表紙＋12 ページ）が PDF と同じ並びで出た。見開きは、オンラインのプレビューアーが組まないので Kindle Previewer 4 の画面で見たものを使う。新しいタイトルの週ごとの作成数の上限に掛かったので、S9-0 の B の下書きを上書きして使った（ユーザー判断）。結果の表は `v2-feasibility-notes.md` §4.2。
 
 **全部の比べ**（基準 r6 を組み、r5.1 と比べた。`VERSIONS.md` の r6 の節）: B1〜B5 は、22 章の `@today`（組んだ日）が出る 1 ページと、EPUB・Kindle 用 EPUB の同じ 2 行だけが違う。N1 は S9-3 で了承を得た表紙の 2 ページだけが違い、S9-5 で組んだ N1 とは差 0。B4 は差 0。B1 と P1 は二度組んで、PDF・EPUB・Kindle 用 EPUB・Kindle の中間生成物とも差 0。
 
