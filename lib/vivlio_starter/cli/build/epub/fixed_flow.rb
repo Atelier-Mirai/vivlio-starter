@@ -138,7 +138,9 @@ module VivlioStarter
           return rel unless File.file?(source)
 
           if rel.match?(/\.(png|jpe?g)\z/i)
-            key = Digest::SHA256.hexdigest([File.expand_path(source), File.mtime(source).to_i, edge].join('|'))[0, 16]
+            # 名前は絵の中身と大きさで決める。組む場所（写しのディレクトリ）や時刻で変わると、
+            # 同じ原稿を二度組んだ EPUB が食い違う。同じ名前の絵が別の章のディレクトリにあっても、中身で分かれる
+            key = Digest::SHA256.hexdigest([Digest::SHA256.file(source).hexdigest, edge].join('|'))[0, 16]
             webp = File.join(PAGE_IMAGES_DIR, "#{File.basename(rel, '.*')}-#{key}.webp")
             dest = File.join(root, webp)
             FileUtils.mkdir_p(File.dirname(dest))

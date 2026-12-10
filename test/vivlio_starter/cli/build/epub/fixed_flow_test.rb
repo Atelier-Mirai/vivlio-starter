@@ -65,6 +65,21 @@ module VivlioStarter
           end
         end
 
+        # 絵の名前は絵の中身で決まる。別の場所で組んでも、同じ絵なら同じ名前になる（S9-7 の二度組み）
+        def test_should_name_the_page_images_by_their_content
+          names = Array.new(2) do
+            in_book do |page_set|
+              output = Common.stub(:log_info, nil) do
+                Epub::FixedFlow.build!(OutputTarget.for(:epub, Common.traits), page_set:, output: 'mori.epub')
+              end
+              Open3.capture2('zipinfo', '-1', output).first.lines.map(&:chomp).grep(%r{\AEPUB/images/pages/}).sort
+            end
+          end
+
+          assert_equal 2, names.first.size
+          assert_equal names.first, names.last
+        end
+
         # 右綴じでは 1 ページ目が左（1 枚だけで見える側）
         def test_should_place_single_pages_by_the_binding
           sheet = ->(number) { FixedPages::Sheet.new(number:, page: nil, side: nil, lead: true) }
