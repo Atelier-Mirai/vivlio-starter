@@ -17,7 +17,10 @@
 #   2. 字ごとに、font-family の並びの先頭から、その字を持つ面を探す。同じ書体名の面が重なるときは、
 #      後に書いた面から unicode-range と字の有無を見る（CSS Fonts の決まり）。太さは近い面を選ぶ
 #   3. 選ばれた面ごとに、その面で組む字だけの部分集合を作る（SvgFontEmbedder.subset。ttfunk）。
-#      部分集合を作れない書体（TrueType でないもの）は丸ごと入れる
+#      部分集合を作れない書体（TrueType でないもの）は丸ごと入れる。
+#      縦書きの本は、どの面も丸ごと入れる。部分集合は、縦書きの字形への置き換え（GSUB の vert。
+#      「、」「。」「「」「ー」）と縦の送り（vhea・vmtx）を持たず、読書アプリが句読点を横書きの形で、
+#      字の間を空けて組む（picture-book-spec.md §11.7）
 #   4. 平らな CSS の @font-face を、入れた面は fonts/ を指すように書き換え、ほかは消す
 #
 #   総称の書体名（serif など）に行き着いた字は、端末の書体で組まれる（--log=debug で一覧にする）。
@@ -49,8 +52,12 @@ module VivlioStarter
         # block は CSS の中の @font-face の全文、source は書体の実体（作業ディレクトリからの相対）
         Face = Data.define(:family, :weight, :ranges, :block, :source)
 
-        # 同梱した書体。whole は部分集合を作れず丸ごと入れたもの
+        # 同梱した書体。whole は丸ごと入れた理由（:format は部分集合を作れない書体、:vertical は縦書きの本）。
+        # 部分集合なら nil
         Embedded = Data.define(:name, :chars, :bytes, :whole)
+
+        # 丸ごと入れた理由の、記録の文
+        WHOLE_REASONS = { format: '部分集合を作れないため丸ごと', vertical: '縦書きの字形を保つため丸ごと' }.freeze
 
         # font-family・font-weight の宣言 1 つ（選択子は Nokogiri の読める形）
         Rule = Data.define(:selectors, :property, :value, :rank)
@@ -69,8 +76,9 @@ module VivlioStarter
         # @param root [String] パッケージの中身の置き場（styles/ と fonts/ がこの下）
         # @param pages [Array<String>] ページの HTML（CSS の link を付け替えた後）
         # @param source [#call] パッケージの中の位置 → 書体の実体のパス
+        # @param vertical [Boolean] 縦書きの本か（面を丸ごと入れる）
         # @return [Array<Embedded>]
-        def embed!(root, pages, source:)
+        def embed!(root, pages, source:, vertical: Common.traits.vertical?)
           # --- Phase: CSS と面を読む ---
           css = Epub::Stylesheets.linked_styles(pages).values.flatten.uniq
                                  .to_h { [File.join(root, it), File.read(File.join(root, it), encoding: 'utf-8')] }
@@ -94,7 +102,7 @@ module VivlioStarter
           end
 
           # --- Phase: 部分集合を書き、@font-face を付け替える ---
-          written = write_fonts!(root, usage)
+          written = write_fonts!(root, usage, vertical:)
           css.each { |path, text| File.write(path, rewrite(text, path, root, faces, written), encoding: 'utf-8') }
           report(written.values, unresolved)
           written.values
@@ -237,14 +245,14 @@ module VivlioStarter
           true
         end
 
-        # 面の実体ごとに、部分集合（作れなければ丸ごと）を fonts/ に書く
+        # 面の実体ごとに、部分集合（作れないときと縦書きの本は丸ごと）を fonts/ に書く
         # @return [Hash{String => Embedded}] 実体のパス → 書いた書体
-        def write_fonts!(root, usage)
+        def write_fonts!(root, usage, vertical: false)
           dir = File.join(root, FONTS_DIR)
           FileUtils.mkdir_p(dir) unless usage.empty?
           taken = Set.new
           usage.to_h do |path, chars|
-            data = PreProcessCommands::SvgFontEmbedder.subset(chars.to_a, path)
+            data = vertical ? nil : PreProcessCommands::SvgFontEmbedder.subset(chars.to_a, path)
             ext = data ? '.ttf' : File.extname(path)
             name = unique_name(File.basename(path, '.*'), ext, taken)
             if data
@@ -252,7 +260,8 @@ module VivlioStarter
             else
               FileUtils.cp(path, File.join(dir, name))
             end
-            [path, Embedded.new(name:, chars: chars.size, bytes: File.size(File.join(dir, name)), whole: data.nil?)]
+            [path, Embedded.new(name:, chars: chars.size, bytes: File.size(File.join(dir, name)),
+                                 whole: (vertical ? :vertical : :format unless data))]
           end
         end
 
@@ -278,7 +287,7 @@ module VivlioStarter
 
         def report(embedded, unresolved)
           embedded.each do |font|
-            how = font.whole ? '部分集合を作れないため丸ごと' : "#{font.chars} 字"
+            how = font.whole ? WHOLE_REASONS.fetch(font.whole) : "#{font.chars} 字"
             Common.log_info("[EPUB] 書体を同梱しました: #{font.name}（#{how}・#{(font.bytes / 1024.0).ceil} KB）")
           end
           return if unresolved.empty?

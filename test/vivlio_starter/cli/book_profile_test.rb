@@ -228,6 +228,17 @@ module VivlioStarter
         assert_equal 'standard', load('book' => { 'type' => 'techbook' }).theme.name
       end
 
+      # 絵本は、テーマを書かなければ picture-book で組み、文字の箱と奥付を丸ゴシックで組む
+      # （picture-book-spec.md §7・§11.7）。book.yml に書いた値が勝つ
+      def test_should_give_a_picture_book_the_picture_book_theme_and_a_rounded_gothic
+        cfg = load('book' => { 'type' => 'picture_book' })
+        written = load('book' => { 'type' => 'picture_book' }, 'typography' => { 'body' => { 'font' => 'Noto Sans JP' } })
+
+        assert_equal ['picture-book', 'Zen Maru Gothic', 'Zen Maru Gothic'],
+                     [cfg.theme.name, cfg.typography.body.font, cfg.typography.heading.font]
+        assert_equal 'Noto Sans JP', written.typography.body.font
+      end
+
       # theme: を書いていない小説の本の theme: 節には、novel の宣言の既定値だけが入る（standard の
       # color・style などが入ると、「テーマ novel には無い設定です」の 🟡 が出る）
       def test_should_fill_the_theme_section_from_the_type_default_theme

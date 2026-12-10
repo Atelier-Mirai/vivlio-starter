@@ -68,9 +68,10 @@ module VivlioStarter
         end
 
         # 縦書きの本の索引は、横組みにして巻末から逆向きに綴じる形が要り、この版では扱わない
-        # （novel-vertical-spec.md §2.2）。索引の段は Common.index_enabled? が止める
+        # （novel-vertical-spec.md §2.2）。索引の段は Common.index_enabled? が止める。
+        # 縦書きの絵本は、固定レイアウトの 🟡 だけを出す（同じ直し方の指摘を二つ並べない）
         def vertical_with_index
-          return unless traits.vertical? && Common.truthy?(@config.dig(:index_glossary, :enabled))
+          return unless traits.vertical? && !traits.fixed? && Common.truthy?(@config.dig(:index_glossary, :enabled))
 
           warning('縦書きの本では、索引と用語集のページを作りません',
                   detail: 'config/book.yml の index_glossary.enabled を false にしてください')
@@ -133,15 +134,21 @@ module VivlioStarter
                 detail: [alternatives(theme, axis, value, label), *("#{key} から #{value} を外すと組めます" if axis == :targets)])
         end
 
-        # 対応するテーマを、本の themes/ と同梱のテーマから探して示す
+        # 対応するテーマを、本の themes/ と同梱のテーマから探して示す。本の組方向とレイアウトにも対応する
+        # テーマだけを示す（縦書きの小説に、固定レイアウトだけの picture-book を勧めない）
         def alternatives(theme, axis, value, label)
           names = Theme.available(root: @root, bundled_root: @bundled_root)
-                       .select { |name, found| name != theme.name && found.supports.fetch(axis).include?(value) }.keys.sort
+                       .select { |name, found| name != theme.name && found.supports.fetch(axis).include?(value) && fits_book?(found) }
+                       .keys.sort
           return "#{label}に対応するテーマは、まだ同梱されていません" if names.empty?
 
           # 本に無い同梱のテーマは、vs theme:add で入れてから選ぶ
           shown = names.map { File.file?(File.join(@root, Theme::DIR, it, Theme::Manifest::FILE)) ? it : "#{it}（vs theme:add #{it} で入れます）" }
           "#{label}に対応するテーマ: #{shown.join('・')}（config/book.yml の theme.name に書きます）"
+        end
+
+        def fits_book?(theme)
+          %i[writing_mode layout].all? { theme.supports.fetch(it).include?(traits.public_send(it)) }
         end
 
       end

@@ -209,6 +209,18 @@ module VivlioStarter
           end
         end
 
+        # 縦書きの絵本のページは、base/fixed.css の後に文字の箱の組方向（base/fixed-vertical.css）を読む。
+        # ページ全体の組方向（base/vertical.css）は読まない。絵と奥付は横のまま（picture-book-spec.md §11.7）
+        def test_should_add_the_text_box_writing_mode_to_the_fixed_page_of_a_vertical_book
+          vertical = BookTraits.new(writing_mode: :vertical, layout: :fixed)
+          base = EntryWriter.render('fixed-page', theme: nil, traits: vertical).lines.map(&:strip).grep(/layer\(base\)/)
+
+          assert_equal %w[base/reset.css base/elements.css base/fixed.css base/fixed-vertical.css],
+                       base.map { it[%r{stylesheets/(base/[\w-]+\.css)}, 1] }
+          refute_match(/fixed-vertical/, EntryWriter.render('fixed-page', theme: nil,
+                                                                         traits: BookTraits.new(writing_mode: :horizontal, layout: :fixed)))
+        end
+
         # 出力先の規則は target 層で、そのページの種類の分だけ読む。Kindle は EPUB の規則も読む。
         # Kindle は、どの種類も最初に本文の字の大きさと行送りのトークン（kindle-tokens.css）を読む。
         # book.yml から生成する Kindle だけの規則は無い（色は Css::LiteralResolver が変数から解く）。

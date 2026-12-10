@@ -63,6 +63,18 @@ module VivlioStarter
         refute_includes rule, 'margin-top', '論理方向を横書きの向きで読んでいる'
       end
 
+      # 完了の条件: 同梱の picture-book に掛けて 🔴 と 🟡 が 0 件（picture-book-spec.md §9.2 の S9-6）。
+      # 固定レイアウトだけのテーマは、技術書の本（このリポジトリ）で検査しても、絵本のページの入口だけを
+      # EPUB で組んで判定する（Kindle の固定レイアウトはページの画像で、CSS を持たない）
+      def test_should_find_nothing_to_fix_in_the_bundled_picture_book_theme
+        report = Theme::Check.run('picture-book', root: REPO_ROOT)
+
+        assert_empty report.errors.map(&:message)
+        assert_empty report.warnings.map(&:message)
+        details = report.findings.flat_map { Array(it.detail) }
+        refute(details.any? { it.include?('.side-by-side') }, '本文のページの入口（部品）で組んでいる')
+      end
+
       # 完了の条件: theme:new の雛形（配色のテーマ・組版のテーマ）が theme:check を通る
       def test_should_create_themes_that_pass_the_check
         with_book do |root|

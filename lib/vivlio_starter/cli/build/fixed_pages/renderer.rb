@@ -15,6 +15,7 @@
 #   - 見開きの箱の .left・.right は、箱を置くページを選ぶのに使い、クラスからは外す
 #   - y= を書いた箱は縦の名前（.top・.center・.bottom）を、x= を書いた箱は横の名前を外す
 #     （割合が名前に勝つ。両方を残すと、上と下の両方から位置が決まり、箱が伸びる）
+#   - 文字だけのページの、位置を何も書いていない箱には .center を付ける（ページの中ほどに置く）
 #
 # head の viewport は判型を 96dpi の px に直した値（picture-book-spec.md §4.1）。CSS の 1mm が
 # 96/25.4px なので、同じ HTML と CSS が PDF（@page の大きさ）と EPUB（viewport）で同じ釣り合いになる。
@@ -31,7 +32,8 @@ module VivlioStarter
         module Renderer
           PAGE_CLASSES = { picture: 'vs-page-picture', text: 'vs-page-text', colophon: 'vs-page-colophon',
                            blank: 'vs-page-blank' }.freeze
-          SPREAD_CLASSES = { left: 'vs-page-spread-left', right: 'vs-page-spread-right' }.freeze
+          POSITION_NAMES = [*Manuscript::VERTICAL_NAMES, *Manuscript::HORIZONTAL_NAMES].freeze
+          SPREAD_CLASSES ={ left: 'vs-page-spread-left', right: 'vs-page-spread-right' }.freeze
           MM_PER_INCH = 25.4
           CSS_PX_PER_INCH = 96
 
@@ -48,7 +50,7 @@ module VivlioStarter
             title = sheet.lead && page.title
             body_attrs = %(class="vs-fixed #{page_class(sheet)}" data-vs-page="#{sheet.number}")
             body_attrs += %( data-vs-title="#{h(title)}") if title
-            parts = [art_html(page, image_src), *boxes_on(sheet).map { box_div(it, box_html, spread: page.spread?) },
+            parts = [art_html(page, image_src), *boxes_on(sheet).map { box_div(it, box_html, page:) },
                      (%(<div class="vs-colophon">\n#{colophon.strip}\n</div>) if page.kind == :colophon && colophon)]
 
             <<~HTML
@@ -94,18 +96,22 @@ module VivlioStarter
             end
           end
 
-          def box_div(box, box_html, spread:)
+          def box_div(box, box_html, page:)
             inner = box_html.fetch(box.id, '').strip
             return if inner.empty?
 
             classes = box.classes.dup
-            classes -= Manuscript::HORIZONTAL_NAMES if box.x || spread
+            classes -= Manuscript::HORIZONTAL_NAMES if box.x || page.spread?
             classes -= Manuscript::VERTICAL_NAMES if box.y
+            classes << 'center' if page.kind == :text && unplaced?(box)
             style = { '--vs-x' => box.x, '--vs-y' => box.y, '--vs-w' => box.w }.compact.map { |name, value| "#{name}: #{value}" }
             attrs = %(class="#{['vs-text', *classes].join(' ')}")
             attrs += %( style="#{style.join('; ')}") unless style.empty?
             "<div #{attrs}>#{inner}</div>"
           end
+
+          # 位置を何も書いていない箱。文字だけのページでは、ページの中ほどに置く（名前の .center と同じ）
+          def unplaced?(box) = (box.classes & POSITION_NAMES).empty? && !box.x && !box.y
 
           def h(value) = CGI.escapeHTML(value.to_s)
         end

@@ -1,7 +1,7 @@
 # 絵本（固定レイアウトの経路・原稿の形・テーマ `picture-book`・雛形）
 
 > 作成日: 2026-11-17
-> ステータス: **実装中**（段階 S9。S9-1〜S9-5 完了・了承・S9-0 は KDP の結果待ち。実装記録は §11）
+> ステータス: **実装中**（段階 S9。S9-1〜S9-5 完了・了承・S9-6 完了（了承待ち）・S9-0 は KDP の結果待ち。実装記録は §11）
 > 対象: 絵本を固定レイアウトで `pdf`・`print_pdf`・`epub`・`kindle` の四つに組むための、原稿の形・契約 HTML・寸法と見開き・出力先・段の表・既定のテーマ `picture-book`・雛形 `scaffolds/picture_book/`
 > 出自: `v2-s9-picture-book-consultation.md` §4（2026-11-17・Fable）。確かめの点（§0 の末尾）は同日にユーザーが「勧めのとおり」と答えた。段階の順と判断の線は `v2-plan-review-consultation.md` §4
 > 組になる仕様書: `v2-architecture-spec.md`（§3.5 の固定レイアウトの経路・§4 の出力先）・`theme-contract-spec.md`（§2.7 の固定レイアウトの契約 HTML）・`video-spec.md`（動画。S10）・`v2-migration-plan.md`（段階の順・基準・判断の線）
@@ -340,9 +340,9 @@ S9-7 の完了のコミットで、基準を r6 に上げ、`P1`（`scaffolds/pi
 | 4 | Kindle のメタデータの組 | S9-0 で通った版に合わせる | |
 | 5 | Kindle のページの画像の大きさ（1920px・品質 85） | S9-5 | 雛形の本で 1 ページ 400 KB を大きく超えたら下げる。Opus が決めて記録する |
 | 6 | 固定レイアウトでも走る前処理の段の選び方 | S9-2 | 走る段が 10 以下なら別の並び（§2.3）。Opus が決めて記録する |
-| 7 | 縦書きの絵本を 2.0 に含めるか | S9-5 の後 | §9.2 の決まり 3（遅れていれば 2.0 の後へ。ユーザー了承済み） |
+| 7 | 縦書きの絵本を 2.0 に含めるか | S9-5 の後 | §9.2 の決まり 3（遅れていれば 2.0 の後へ。ユーザー了承済み）。**S9-6 で作った**（§11.7） |
 | 8 | 文字のあふれの検出 | S9-3 | 難しければ 2.0 の後（Opus が決めて記録する） |
-| 9 | 足すプリセットの値・テーマの `tokens:` の名前と値 | S9-6。値はユーザーが紙面を見て了承 | |
+| 9 | 足すプリセットの値・テーマの `tokens:` の名前と値 | S9-6。値はユーザーが紙面を見て了承 | §11.7 で決めた（了承待ち） |
 | 10 | 雛形の絵の出どころ | S9-7 の前（スクリプトの図形の絵で了承済み。替えるならユーザー） | §8 |
 | 11 | 読み上げ（EPUB の Media Overlays）・音声・絵の色の管理（CMYK）・塗り足しつきの絵・自動再生・ページごとの字数の表示 | 2.0 の後 | `PLANNED.md` |
 | 12 | 固定レイアウトの分冊 | 2.0 の後 | S9-1 で 🔴 にする |
@@ -543,3 +543,43 @@ S9-7 の完了のコミットで、基準を r6 に上げ、`P1`（`scaffolds/pi
 - **Kindle Previewer 4.0.6**（確かめの途中で 4.0.5 から上げ、両方で同じ結果を得た）: 表紙を入れた写し（書名を `vs-test S9-5 F1` にし、`output.kindle.embed: true`・`--targets kindle` だけ。閲覧用 PDF は出さずに組む）を変換して、記録は Success・エラー 0・品質の問題 0・Enhanced Typesetting は Not Supported（固定レイアウトとして正しい）。タブレットの横向きで §9.3 の 8 か所を撮った（`check/s9-5/kp/shots/`）: 表紙・1 ページ目が右に 1 枚・見開きの絵がつながる（間に細い線。§4.3 で受け入れたもの）・ルビ（「森」に「もり」）・文字だけのページ・目次（「森へ」「よる」。「よる」で 4・5 ページの見開きへ飛ぶ）・奥付（PDF の副題の波ダッシュも画像なので出る）・左から右へのめくり。最後のページ（6 ページ・左）は、Kindle Previewer では 1 枚で中央に出る。4.0.6 の画面は `check/s9-5/kp406/shots/`。
 - **本書と小説を r5.1 と比べた**（段の表と `EpubFlow` に手を入れたので、§9.2 の決まり 2。台本は `check/s9-5/build_compare.sh`）。S9-4 と同じく、B1 は `@today` の出力だけ（PDF p88 の 30 画素・EPUB と Kindle 用 EPUB の `22-extensions.xhtml` の 2 行・Kindle の中間生成物の `computedstyle` の差 0）、N1 は S9-3 で了承を得た表紙の 2 ページだけが違い、S9-4 の N1 の PDF とは 32 ページとも画素の差 0。EPUBCheck は 4 つとも 0。B1 の KPF の変換（Kindle Previewer 4.0.6）は、4.0.5 と同じくエラー 0・注意 30 件。
 - テスト: `fixed_image_flow_test.rb`（4 件）・`kindle_previewer_notice_test.rb`（＋1 件）・`trait_combination_check_test.rb`（四つの出力先とも組める形に書き換えた）・`plan_test.rb`（写しの段）。`rake test` は 5,012 件・失敗 0・スキップ 1。`bundle exec rubocop` は指摘 0。
+
+### 11.7 S9-6 テーマ `picture-book` と縦書きの絵本（2026-12-10）
+
+**了承待ち**（下の「作ったもの」の紙面・プリセットの値・`tokens:` の名前と値、「仕様と違えたこと」の 1・2、「決めたこと」の 1〜7）。
+
+#### 作ったもの
+
+- **テーマ `picture-book`**（`themes/picture-book/`。`theme.yml`・`text.css`・`colophon.css`）: `supports` は組方向が `[horizontal, vertical]`・レイアウトが `[fixed]`・出力先が四つ。`features:` は空・`options:` は置かない。
+  - 文字の箱: 白い板（地は不透明度 85% の白・角の丸み 0.5em・余白 0.5em × 0.75em）に、字の大きさは判型の基準の字の大きさの 2 倍（B5 は 21pt）・行送り 1.6・字の色 `#222`。段落の間は半行。文字だけのページは板を敷かない。
+  - `tokens:` は `--book-text-box-size`（`calc(var(--book-font-size) * 2)`）・`--book-text-box-color`（`#222`）・`--book-text-box-bg`（`rgb(255 255 255 / 0.85)`）。著者は `custom.css` で変えられる（板を消すなら `--book-text-box-bg: transparent`）。
+  - 奥付: リフローの本の奥付（`pages/colophon.css`）と同じ並び（書名・下線つきの副題・発行日・4 字の両端そろえの一覧と下線・権利の表記・右寄せの Powered by）を、判型の基準の字の大きさに対する em で組む。副題の前後の飾りは `book.subtitle_style`（wave・bar・none）のとおり。S9-4 の「決めたこと」の 6（波ダッシュが PDF にだけ出る）を、これでそろえた。
+- **本の種類の既定**（`BookProfile` の `picture_book`）: `theme.name: picture-book`、`typography.body.font` と `typography.heading.font` に `Zen Maru Gothic`（丸ゴシック。同梱の書体）。
+- **縦書きの絵本**（`page.writing_mode: vertical` と `page.layout: fixed`）: ページの入口に `stylesheets/base/fixed-vertical.css` を足す（`Css::EntryWriter`。`base/fixed.css` の後）。ページ（`body` と絵）は横のまま、文字の箱だけを縦に組み、奥付は横に組む（縦書きの小説と同じ）。見開きの左右（右綴じでは先のページが右）・OPF の `page-progression-direction`・Kindle の `primary-writing-mode`・PDF の `/Direction /R2L` は、S9-1〜S9-5 の作りがすでに `traits.binding` から書いていた。
+- **判型のプリセットの値**: 基準の字の大きさを `b5l_standard` 10.5pt・`a4l_standard` 12pt・`sq210_standard` 10.5pt に決めた（文字の箱は 21pt・24pt・21pt）。`page_presets.yml` の「仮の値」を外した。
+- **`vs theme:check`**: テーマが対応するレイアウトのページの種類だけを組んで判定する。固定レイアウトのページは EPUB だけで判定し、Kindle の検査（届かない宣言・`kindle_tokens:`）はしない（Kindle の固定レイアウトはページの画像で、CSS を持たない。§2.4）。リフローのテーマでは、固定レイアウトのページを組まなくなった。`vs theme:check picture-book` は 🔴・🟡・💡 とも 0。
+
+#### 仕様と違えたこと
+
+1. **箱の既定の位置は、テーマでなく vs が決める**（§7 の表はテーマに「既定の位置（箱に入れない段落の置き場）・文字だけのページ」を置いていた）。位置は組方向で変わる（下の「決めたこと」の 3）ので、テーマが書くと、横書きと縦書きの両方に対応するテーマは位置の規則を二通り持つことになる。テーマは見た目だけを書き、横書きと縦書きで同じ `text.css` が使える。文字だけのページの、位置を書いていない箱は、ページの HTML を書くときに `.center` を付けて中ほどに置く（`FixedPages::Renderer`）。テーマは、theme 層で位置の規則を書けば今までどおり変えられる。
+2. **縦書きの本のクリーン EPUB は、書体を丸ごと同梱する**（§5.2 は「使った字だけの部分集合」）。ttfunk の部分集合は `GSUB`・`vhea`・`vmtx` の表を持たず、縦書きの字形への置き換え（「、」「。」「「」「ー」の `vert`）と縦の送りが無くなる。材料の本を Chromium で描くと、句読点とかぎ括弧と長音が横書きの形で組まれ、字の間が空いた（PDF は正しい）。丸ごとの書体に差し替えると PDF と同じになった。丸ゴシックは 1 面 3.7 MB で、材料の本のクリーン EPUB は 5.0 MB（横書きは 0.9 MB）。100 MB の上限（§4.2）までは遠い。`vs build --log` の記録は「書体を同梱しました: ZenMaruGothic-Regular.ttf（縦書きの字形を保つため丸ごと・3743 KB）」。
+
+#### 仕様に無かったので決めたこと
+
+1. **`tokens:` の名前**は `--book-text-box-*`（文字の箱。契約 HTML の `.vs-text`）。`theme-contract-spec.md` §5.1 の決まりのとおり公開する変数の `--book-*` にし、§7 の三つ（字の大きさ・色・地の色）だけを置いた。行送りと板の余白はテーマの中の値にした（迷う項目は足さない）。
+2. **書体は種類の既定値で決める。** 書体は `book-settings.css`（settings 層）が書き、テーマの `tokens:`（tokens 層）に勝つので、小説の見出しの明朝（`novel-vertical-spec.md` §3.3）と同じく、テーマでなく `BookProfile` に置いた。絵本の文字は、子どもが読む大きな字なので丸ゴシックにした。
+3. **縦書きの箱の位置は、横書きの軸を入れ替えて決める**（`base/fixed-vertical.css`）。横書きの箱は、行の長さ（幅）がページの 84% で、行を重ねる向き（縦）の位置を名前で選ぶ（既定は下・`.top`・`.center`）。`.left`・`.right` は行の長さを半分にする。縦書きの箱は、行の長さ（高さ）をページの 84% までにし、行を重ねる向き（横）の位置を名前で選ぶ（既定は右＝読み始めの側・`.left`・`.center`）。`.top`・`.bottom` は行の長さを上半分・下半分までにする。割合の `x=`・`y=`・`w=` は横書きと同じく、ページに対する左・上・幅（`y=` を書いた箱は、そこから下の余白 6% までを行の長さの上限にする）。原稿の記法は変えていない。
+4. **縦書きの箱の行の長さは中身に合わせて縮め、上の値を上限にする。** 横書きの帯と同じく 84% に伸ばすと、短い文のページで、箱の地が縦の長い棒になった（材料の本の 1 ページ目）。横書きの箱は今のまま、幅を決めた帯にする（絵本の文字の帯として見慣れた形）。
+5. **縦書きの絵本で索引を有効にした本には、固定レイアウトの 🟡 だけを出す。** 「縦書きの本では、索引と用語集のページを作りません」と「固定レイアウトの本では、…」が同じ直し方で二つ並んでいた。
+6. **対応しないテーマの 🔴 で勧めるテーマは、本の組方向とレイアウトにも対応するものに絞る。** 縦書きの小説の本で `standard` を選ぶと、「縦書きに対応するテーマ: novel・picture-book」と、固定レイアウトだけの `picture-book` を勧めていた。
+7. **奥付の副題の飾り（「～」）は疑似要素の字で書く**（`pages/colophon.css` と同じ）。PDF は今までどおり techbook の後処理が画像に替える。クリーン EPUB は、横書きの本では部分集合に入らない（§11.5 の「決めたこと」の 1。疑似要素の字は数えない）ので端末の書体で組まれ、縦書きの本では丸ごとの書体で組まれる。
+
+#### 確かめた結果
+
+- **材料の本**（`../vivlio-starter-v2-baseline/check/s9-6/`。`make_f1.rb` が `book.type: picture_book`・テーマ `picture-book` の F1（横書き）と F1v（縦書き）を作る。`stylesheets/` と `themes/` はリポジトリへの symlink）を `--targets pdf,print_pdf,epub,kindle` で `vs build` して、どちらも終了コード 0・🔴 0。🟡 は材料の本の `book.yml` に残した `standard` の `theme:` のキーと、`index_glossary.enabled: true` の分だけ（雛形の `book.yml` は S9-7 で絵本のキーだけにする）。EPUBCheck は四つの EPUB とも致命・エラー・警告 0。
+- **縦書きの本**: PDF は `/Direction /R2L` と `/PageLayout /TwoPageLeft`（前に表紙 1 枚）で、右から左へ読む閲覧ソフトでは本文の 1 ページ目が 1 枚だけ左に、見開きの 2・3 ページが右・左に並ぶ。見開きの絵は、先の 2 ページ（右）が絵の右半分、3 ページ（左）が左半分を見せる。クリーン EPUB と Kindle 用 EPUB の OPF は `page-progression-direction="rtl"`、`page-spread-*` は左・右・左・右・左・右、Kindle 用は `primary-writing-mode` が `vertical-rl`。クリーン EPUB のページを Chromium で `viewport` の大きさに描くと、書体を丸ごと入れた後は PDF と同じ紙面になった（「仕様と違えたこと」の 2）。
+- **Kindle Previewer 4.0.6**（縦書き・表紙入りの写し。書名 `vs-test S9-6 F1v`・`output.kindle.embed: true`・`--targets kindle`）: 変換は Success・エラー 0・品質の問題 0・Enhanced Typesetting は Not Supported。タブレットの横向きで、左の矢印で先へ進み（右綴じ）、表紙 → 1 ページ（1 枚）→ 2・3 ページ（右・左。見開きの絵がつながる）→ 4・5 ページ（右・左）→ 奥付（1 枚）の順に出た。縦書きの字・ルビ・強調・色の字も紙面のとおり。撮った画面は `check/s9-6/kp/shots/`。
+- **判型**: F1 を `b5l_standard`・`a4l_standard`・`sq210_standard` でも組んだ（`--targets pdf`。終了コード 0。縦長の絵なので、縦横比の 🟡 が出て上下が切れるのは想定どおり）。文字の箱・文字だけのページ・奥付が、どの判型でも同じ釣り合いで組まれる。
+- **本書と小説を r5.1 と比べた**（`Css::EntryWriter` と `TraitCombinationCheck` に手を入れたので、§9.2 の決まり 2。台本は `check/s9-6/build_compare.sh`）。B1 は `@today` の出力（12/6 と 12/10）だけが違う（PDF p88 の 253 画素・EPUB と Kindle 用 EPUB の `22-extensions.xhtml` の 2 行・Kindle の中間生成物は日付の行の箱の幅 4 か所。S9-5 の B1 とも、この 4 か所だけ）。N1 は S9-3 で了承を得た表紙の 2 ページだけが r5.1 と違い、S9-5 の N1 の PDF とは 32 ページとも画素の差 0。EPUB と Kindle 用 EPUB の差 0、Kindle の中間生成物の差 0。EPUBCheck は 4 つとも 0。
+- テスト: `book_profile_test.rb`・`fixed_fonts_test.rb`・`renderer_test.rb`・`entry_writer_test.rb`・`theme_commands_test.rb`・`trait_combination_check_test.rb`（各 ＋1 件。最後のものは、同梱のテーマが増えた一覧の期待値を直し、字下げの崩れた 1 件を直した）。`rake test` は 5,018 件・失敗 0・スキップ 1。`bundle exec rubocop` は指摘 0。
+- 雛形への複製（`ruby scripts/copy_to_scaffold.rb`。`themes/picture-book/`・`stylesheets/base/fixed-vertical.css`・`config/page_presets.yml`）は、まだ行っていない。

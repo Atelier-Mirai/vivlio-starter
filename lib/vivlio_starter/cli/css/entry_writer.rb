@@ -125,6 +125,9 @@ module VivlioStarter
         VERTICAL = 'base/vertical.css'
         # 横組みの箱として置く部品。部品の大きさと余白に勝つため、部品を読む種類の parts 層の最後に読む
         VERTICAL_PARTS = 'parts/vertical.css'
+        # 縦書きの絵本のページ。ページ（絵と body）は横のまま、文字の箱だけを縦に組み、箱の既定の位置を
+        # 縦の組みに合わせて置き直す（picture-book-spec.md §4.3・§11.7）。base 層の base/fixed.css の後に読む
+        FIXED_VERTICAL = 'base/fixed-vertical.css'
 
         # 原稿の種類（Entry#kind・file_type）と入口の名前が違うもの
         KIND_ALIASES = { 'part_title' => 'part-title', 'whole_toc' => 'toc',
@@ -196,6 +199,7 @@ module VivlioStarter
           layered = layered.transform_values { |files| files.map { "#{CACHE_TO_STYLESHEETS}#{it}" } }
           layered = layered.merge(theme_hrefs(theme, name)) { |_, a, b| a + b } if theme
           layered = vertical_layers(layered) if vertical_page?(name, traits)
+          layered = fixed_vertical_layers(layered) if name == FIXED_KIND && traits.vertical?
           lines = LAYERS.flat_map { |layer| (layered[layer] || []).map { import(it, layer) } }
           lines << import(BOOK_SETTINGS, 'settings')
           target_hrefs(name, target, theme).each { lines << import(it, 'target') }
@@ -221,6 +225,10 @@ module VivlioStarter
           parts = layered.fetch('parts', [])
           boxes = parts.include?("#{CACHE_TO_STYLESHEETS}parts/box.css") ? ["#{CACHE_TO_STYLESHEETS}#{VERTICAL_PARTS}"] : []
           layered.merge('base' => [*layered['base'], "#{CACHE_TO_STYLESHEETS}#{VERTICAL}"], 'parts' => [*parts, *boxes])
+        end
+
+        def fixed_vertical_layers(layered)
+          layered.merge('base' => [*layered['base'], "#{CACHE_TO_STYLESHEETS}#{FIXED_VERTICAL}"])
         end
 
         # テーマの tokens: は tokens 層の最後、parts_styles: はその種類の parts 層の最後（vs の部品の後）、

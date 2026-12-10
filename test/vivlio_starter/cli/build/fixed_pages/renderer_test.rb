@@ -82,6 +82,29 @@ module VivlioStarter
             assert_empty HtmlContract.unclassified_classes(colophon)
           end
 
+          # 文字だけのページの、位置を書いていない箱はページの中ほどに置く（.center を付ける）。
+          # 位置を書いた箱と、絵のあるページの箱には付けない（picture-book-spec.md §11.7）
+          def test_should_center_unplaced_boxes_on_a_text_only_page
+            text = render(sheet_of(<<~MD))
+              @page
+
+              えの ない ページ
+
+              :::{.text .top}
+              うえ
+              :::
+
+              :::{.text x=10%}
+              ひだり
+              :::
+            MD
+            assert_equal 'vs-fixed vs-page-text', text.at('body')['class']
+            assert_equal [%w[vs-text center], %w[vs-text top], %w[vs-text]], text.css('div.vs-text').map { it['class'].split }
+
+            picture = render(sheet_of("@page image=images/p01.jpg alt=\"森\"\n\nもり\n"), image_src: 'p01.jpg')
+            assert_equal ['vs-text'], picture.css('div.vs-text').map { it['class'] }
+          end
+
           private
 
           def page_of(text) = Manuscript.parse(text, file: '10-mori.md').first.first

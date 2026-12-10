@@ -1,0 +1,87 @@
+/* =========================================================================
+   縦書きの絵本のページ
+   -------------------------------------------------------------------------
+   page.writing_mode: vertical の固定レイアウトの本の、ページの入口だけが base/fixed.css の後に読む
+   （Css::EntryWriter。picture-book-spec.md §4.3・§11.7）。
+   ページ（body と絵）は横のまま置き、文字の箱だけを縦に組む。奥付（.vs-colophon）は、縦書きの小説と
+   同じく横に組む。見開きの左右（右綴じでは先のページが右）は vs がページの HTML のクラスで決めるので、
+   ここでは書かない。
+
+   位置の決め方は横書きと同じ考え方で、軸だけを入れ替える:
+     - 横書きの箱は、行の長さ（幅）がページの 84% で、行を重ねる向き（縦）の位置を名前で選ぶ
+       （既定は下・.top・.center）。.left・.right は行の長さを半分にする
+     - 縦書きの箱は、行の長さ（高さ）をページの 84% までにして、行を重ねる向き（横）の位置を名前で
+       選ぶ（既定は右。読み始めの側・.left・.center）。.top・.bottom は行の長さを半分までにする
+     - 縦書きの箱の行の長さは、中身に合わせて縮める（上の値は上限）。横書きの帯と同じ長さに伸ばすと、
+       短い文のページで、箱の地が縦の長い棒になる
+     - 割合（x=・y=・w=）は、横書きと同じくページに対する左・上・幅。y= を書いた箱は、そこから
+       下の余白（6%）までを行の長さの上限にする
+   名前と割合の規則の順と詳細度は base/fixed.css と同じ（割合を後に置き、同じ詳細度で勝たせる）。
+========================================================================== */
+
+@charset "utf-8";
+
+.vs-text {
+  -webkit-writing-mode: vertical-rl;
+  -epub-writing-mode: vertical-rl;
+  writing-mode: vertical-rl;
+  top: 8%;
+  right: 8%;
+  bottom: auto;
+  left: auto;
+  width: auto;
+  height: auto;
+  max-height: 84%;
+  transform: none;
+}
+
+/* 行を重ねる向き（横）の名前 */
+.vs-text.right {
+  right: 8%;
+  left: auto;
+  width: auto;
+}
+
+.vs-text.left {
+  right: auto;
+  left: 8%;
+  width: auto;
+}
+
+.vs-text.center {
+  top: 8%;
+  right: auto;
+  bottom: auto;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+/* 行の長さ（縦）の名前。ページの上半分・下半分に置く */
+.vs-text.top {
+  top: 6%;
+  bottom: auto;
+  max-height: 42%;
+}
+
+.vs-text.bottom {
+  top: auto;
+  bottom: 6%;
+  max-height: 42%;
+}
+
+/* 割合。名前の規則の後に置き、同じ詳細度で勝たせる */
+.vs-text[style*="--vs-x"] {
+  right: auto;
+  left: var(--vs-x);
+  transform: none;
+}
+
+.vs-text[style*="--vs-y"] {
+  top: var(--vs-y);
+  bottom: auto;
+  max-height: calc(94% - var(--vs-y));
+}
+
+.vs-text[style*="--vs-w"] {
+  width: var(--vs-w);
+}

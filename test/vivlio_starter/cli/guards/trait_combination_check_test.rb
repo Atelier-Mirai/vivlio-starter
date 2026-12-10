@@ -54,16 +54,16 @@ module VivlioStarter
         end
       end
 
-# 縦書きの本は索引と用語集のページを作らない（novel-vertical-spec.md §2.2）。止めずに 🟡 で示す
-def test_should_warn_that_a_vertical_book_makes_no_index
-  with_themes('tate' => { 'supports' => { 'writing_mode' => %w[horizontal vertical] } }) do |root|
-    violations = validate({ theme: { name: 'tate' }, page: { writing_mode: 'vertical', layout: 'reflowable' },
-                            index_glossary: { enabled: true } }, root)
+      # 縦書きの本は索引と用語集のページを作らない（novel-vertical-spec.md §2.2）。止めずに 🟡 で示す
+      def test_should_warn_that_a_vertical_book_makes_no_index
+        with_themes('tate' => { 'supports' => { 'writing_mode' => %w[horizontal vertical] } }) do |root|
+          violations = validate({ theme: { name: 'tate' }, page: { writing_mode: 'vertical', layout: 'reflowable' },
+                                  index_glossary: { enabled: true } }, root)
 
-    assert_equal %i[warn], violations.map(&:severity)
-    assert_equal '縦書きの本では、索引と用語集のページを作りません', violations.first.message
-  end
-end
+          assert_equal %i[warn], violations.map(&:severity)
+          assert_equal '縦書きの本では、索引と用語集のページを作りません', violations.first.message
+        end
+      end
 
       # 対応するテーマは、本の themes/ と同梱のテーマから探して示す
       def test_should_name_the_themes_that_support_the_requested_writing_mode
@@ -80,7 +80,7 @@ end
         assert_equal 1, violations.size
         assert_predicate violations.first, :error?
         assert_equal 'config/book.yml の theme.name のテーマ standart が、本の themes/ にありません', violations.first.message
-        assert_equal '本にあるテーマ: novel・standard（config/book.yml の theme.name に書きます）', violations.first.detail
+        assert_equal '本にあるテーマ: novel・picture-book・standard（config/book.yml の theme.name に書きます）', violations.first.detail
       end
 
       def test_should_stop_a_theme_written_for_a_newer_contract
@@ -177,6 +177,19 @@ end
         end
       end
 
+      # 縦書きの絵本は、同梱の picture-book で四つの出力先に組める。索引を有効にしても、固定レイアウトの
+      # 🟡 だけを出す（縦書きの 🟡 と同じ直し方なので並べない。picture-book-spec.md §11.7）
+      def test_should_build_a_vertical_picture_book_and_warn_about_the_index_once
+        with_themes({}) do |root|
+          book = { theme: { name: 'picture-book' }, page: { writing_mode: 'vertical', layout: 'fixed' },
+                   output: { targets: %w[pdf print_pdf epub kindle] } }
+
+          assert_empty validate(book.merge(index_glossary: { enabled: false }), root)
+          assert_equal ['固定レイアウトの本では、索引と用語集のページを作りません'],
+                       validate(book.merge(index_glossary: { enabled: true }), root).map(&:message)
+        end
+      end
+
       # 固定レイアウトに対応しないテーマ（standard）は、レイアウトの 🔴 で止める
       def test_should_stop_a_fixed_layout_book_with_a_reflowable_theme
         violations = validate(page: { writing_mode: 'horizontal', layout: 'fixed' }, output: { targets: %w[pdf] },
@@ -198,7 +211,7 @@ end
 
       REPO_ROOT = File.expand_path('../../../..', __dir__)
 
-      # 固定レイアウトに対応する材料のテーマ（絵本のテーマ picture-book は S9-6 で作る）
+      # 固定レイアウトに対応する材料のテーマ（同梱の picture-book に依らない検査に使う）
       FIXED_THEME = { 'fixed' => { 'supports' => { 'layout' => %w[fixed] } } }.freeze
 
       # 既定では、リポジトリの themes/（standard）を本の themes/ とみなす。同梱のテーマは空の置き場にし、

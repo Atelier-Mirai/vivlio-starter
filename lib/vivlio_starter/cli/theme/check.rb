@@ -15,7 +15,7 @@
 #   🟡 外部の URL（url(http…)・@import）。組むたびにネットワークへ取りにいく
 #   🟡 章見出し（h1）・節見出し（h2）の改ページを、公開する変数でなく値で書いた規則。
 #      page.chapter_pagebreak・page.section_pagebreak が効かない（theme-contract-spec.md §3.5・§7.2）
-#   Kindle に対応するテーマ（supports.targets に kindle）だけ（§3.5）:
+#   Kindle に対応するリフローのテーマ（supports.targets に kindle・supports.layout に reflowable）だけ（§3.5）:
 #     💡 紙の寸法（clamp()・min()・max()）で Kindle に届かない宣言の数。意図した書き方で、直す対象ではない
 #     🟡 それ以外で Kindle に届かない宣言（深い要素の変数・:has()・単位の混ざる calc() など）
 #     🟡 kindle_tokens: と kindle*.css の body.vs-kindle の、総称の名前でない書体・--book-font-size・
@@ -26,8 +26,10 @@
 # 見る範囲:
 #   検査するテーマ自身のファイルだけ。extends: の先のテーマと vs の部品は含めない（§7.2）。
 #   Kindle に届くかと層の勝ち負けは、本の stylesheets/ とテーマを入口の CSS に組んで判定する
-#   （一時ディレクトリに本の写しを作る。custom.css は空にする）。組方向は、テーマが本の組方向に
-#   対応していなければ、テーマの対応する組方向で組む。設定から作る book-settings.css は、
+#   （一時ディレクトリに本の写しを作る。custom.css は空にする）。組方向とレイアウトは、テーマが本の値に
+#   対応していなければ、テーマの対応する値で組む。
+#   ページの種類は、テーマが対応するレイアウトのものだけを組む。固定レイアウト（絵本）のページは EPUB だけで
+#   判定する（Kindle は閲覧用 PDF のページの画像で、CSS を持たない。picture-book-spec.md §2.4・§11.7）。設定から作る book-settings.css は、
 #   本の今の設定のものを使う。
 # ================================================================
 
@@ -93,7 +95,7 @@ module VivlioStarter
 
           # --- Phase: 入口に組んだ CSS の検査（Kindle に届くか・層の勝ち負け） ---
           findings.concat(bundle_findings(theme, own, root, config))
-          findings.concat(kindle_token_findings(theme, own, root)) if kindle?(theme)
+          findings.concat(kindle_token_findings(theme, own, root)) if kindle?(theme) && reflowable?(theme)
 
           Report.new(name:, theme:, findings:)
         rescue Error => e
@@ -101,6 +103,8 @@ module VivlioStarter
         end
 
         def kindle?(theme) = theme.supports.fetch(:targets).include?(:kindle)
+        def reflowable?(theme) = theme.supports.fetch(:layout).include?(:reflowable)
+        def fixed?(theme) = theme.supports.fetch(:layout).include?(:fixed)
 
         # ================================================================
         # ファイルごとの字面
@@ -183,8 +187,8 @@ module VivlioStarter
             dir = File.realpath(tmp)
             prepare_workspace(dir, root, settings, theme)
             Dir.chdir(dir) do
-              Css::EntryWriter::IMPORTS.each_key do |kind|
-                targets.each do |target|
+              entry_kinds(theme).each do |kind|
+                kind_targets(kind, targets).each do |target|
                   pieces = bundle_pieces(kind, target, theme)
                   if target == :kindle
                     result = Css::LiteralResolver.resolve(pieces, scope: kindle_scope(kind, theme, config))
@@ -217,19 +221,31 @@ module VivlioStarter
           Dir.chdir(dir) { Css::EntryWriter.write_theme_tokens!(theme) }
         end
 
-        def bundle_pieces(kind, target, theme)
-          css = Css::EntryWriter.render(kind, target:, theme:, traits: traits_for(theme))
+# 組むページの種類。テーマが対応するレイアウトのものだけ
+def entry_kinds(theme)
+  fixed = Css::EntryWriter::FIXED_KIND
+  kinds = reflowable?(theme) ? Css::EntryWriter::IMPORTS.keys - [fixed] : []
+  fixed?(theme) ? [*kinds, fixed] : kinds
+end
+
+# 固定レイアウトのページは、EPUB だけで判定する（Kindle の固定レイアウトは CSS を持たない）
+def kind_targets(kind, targets) = kind == Css::EntryWriter::FIXED_KIND ? targets - [:kindle] : targets
+
+def bundle_pieces(kind, target, theme)
+  css = Css::EntryWriter.render(kind, target:, theme:, traits: traits_for(theme))
           pieces = Css::Flattener.pieces(Css::EntryWriter.path_for(kind), rebase: ->(path) { path }, css:)
           Css::TargetFilter.apply(pieces, target:, embed_fonts: false)
         end
 
-        # 束を組む本の軸。組方向は、テーマが対応していれば本のもの、対応していなければテーマの対応する
-        # ものにする（縦書きだけの novel を技術書の本で検査しても、縦に組むページとして判定する）
-        def traits_for(theme)
-          traits = Common.traits
-          modes = theme.supports.fetch(:writing_mode)
-          modes.include?(traits.writing_mode) ? traits : traits.with(writing_mode: modes.first)
-        end
+# 束を組む本の軸。組方向とレイアウトは、テーマが対応していれば本のもの、対応していなければテーマの
+# 対応するものにする（縦書きだけの novel を技術書の本で検査しても、縦に組むページとして判定する）
+def traits_for(theme)
+  traits = Common.traits
+  %i[writing_mode layout].reduce(traits) do |current, axis|
+    values = theme.supports.fetch(axis)
+    values.include?(current.public_send(axis)) ? current : current.with(axis => values.first)
+  end
+end
 
         # Kindle の束の変数の表を作る範囲。body のクラスは、ページの種類とテーマのオプションが付けるもの
         def kindle_scope(kind, theme, config)

@@ -62,6 +62,25 @@ module VivlioStarter
           end
         end
 
+        # 縦書きの本は、使う面を丸ごと入れる。部分集合は縦書きの字形の置き換え（GSUB）と縦の送り（vmtx）を
+        # 持たず、句読点が横書きの形で組まれる（picture-book-spec.md §11.7）。使わない面は縦書きでも入れない
+        def test_should_embed_whole_faces_for_a_vertical_book
+          in_package do |root, page|
+            logs = []
+            embedded = Common.stub(:log_info, ->(message) { logs << message }) do
+              Epub::FixedFonts.embed!(root, [page], source: ->(rel) { rel }, vertical: true)
+            end
+
+            assert_equal 4, embedded.size
+            assert(embedded.all? { it.whole == :vertical })
+            maru = embedded.find { it.name == 'ZenMaruGothic-Regular.ttf' }
+            assert_equal File.size(File.join(FONTS, 'Zen_Maru_Gothic', 'ZenMaruGothic-Regular.ttf')), maru.bytes
+            tables = TTFunk::File.open(File.join(root, 'fonts', maru.name)).directory.tables.keys
+            assert_empty %w[GSUB vhea vmtx] - tables, '縦書きの字形と縦の送りの表が残る'
+            assert(logs.any? { it.include?('ZenMaruGothic-Regular.ttf（縦書きの字形を保つため丸ごと') })
+          end
+        end
+
         def test_should_drop_the_unused_faces_and_point_the_used_ones_to_the_package_fonts
           in_package do |root, page|
             Common.stub(:log_info, nil) { Epub::FixedFonts.embed!(root, [page], source: ->(rel) { rel }) }

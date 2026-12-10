@@ -253,7 +253,8 @@ shiroku_standard:
 # =============================================================
 # 固定レイアウトの本が読むのは、紙の寸法と基準の字の大きさだけ（余白と行送りは読まない）。
 # 絵本の既定の判型は、上の b5_standard（B5 の縦）。ここには横長と正方形を置く。
-# 基準の字の大きさは仮の値で、絵本のテーマ（picture-book）と一緒に決める。
+# 基準の字の大きさは、テーマ picture-book が文字の箱をその 2 倍で組む値（B5 縦と B5 横・正方形は 21pt、
+# A4 横は 24pt。picture-book-spec.md §11.7）。
 # 余白と行送りは、リフローの本でこの判型を選んだときのための値。
 
 # -------------------------------------------------------------
@@ -263,7 +264,7 @@ b5l_standard:
   size: B5L
 
   # タイポグラフィ設定
-  base_font_size: 10.5pt       # 基準文字サイズ（仮の値）
+  base_font_size: 10.5pt       # 基準文字サイズ
   base_line_height: 1.7        # 行送り倍率
   letter_spacing: 0em          # 字間調整
 
@@ -280,7 +281,7 @@ a4l_standard:
   size: A4L
 
   # タイポグラフィ設定
-  base_font_size: 10.5pt       # 基準文字サイズ（仮の値）
+  base_font_size: 12pt         # 基準文字サイズ
   base_line_height: 1.5        # 行送り倍率
   letter_spacing: 0em          # 字間調整
 
@@ -297,7 +298,7 @@ sq210_standard:
   size: SQ210
 
   # タイポグラフィ設定
-  base_font_size: 10.5pt       # 基準文字サイズ（仮の値）
+  base_font_size: 10.5pt       # 基準文字サイズ
   base_line_height: 1.6        # 行送り倍率
   letter_spacing: 0em          # 字間調整
 
