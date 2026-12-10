@@ -258,7 +258,7 @@ module VivlioStarter
           out, = capture_io { assert_equal 1, ThemeCommands.add('bunko', root:) }
 
           assert_includes out, 'テーマ bunko が見つかりません'
-          assert_includes out, '同梱のテーマ: novel・standard'
+          assert_includes out, '同梱のテーマ: novel・picture-book・standard'
           assert_includes out, 'npm のパッケージ名（@vivliostyle/theme-bunko）'
         end
       end
