@@ -1,7 +1,7 @@
 # 絵本（固定レイアウトの経路・原稿の形・テーマ `picture-book`・雛形）
 
 > 作成日: 2026-11-17
-> ステータス: **実装中**（段階 S9。S9-1〜S9-6 完了・了承。S9-7 は 2026-12-10 に完了・了承待ち（KDP のプレビューを除く）。S9-0 と S9-7 の KDP の確かめは、vivlio-starter-kdp スキルを作ってから。実装記録は §11）
+> ステータス: **実装中**（段階 S9。S9-1〜S9-6 完了・了承。S9-7 は 2026-12-10 に完了・了承（KDP のプレビューを除く）。S9-0 と S9-7 の KDP の確かめは、vivlio-starter-kdp スキルを作ってから。実装記録は §11）
 > 対象: 絵本を固定レイアウトで `pdf`・`print_pdf`・`epub`・`kindle` の四つに組むための、原稿の形・契約 HTML・寸法と見開き・出力先・段の表・既定のテーマ `picture-book`・雛形 `scaffolds/picture_book/`
 > 出自: `v2-s9-picture-book-consultation.md` §4（2026-11-17・Fable）。確かめの点（§0 の末尾）は同日にユーザーが「勧めのとおり」と答えた。段階の順と判断の線は `v2-plan-review-consultation.md` §4
 > 組になる仕様書: `v2-architecture-spec.md`（§3.5 の固定レイアウトの経路・§4 の出力先）・`theme-contract-spec.md`（§2.7 の固定レイアウトの契約 HTML）・`video-spec.md`（動画。S10）・`v2-migration-plan.md`（段階の順・基準・判断の線）
@@ -585,6 +585,8 @@ S9-7 の完了のコミットで、基準を r6 に上げ、`P1`（`scaffolds/pi
 - 雛形への複製（`ruby scripts/copy_to_scaffold.rb`。`themes/picture-book/`・`stylesheets/base/fixed-vertical.css`・`config/page_presets.yml`）は、まだ行っていない。
 
 ### 11.8 S9-7 雛形と完了の確かめ（2026-12-10）
+
+**2026-12-10 ユーザー了承。** 下の「作ったもの」（雛形の作品と絵・表紙・絵本の既定 `book.cover: master`・ほかのコマンドの扱い・文字の箱の `keep-all`）、「仕様と違えたこと」の 1、「決めたこと」の 1〜4、二度組みで見つけた不具合の直し。本書 14 章の「番号の無い」は、表記の揺れを後で決めるまで `<!-- no-lint -->` で抑える（ユーザー判断）。
 
 #### 作ったもの
 
