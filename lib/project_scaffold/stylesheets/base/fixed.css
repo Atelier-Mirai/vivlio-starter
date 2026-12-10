@@ -1,0 +1,162 @@
+/* =========================================================================
+   固定レイアウト（絵本）のページ
+   -------------------------------------------------------------------------
+   1 ページ 1 枚の契約 HTML（theme-contract-spec.md §2.7）の、位置と寸法だけを書く。
+   見た目（文字の箱の書体・字の大きさ・色・地）はテーマ picture-book が書く（picture-book-spec.md §7）。
+   固定レイアウトの本の入口（entry-fixed-page.css）にだけ入り、base/page.css（余白・柱・ノンブル）の
+   代わりになる。
+
+   位置の決め方:
+     - 箱の既定は、ページの下に幅いっぱい。名前のクラス（.top・.center・.bottom・.left・.right）で
+       置き場を変える。割合（--vs-x・--vs-y・--vs-w）を書いた箱は、割合が名前に勝つ
+       （[style*="--vs-…"] の規則を後に置き、同じ詳細度で勝たせる）
+     - 名前と割合のどちらでも書けるよう、vs が HTML をそろえる（見開きの .left・.right は
+       ページを選ぶのに使って外し、y= を書いた箱からは縦の名前を外す。FixedPages::Renderer）
+     - 動画（figure.vs-video。S10）にも同じ位置の規則を当てる
+
+   塗り足し（入稿用 PDF。picture-book-spec.md §5.3）:
+     - 入稿用の組みでだけ、vs が Vivliostyle に :root { --vs-bleed: 3mm } を渡す（PrintPdfCommandRunner）。
+       絵の枠をその幅だけ外へ広げ、body の切り取りもその幅だけ緩める（overflow-clip-margin）。
+       絵は object-fit: cover で枠に合わせて少し大きく刷られ、文字の箱は body（仕上がりの大きさ）の
+       割合のままなので動かない。閲覧用と EPUB では 0 なので、今の組みと同じ
+     - overflow: clip を読まない読み手は、前の overflow: hidden を使う
+========================================================================== */
+
+@charset "utf-8";
+
+/* 判型は book.yml の page.use から book-settings.css が @page { size } に書く。余白は持たない */
+@page {
+  margin: 0;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+}
+
+body.vs-fixed {
+  position: relative;
+  overflow: hidden;
+  overflow: clip;
+  overflow-clip-margin: var(--vs-bleed, 0mm);
+  box-sizing: border-box;
+  width: var(--page-width);
+  height: var(--page-height);
+  font-family: var(--book-font-body);
+  font-size: var(--book-font-size);
+  line-height: var(--book-line-height);
+}
+
+/* --- 絵 ------------------------------------------------------------------- */
+
+/* ページいっぱいに敷く。既定はページを覆うように切り、vs-fit-contain は切らずに収める。
+   見開きは、絵の枠（vs-page-art）を 2 ページぶんの幅にして、左のページは左半分、右のページは
+   右半分だけを見せる（はみ出しは枠と body の overflow: hidden で切る）。幅と位置の割合を枠に書くので、
+   絵は枠いっぱいに広げるだけでよく、img の幅の上限（base/elements.css の max-inline-size: 100%）にも
+   かからない */
+.vs-page-art {
+  position: absolute;
+  top: calc(-1 * var(--vs-bleed, 0mm));
+  right: calc(-1 * var(--vs-bleed, 0mm));
+  bottom: calc(-1 * var(--vs-bleed, 0mm));
+  left: calc(-1 * var(--vs-bleed, 0mm));
+  overflow: hidden;
+}
+
+body.vs-page-spread-left .vs-page-art {
+  right: calc(-100% - var(--vs-bleed, 0mm));
+}
+
+body.vs-page-spread-right .vs-page-art {
+  left: calc(-100% - var(--vs-bleed, 0mm));
+}
+
+.vs-page-image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.vs-fit-contain .vs-page-image {
+  object-fit: contain;
+}
+
+/* --- 文字の箱 ------------------------------------------------------------- */
+
+.vs-text,
+figure.vs-video {
+  position: absolute;
+  box-sizing: border-box;
+  margin: 0;
+  top: auto;
+  bottom: 6%;
+  left: 8%;
+  width: 84%;
+}
+
+.vs-text p {
+  margin: 0;
+}
+
+/* 縦の名前 */
+.vs-text.top,
+figure.vs-video.top {
+  top: 6%;
+  bottom: auto;
+}
+
+.vs-text.center,
+figure.vs-video.center {
+  top: 50%;
+  bottom: auto;
+  transform: translateY(-50%);
+}
+
+.vs-text.bottom,
+figure.vs-video.bottom {
+  top: auto;
+  bottom: 6%;
+}
+
+/* 横の名前（見開きでない 1 枚のページで、左右の半分に置く） */
+.vs-text.left,
+figure.vs-video.left {
+  left: 6%;
+  width: 42%;
+}
+
+.vs-text.right,
+figure.vs-video.right {
+  left: 52%;
+  width: 42%;
+}
+
+/* 割合。名前の規則の後に置き、同じ詳細度で勝たせる */
+.vs-text[style*="--vs-x"],
+figure.vs-video[style*="--vs-x"] {
+  left: var(--vs-x);
+}
+
+.vs-text[style*="--vs-y"],
+figure.vs-video[style*="--vs-y"] {
+  top: var(--vs-y);
+  bottom: auto;
+  transform: none;
+}
+
+.vs-text[style*="--vs-w"],
+figure.vs-video[style*="--vs-w"] {
+  width: var(--vs-w);
+}
+
+/* --- 奥付 ----------------------------------------------------------------- */
+
+/* 中身は book.yml から作る今の奥付と同じ。ページの下に寄せて組む（見た目はテーマが書く） */
+.vs-colophon {
+  position: absolute;
+  left: 12%;
+  right: 12%;
+  bottom: 10%;
+}

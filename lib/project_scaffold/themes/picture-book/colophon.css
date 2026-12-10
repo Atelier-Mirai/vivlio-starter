@@ -1,0 +1,87 @@
+@charset "utf-8";
+
+/* =====================================================================
+   picture-book テーマ: 奥付（theme 層）
+   ---------------------------------------------------------------------
+   中身は book.yml から作る、リフローの本と同じ奥付（書名・副題・発行日・著者などの一覧・権利の表記）。
+   置き場（ページの下に寄せる）は vs の base/fixed.css が決め、ここは組み方だけを書く。
+   副題の前後の飾りは book.subtitle_style（wave・bar・none）で選ぶ（pages/colophon.css と同じ変数）。
+   字の大きさは判型の基準の字の大きさ（--book-font-size）に対する em で書く。
+   ===================================================================== */
+
+body.vs-page-colophon .vs-colophon {
+  font-size: var(--book-font-size);
+  line-height: 1.6;
+  color: #333;
+}
+
+body.vs-page-colophon .book-title {
+  margin: 0;
+  font-family: var(--book-font-heading);
+  font-size: 1.5em;
+  font-weight: 700;
+}
+
+/* 副題。下に線を引き、書名と発行日の間を分ける */
+body.vs-page-colophon .subtitle {
+  margin: 0.2em 0 0;
+  padding-block-end: 0.4em;
+  font-size: 1.1em;
+  border-block-end: 1px solid currentcolor;
+  --subtitle-prefix: "";
+  --subtitle-suffix: "";
+}
+
+body.vs-page-colophon .subtitle::before {
+  content: var(--subtitle-prefix);
+}
+
+body.vs-page-colophon .subtitle::after {
+  content: var(--subtitle-suffix);
+}
+
+body.vs-page-colophon .subtitle--wave {
+  --subtitle-prefix: "～";
+  --subtitle-suffix: "～";
+}
+
+body.vs-page-colophon .subtitle--bar {
+  --subtitle-prefix: "ー";
+  --subtitle-suffix: "ー";
+}
+
+body.vs-page-colophon .publication-info {
+  margin: 0.6em 0 1em;
+}
+
+/* 著者・発行者などの一覧。見出しの列を 4 字に両端そろえ */
+body.vs-page-colophon .info-list {
+  display: grid;
+  grid-template-columns: 4em 1fr;
+  gap: 0.2em 1em;
+  margin: 0;
+  padding-block-end: 0.6em;
+  border-block-end: 1px solid currentcolor;
+}
+
+body.vs-page-colophon .info-list dt {
+  grid-column: 1;
+  font-weight: 700;
+  text-align: justify;
+  text-align-last: justify;
+}
+
+body.vs-page-colophon .info-list dd {
+  grid-column: 2;
+  margin: 0;
+}
+
+body.vs-page-colophon .copyright,
+body.vs-page-colophon .powered-by {
+  margin: 0.4em 0 0;
+  font-size: 0.85em;
+}
+
+body.vs-page-colophon .powered-by {
+  text-align: right;
+}

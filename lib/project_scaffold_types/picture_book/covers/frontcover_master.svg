@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 595 840" width="595" height="840">
+  <!--
+    絵本の雛形の表紙（scripts/make_picture_book_art.rb が作る）。
+    書名・副題・著者名は {{title}}・{{subtitle}}・{{author}} の所に、vs が config/book.yml の値を入れます。
+    自分の絵に替えるときは、covers/frontcover_master.png を置いてください（この SVG より先に使われます）。
+  -->
+  <g transform="scale(3.269230769230769)"><rect x="0" y="0" width="182" height="257" rx="0" fill="#bfe6ff"/><circle cx="26" cy="95" r="7.2" fill="#ffffff"/><circle cx="35" cy="91.4" r="9" fill="#ffffff"/><circle cx="44" cy="95" r="7.2" fill="#ffffff"/><circle cx="143" cy="110" r="5.6000000000000005" fill="#ffffff"/><circle cx="150" cy="107.2" r="7" fill="#ffffff"/><circle cx="157" cy="110" r="5.6000000000000005" fill="#ffffff"/><rect x="0" y="190" width="182" height="67" rx="0" fill="#8fd18b"/><path d="M 25 205 v 8" fill="none" stroke="#4c956c" stroke-width="1.2" stroke-linecap="round"/><circle cx="25" cy="205" r="2.6" fill="#ff8fab"/><circle cx="25" cy="205" r="1.1" fill="#fff3b0"/><path d="M 160 210 v 8" fill="none" stroke="#4c956c" stroke-width="1.2" stroke-linecap="round"/><circle cx="160" cy="210" r="2.6" fill="#ffd166"/><circle cx="160" cy="210" r="1.1" fill="#fff3b0"/><polygon points="48,147.0 28.0,187.0 68.0,187.0" fill="#9b5de5"/><circle cx="39.9" cy="179.2" r="1.98" fill="#ffb3b3"/><circle cx="56.1" cy="179.2" r="1.98" fill="#ffb3b3"/><circle cx="42.0" cy="175.6" r="1.7999999999999998" fill="#222"/><circle cx="54.0" cy="175.6" r="1.7999999999999998" fill="#222"/><path d="M 44.0 179.6 Q 48 184.0 52.0 179.6" fill="none" stroke="#222" stroke-width="1.0" stroke-linecap="round"/><circle cx="91" cy="172" r="22.0" fill="#e85d5d"/><circle cx="78.526" cy="173.848" r="3.0492" fill="#ffb3b3"/><circle cx="103.474" cy="173.848" r="3.0492" fill="#ffb3b3"/><circle cx="81.76" cy="168.304" r="2.772" fill="#222"/><circle cx="100.24" cy="168.304" r="2.772" fill="#222"/><path d="M 84.84 174.464 Q 91 181.24 97.16 174.464" fill="none" stroke="#222" stroke-width="1.54" stroke-linecap="round"/><rect x="120.0" y="160.0" width="32" height="32" rx="2.56" fill="#3a86ff"/><circle cx="126.928" cy="177.344" r="2.2176" fill="#ffb3b3"/><circle cx="145.072" cy="177.344" r="2.2176" fill="#ffb3b3"/><circle cx="129.28" cy="173.312" r="2.016" fill="#222"/><circle cx="142.72" cy="173.312" r="2.016" fill="#222"/><path d="M 131.52 177.792 Q 136 182.72 140.48 177.792" fill="none" stroke="#222" stroke-width="1.1199999999999999" stroke-linecap="round"/></g>
+  <g data-vs-anchor="middle">
+    <text transform="translate(297 150) scale({{title-scale}}) scale(1.15)" text-anchor="middle" font-family="'Hiragino Maru Gothic ProN', 'Zen Maru Gothic', 'BIZ UDPGothic', 'Yu Gothic', sans-serif"
+          font-size="38" font-weight="700" fill="#1d3557" letter-spacing="2">{{title}}</text>
+    <text transform="translate(297 205) scale({{subtitle-scale}})" text-anchor="middle" font-family="'Hiragino Maru Gothic ProN', 'Zen Maru Gothic', 'BIZ UDPGothic', 'Yu Gothic', sans-serif"
+          font-size="24" fill="#457b9d" letter-spacing="4">{{subtitle}}</text>
+    <text x="297" y="790" text-anchor="middle" font-family="'Hiragino Maru Gothic ProN', 'Zen Maru Gothic', 'BIZ UDPGothic', 'Yu Gothic', sans-serif" font-size="22" fill="#1d3557"
+          letter-spacing="4">{{author}}</text>
+  </g>
+</svg>

@@ -1,0 +1,34 @@
+@charset "utf-8";
+
+/* =====================================================================
+   picture-book テーマ: 文字の箱（theme 層）
+   ---------------------------------------------------------------------
+   位置と寸法（どこに・どの幅で置くか）と、縦書きの組方向は vs が base/fixed.css・
+   base/fixed-vertical.css で決める。ここは見た目だけを書く（picture-book-spec.md §7）。
+   字の大きさ・色・地は tokens: の --book-text-box-*（custom.css で変えられる）。
+   余白と角の丸みは em で書き、縦書きでも同じ見た目になるよう上下左右を同じ値にする。
+   ===================================================================== */
+
+body.vs-fixed .vs-text {
+  padding: 0.5em 0.75em;
+  font-size: var(--book-text-box-size);
+  line-height: 1.6;
+  color: var(--book-text-box-color);
+  background: var(--book-text-box-bg);
+  border-radius: 0.5em;
+  /* 絵本の文は分かち書き（語の間に空白）なので、空白と約物の所でだけ折り返し、語の途中で切らない。
+     空白の無い長い文は、箱からあふれる前にどこでも折り返す */
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+/* 段落の間は半行あける */
+body.vs-fixed .vs-text p + p {
+  margin-block-start: 0.5em;
+}
+
+/* 文字だけのページは、白い紙に字だけを置く（板を敷かない） */
+body.vs-page-text .vs-text {
+  padding: 0;
+  background: none;
+}

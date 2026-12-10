@@ -1,0 +1,21 @@
+name: picture-book
+title: 絵本
+version: 2.0.0
+contract: 1
+license: MIT
+
+supports:
+  writing_mode: [horizontal, vertical]
+  layout: [fixed]
+  targets: [pdf, print_pdf, epub, kindle]
+
+features: []           # 扉絵・節絵は使わない（絵はページそのもの）
+
+tokens:                # 文字の箱の見た目（picture-book-spec.md §7）。位置と寸法は vs の base/fixed.css
+  text-box-size: calc(var(--book-font-size) * 2)   # 字の大きさ。判型の基準の字の大きさの 2 倍
+  text-box-color: "#222"                          # 字の色
+  text-box-bg: "rgb(255 255 255 / 0.85)"          # 箱の地（絵の上で字を読めるようにする白い板）
+
+styles:
+  - text.css           # 文字の箱と、文字だけのページ
+  - colophon.css       # 奥付

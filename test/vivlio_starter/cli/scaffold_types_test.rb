@@ -39,7 +39,7 @@ module VivlioStarter
       end
 
       def test_should_offer_techbook_and_the_types_with_an_overlay
-        assert_equal %i[techbook novel], ScaffoldTypes.available(scaffold_source: SOURCE)
+        assert_equal %i[techbook novel picture_book], ScaffoldTypes.available(scaffold_source: SOURCE)
       end
 
       def test_should_choose_the_book_yml_of_the_book_type
@@ -49,7 +49,7 @@ module VivlioStarter
         in_book('book' => { 'type' => 'novel' }) { assert_equal novel, ScaffoldTypes.book_yml(scaffold_source: SOURCE) }
         in_book('book' => { 'main_title' => '題' }) { assert_equal base, ScaffoldTypes.book_yml(scaffold_source: SOURCE) }
         assert_equal novel, ScaffoldTypes.book_yml(scaffold_source: SOURCE, type: :novel)
-        assert_equal base, ScaffoldTypes.book_yml(scaffold_source: SOURCE, type: :picture_book), '雛形の無い種類は共通の雛形'
+        assert_equal base, ScaffoldTypes.book_yml(scaffold_source: SOURCE, type: :techbook), '技術書は共通の雛形'
       end
 
       def test_should_overlay_the_novel_files_on_the_common_scaffold
@@ -62,6 +62,17 @@ module VivlioStarter
         assert_equal File.join(File.dirname(SOURCE), ScaffoldTypes::TYPES_DIR, 'novel', 'config', 'book.yml'),
                      files['config/book.yml'], '差分が共通の雛形を上書きする'
         assert files.key?('config/page_presets.yml'), '差分に無いファイルは共通の雛形から'
+      end
+
+      # 絵本の雛形は、書名の入る表紙の SVG と判型の下敷きを持ち、テーマは picture-book だけを写す（picture-book-spec.md §8）
+      def test_should_overlay_the_picture_book_files_on_the_common_scaffold
+        files = ScaffoldTypes.files(:picture_book, scaffold_source: SOURCE)
+
+        assert files.key?('contents/10-hiru.md')
+        assert files.key?('covers/frontcover_master.svg')
+        assert files.key?('covers/templates/frontcover_sq210.png')
+        assert files.key?('templates/page.md')
+        assert_equal ['picture-book'], files.each_key.filter_map { it.split('/')[1] if it.start_with?('themes/') }.uniq
       end
 
       # 小説の本の vs upgrade は、技術書の雛形の book.yml のキー（index_glossary など）を足さない
