@@ -1,7 +1,7 @@
 # 絵本（固定レイアウトの経路・原稿の形・テーマ `picture-book`・雛形）
 
 > 作成日: 2026-11-17
-> ステータス: **実装中**（段階 S9。S9-1〜S9-6 完了・了承・S9-0 は KDP の結果待ち。実装記録は §11）
+> ステータス: **実装中**（段階 S9。S9-1〜S9-6 完了・了承。S9-7 は 2026-12-10 に完了・了承待ち（KDP のプレビューを除く）。S9-0 と S9-7 の KDP の確かめは、vivlio-starter-kdp スキルを作ってから。実装記録は §11）
 > 対象: 絵本を固定レイアウトで `pdf`・`print_pdf`・`epub`・`kindle` の四つに組むための、原稿の形・契約 HTML・寸法と見開き・出力先・段の表・既定のテーマ `picture-book`・雛形 `scaffolds/picture_book/`
 > 出自: `v2-s9-picture-book-consultation.md` §4（2026-11-17・Fable）。確かめの点（§0 の末尾）は同日にユーザーが「勧めのとおり」と答えた。段階の順と判断の線は `v2-plan-review-consultation.md` §4
 > 組になる仕様書: `v2-architecture-spec.md`（§3.5 の固定レイアウトの経路・§4 の出力先）・`theme-contract-spec.md`（§2.7 の固定レイアウトの契約 HTML）・`video-spec.md`（動画。S10）・`v2-migration-plan.md`（段階の順・基準・判断の線）
@@ -583,3 +583,55 @@ S9-7 の完了のコミットで、基準を r6 に上げ、`P1`（`scaffolds/pi
 - **本書と小説を r5.1 と比べた**（`Css::EntryWriter` と `TraitCombinationCheck` に手を入れたので、§9.2 の決まり 2。台本は `check/s9-6/build_compare.sh`）。B1 は `@today` の出力（12/6 と 12/10）だけが違う（PDF p88 の 253 画素・EPUB と Kindle 用 EPUB の `22-extensions.xhtml` の 2 行・Kindle の中間生成物は日付の行の箱の幅 4 か所。S9-5 の B1 とも、この 4 か所だけ）。N1 は S9-3 で了承を得た表紙の 2 ページだけが r5.1 と違い、S9-5 の N1 の PDF とは 32 ページとも画素の差 0。EPUB と Kindle 用 EPUB の差 0、Kindle の中間生成物の差 0。EPUBCheck は 4 つとも 0。
 - テスト: `book_profile_test.rb`・`fixed_fonts_test.rb`・`renderer_test.rb`・`entry_writer_test.rb`・`theme_commands_test.rb`・`trait_combination_check_test.rb`（各 ＋1 件。最後のものは、同梱のテーマが増えた一覧の期待値を直し、字下げの崩れた 1 件を直した）。`rake test` は 5,018 件・失敗 0・スキップ 1。`bundle exec rubocop` は指摘 0。
 - 雛形への複製（`ruby scripts/copy_to_scaffold.rb`。`themes/picture-book/`・`stylesheets/base/fixed-vertical.css`・`config/page_presets.yml`）は、まだ行っていない。
+
+### 11.8 S9-7 雛形と完了の確かめ（2026-12-10）
+
+#### 作ったもの
+
+- **雛形 `scaffolds/picture_book/`**（12 ページの「まるくんの さんぽ」。`b9bdda38`）: 絵と文字のページ・見開き 2 組（2・3 ページと 6・7 ページ）・`fit=contain` の絵・文字だけのページ・ルビ（`{散歩|さんぽ}`・`{森|もり}`）・強調・名前の位置と割合の位置の箱・`title=` の付いたページ 2 つ（「あさ」「よる」）・`@page colophon`。原稿は場面ごとに 2 ファイル（`10-hiru.md` 5 ページ・`20-yoru.md` 7 ページ）で、絵は `vs create` が作るのと同じファイルごとの画像のディレクトリ（`images/10-hiru/`・`images/20-yoru/`）に置いた。`book.yml` は絵本で意味のあるキーだけ（書誌・表紙・テーマ・判型と組方向・書体・出力・振り仮名・校正）。権利ページを作らないので `legal:` は載せず、奥付の書名の書体として `typography.heading` を載せた。
+- **絵の台本 `scripts/make_picture_book_art.rb`**: 丸・三角・四角の登場人物（まるくん・さんかくさん・しかくくん）を SVG で描き、`rsvg-convert` で B5 の 350dpi の PNG にする（1 ページ 2508 × 3541px・見開きは 2 倍の幅）。8 枚で 0.8 MB。平らな色の絵なので、JPEG より小さく、輪郭も滲まない。
+- **表紙**: `covers/frontcover_master.svg`・`backcover_master.svg`（同じ台本が書く）。書名・副題・著者名は `{{title}}`・`{{subtitle}}`・`{{author}}` で、vs が `book.yml` の値を入れる。`vs new` で付けた書名が、そのまま表紙に載る。座標は同梱の表紙と同じ幅 595 で書き、書名の縮小率 `{{title-scale}}` がそのまま使える。著者が `frontcover_master.png` を置けば、そちらが先に使われる（`covers/_README.md` の順）。
+- **本の種類の既定**: 絵本の `book.cover` を `master` にした（§5.4「絵本の表紙は絵」。雛形の `book.yml` の値は種類の既定値と同じでなければならない＝`book_profile_test.rb` の (2)）。絵を置いていない絵本は、今の `master` と同じく、下敷きの場所と `light` への切り替えを示して止まる。
+- **`copy_to_scaffold.rb`**: 絵本の判型の表紙の下敷き（B5 横・A4 横・正方形）を絵本の雛形へ分ける。`vs new --type` のヘルプに「picture_book: 絵本」。
+- **ほかのコマンド（§6）**:
+  - `vs lint`: 固定レイアウトの本では、`@page`・`@spread` の行を校正の対象から外す（`NotationGuard::PAGE_DIRECTIVE`。解析では空行・`--fix` では行ごと退避）。`@page colophon` の `colophon` がスペルチェックに掛かっていた。文字の箱の行（`:::{.text …}`）は、囲みの行としてもう外れていた。分かち書きの空白は、絵本の既定の規則の組 `minimal` が `preset-ja-spacing` を切るので指摘されない。
+  - `vs metrics`: 同じ行を記法として数える。材料の本で、絵のパスと属性が本文に入り、英字が 42% になっていた（直した後は本文 83 字・英字 0%）。
+  - `vs create`: 固定レイアウトの本では、番号に依らず `CHAPTERS:` に入れ（`00`・`9x` を `PREFACE:`・`APPENDICES:` に入れると、次の `vs build` が `FixedLayoutCatalogCheck` の 🔴 で止まっていた）、ページの見本 `templates/page.md` を使う。
+  - `vs rename`: 画像のディレクトリを移すときに、区切りの行の `image=` の `images/<旧>/`（と `<旧>/`）を書き換える（`ChapterRename#follow_page_images`）。絵本の `image=` は書いたパスで引くので、ディレクトリだけが移って絵が見つからなくなっていた。
+  - `vs preflight` と単章のビルドは S9-2・S9-3 で済んでいた。`vs furigana` は `@` で始まる行をもともと書き換えない。
+- **テーマ `picture-book` の文字の箱**: `word-break: keep-all` と `overflow-wrap: anywhere`。分かち書きの文が語の途中（「いきま／す。」）で折り返されていた。空白と約物の所でだけ折り返し、空白の無い長い文は、あふれる前にどこでも折り返す。
+
+#### 仕様と違えたこと
+
+1. **`vs metrics` の表示は、ほかの種類と同じ節のまま**（§6 は「字数と漢字の水準だけを示す」）。分量の判定（`metrics.use: none`）は外れているが、文構造・語彙・読みやすさの節も出る。絵本だけ節を減らす作りは表示の側の分岐が要り、2.0 の後のページごとの字数（`PLANNED.md`）と一緒に考える方が筋がよい。
+
+#### 仕様に無かったので決めたこと
+
+1. **区切りの行を外すのは固定レイアウトの本だけ。** リフローの本の行頭の `@page` は、CSS の説明の地の文でありうる。綴りはビルドの読み取り（`Manuscript::DIRECTIVE`）を使い、`alt=` の文も校正しない（§6 のとおり行ごと外す）。
+2. **ページの見本は共通の雛形の `templates/page.md`**（絵本の雛形で `templates/chapter.md` を差し替えない）。`vs upgrade` は `templates/` を種類に依らず共通の雛形と突き合わせるので、差し替えると技術書の見本に戻されるか、競合として尋ねられる。中身は `@page title="{{TITLE}}"` と、絵の敷き方を一文で示す段落。
+3. **雛形の絵は PNG**（JPEG にしない）。350dpi のままで 8 枚 0.8 MB。
+4. **雛形のスペルチェックのユーザー辞書は空**（共通の雛形の辞書は本書の語を持つ）。
+
+#### 確かめた結果
+
+**§9.3 の機械で見るもの**（雛形を `scripts/build_copy.rb` で写して組んだ。基準 r6 の P1 も同じ結果）:
+
+1. 四つの出力先とも終了コード 0。🔴・🟡・💡 とも 0。`vs lint`・`vs preflight` も指摘 0。
+2. 閲覧用 PDF は 515.9 × 728.5pt（B5）で 14 ページ（原稿の 12 ページ＋表紙・裏表紙）。
+3. 入稿用 PDF は 12 ページで、TrimBox が B5、BleedBox が四方に 3mm 広い（606.6 × 819.2pt）。絵を敷いたページは、四辺の端の画素がどれも白でない。白い端は、`fit=contain` の 8 ページの上下・文字だけの 9 ページ・奥付の 12 ページだけ（どれも絵の無い所）。
+4. 文字の箱の位置: `x=10%` の箱の左端は 51.59pt（原稿の値との差 0.001pt）、`y=72%` の箱の上端は 524.45pt（同 0.07pt）、名前の位置 `.left .top` は 8%・6% の所。どれも 1mm 以内。
+5. Type 3 の書体は 0（表紙は同梱の丸ゴシックを埋め込む）。
+6. 契約 HTML は 12 ページで、`HtmlContract` の検査が通り、分類できないページは 0。`body` は `vs-fixed`・ページの種類・`vs-epub` のクラスを持つ。
+7. EPUBCheck は 2 つの EPUB とも致命・エラー・警告 0。OPF は `rendition:layout` が `pre-paginated`・`rendition:orientation` が `landscape`・`rendition:spread` が `auto`、`page-progression-direction` が `ltr`、`page-spread-*` は左 6・右 6 で見開き（2・3 ページと 6・7 ページ）の左右が合う。
+8. Kindle Previewer 4.0.6 は Kindle 用の EPUB を変換して Success・エラー 0・品質の問題 0（Enhanced Typesetting は Not Supported。固定レイアウトとして正しい）。
+9. クリーン EPUB は 298,327 バイト、Kindle 用の EPUB は 439,224 バイト。
+
+**§9.3 の目で見るもの**（画面は基準 r6 の `screens/P1/`）: PDF・Apple Books・Kindle Previewer の 3 つで、表紙・最初のページ（右に 1 枚）・見開きの絵がつながること・絵に重ねた文字とルビ（「散歩」に「さんぽ」・「森」に「もり」）・文字だけのページ・目次（「あさ」「よる」）・奥付・左から右へのめくりを見た。Apple Books では文字の箱が PDF と同じ位置にあり、書体は同梱の Zen Maru Gothic で出る。Kindle Previewer と Apple Books は、表紙を入れて書名を `vs-test S9-7 P1` にした写しで見た（Apple Books の写しは、ユーザーがライブラリから消す）。**KDP のプレビューは未了**（`vivlio-starter-kdp` スキルを作ってから、ユーザーが雛形の Kindle 用の EPUB を上げて見る）。
+
+**全部の比べ**（基準 r6 を組み、r5.1 と比べた。`VERSIONS.md` の r6 の節）: B1〜B5 は、22 章の `@today`（組んだ日）が出る 1 ページと、EPUB・Kindle 用 EPUB の同じ 2 行だけが違う。N1 は S9-3 で了承を得た表紙の 2 ページだけが違い、S9-5 で組んだ N1 とは差 0。B4 は差 0。B1 と P1 は二度組んで、PDF・EPUB・Kindle 用 EPUB・Kindle の中間生成物とも差 0。
+
+**二度組みで見つけた不具合**: 絵本のクリーン EPUB の絵（WebP）の名前に、絵の絶対パスと更新時刻のハッシュを付けていたので、別の場所で組むと、同じ原稿でも絵の名前と OPF・ページの `src` が変わった（P1 の二度組みで 27 件の違い）。名前を絵の中身と大きさのハッシュで決めるよう直した（`Epub::FixedFlow#stage_image`・`fixed_flow_test.rb` に二度組みのテスト）。Kindle 用の EPUB は名前がページの番号なので、もとから変わらない。
+
+**テスト**: `rake test`・`rake test:standard` とも 5,024 件・失敗 0（スキップ 1 件は前からのもの）。`test:layout`・`test:targets`・`test:notation`・`test:package` は緑。`test:manual` は 1 件が赤: 本書の 14 章 77 行の「番号の**無い**原稿」が `vs lint` の規則（「無い → ない」）に掛かる。12/6 に master から取り込んだ文で（改善案 #231・`d7075859`）、master にも同じ文がある。S9 の変更とは関係しない。最初の `rake test`・`test:standard` の赤 1 件は、同梱のテーマに `picture-book` が加わったのに、テストが前の一覧（novel・standard）を期待していたもの（`394e1e47` で直した）。
+
+**gem の大きさ**: `gem build` で 60,473,344 バイト（1.0.1 の 56,281,600 バイトの 1.07 倍。§9.2 の上限は 2 倍）。絵本の雛形の絵（0.8 MB）と、表紙の下敷き（絵本の 3 つの判型）の分が増えた。
