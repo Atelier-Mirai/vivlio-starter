@@ -74,6 +74,7 @@ vs import ../review_project
 | 表紙の PDF | `covers/` の表紙の画像（PDF の 1 ページ目） |
 :::
 
+<!-- no-lint -->
 Vivlio Starter の章の名前は、`01-intro` のように 2 桁の番号で始まります。番号の無い原稿（`intro.re`）には、取り込み元の `catalog.yml` の順に番号を付けます。前書きは `00`、本文は `01`、付録は `90` から順に、後書きは `99` です。原稿・`config/catalog.yml`・画像のフォルダ（`images/intro/` → `images/01-intro/`）の名前がそろって変わり、付けた名前が表示されます。番号の付いた原稿（`01-install.re`）は、そのままの名前で取り込みます。
 
 ### 主な記法の行き先
