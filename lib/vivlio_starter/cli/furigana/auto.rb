@@ -37,10 +37,8 @@ module VivlioStarter
         # @param force [Boolean] 直されたレビューのファイルも作り直すか
         # @param analyzer [Analyzer] MeCab の窓口（テストでは差し替える）
         # @param web_novel [Boolean] 投稿サイトの記法で書く本か（notation.web_novel）
-        # @param katakana [Object] 片仮名だけの語にも振るか（furigana.katakana の値。true・false 以外は 🔴）
         # @return [Integer] 終了コード
-        def run(tokens, level: nil, force: false, analyzer: Analyzer.new, web_novel: Common.web_novel?,
-                katakana: katakana_setting)
+        def run(tokens, level: nil, force: false, analyzer: Analyzer.new, web_novel: Common.web_novel?)
           # --- 設定と道具の確かめ ---
           level ||= Common::CONFIG&.dig(:furigana, :level)
           return report_missing_level if level.to_s.strip.empty?
@@ -49,9 +47,6 @@ module VivlioStarter
           repeat = Common::CONFIG&.dig(:furigana, :repeat).to_s
           return report_unknown_repeat(repeat) unless Plan::REPEATS.include?(repeat)
 
-          return report_unknown_katakana(katakana) unless [true, false, nil].include?(katakana)
-
-          katakana = katakana == true
           return report_missing_mecab unless analyzer.available?
 
           dictionary = Dictionary.load
@@ -59,26 +54,23 @@ module VivlioStarter
 
           # --- 章を読み、書き込む語を決める ---
           paths = chapter_paths(tokens)
-          plan = plan_for(paths, level:, repeat:, katakana:, dictionary:, analyzer:)
+          plan = plan_for(paths, level:, repeat:, dictionary:, analyzer:)
           # 章を指定したときは、apply が同じ章を読み直せるよう、要約値の行に残す
           chapters = tokens.empty? ? nil : paths.map { File.basename(it, '.md') }
 
           # --- レビューのファイルを書く ---
           if plan.words.empty?
-            Common.log_result("振り仮名を振る語はありませんでした（#{settings(level, repeat, katakana)}）", status: :success)
+            Common.log_result("振り仮名を振る語はありませんでした（#{settings(level, repeat)}）", status: :success)
             return 0
           end
 
-          File.write(Review::PATH, Review.render(plan, level:, repeat:, katakana:, web_novel:, chapters:))
-          report_written(plan, settings(level, repeat, katakana))
+          File.write(Review::PATH, Review.render(plan, level:, repeat:, web_novel:, chapters:))
+          report_written(plan, settings(level, repeat))
           0
         rescue DictionaryError => e
           Common.log_error(e.message, detail: ['YAML の書き方を直してから、もう一度 vs furigana:auto を実行してください'])
           1
         end
-
-        # book.yml の furigana.katakana（書かなければ種類の既定値。絵本は true）
-        def katakana_setting = Common::CONFIG&.dig(:furigana, :katakana)
 
         # 対象の章の原稿のパス（目録の順）
         def chapter_paths(tokens)
@@ -87,17 +79,15 @@ module VivlioStarter
 
         # 章の原稿から、書き込む出現と語ごとのまとめを決める（apply も同じ決め方で決め直す）
         # @return [Plan]
-        def plan_for(paths, level:, repeat:, dictionary:, analyzer:, katakana: false)
-          scanner = Scanner.new(Reading.new(target: Target.new(level, katakana:), dictionary:, analyzer:))
+        def plan_for(paths, level:, repeat:, dictionary:, analyzer:)
+          scanner = Scanner.new(Reading.new(target: Target.new(level), dictionary:, analyzer:))
           Plan.new(paths.flat_map { scanner.scan(File.basename(it), File.read(it)) }, repeat:)
         end
 
         # --- 出力 ---
 
-        # 出力の括弧の中に書く設定（基準 grade1・範囲 all・片仮名にも振る）
-        def settings(level, repeat, katakana)
-          "基準 #{level}・範囲 #{repeat}#{'・片仮名にも振る' if katakana}"
-        end
+        # 出力の括弧の中に書く設定（基準 grade1・範囲 all）
+        def settings(level, repeat) = "基準 #{level}・範囲 #{repeat}"
 
         def report_written(plan, settings)
           auto_count = plan.auto_words.sum { it.writes.size }
@@ -124,7 +114,7 @@ module VivlioStarter
             'config/book.yml に、振り仮名を振る漢字を、対象の読者に合わせて書いてください',
             '例: furigana:',
             '      level: grade5   # 小学 5 年生以上で習う漢字に振る',
-            '使える値: grade1〜grade6（小学 N 年生以上で習う漢字に振る。grade1 はすべての漢字） / junior_high（中学以上で習う漢字に振る） / high_school（常用漢字の外の漢字に振る）',
+            '使える値: kindergarten（すべての漢字と片仮名だけの語に振る） / grade1〜grade6（小学 N 年生以上で習う漢字に振る。grade1 はすべての漢字） / junior_high（中学以上で習う漢字に振る） / high_school（常用漢字の外の漢字に振る）',
             '1 回だけ試すなら: vs furigana:auto --level grade5'
           ])
           1
@@ -132,15 +122,8 @@ module VivlioStarter
 
         def report_unknown(level)
           Common.log_error("振り仮名の基準「#{level}」は使えません", detail: [
-            '使える値: grade1〜grade6（小学 N 年生以上で習う漢字に振る。grade1 はすべての漢字） / junior_high（中学以上で習う漢字に振る） / high_school（常用漢字の外の漢字に振る）',
+            '使える値: kindergarten（すべての漢字と片仮名だけの語に振る） / grade1〜grade6（小学 N 年生以上で習う漢字に振る。grade1 はすべての漢字） / junior_high（中学以上で習う漢字に振る） / high_school（常用漢字の外の漢字に振る）',
             '例: vs furigana:auto --level grade5'
-          ])
-          1
-        end
-
-        def report_unknown_katakana(value)
-          Common.log_error("furigana.katakana の値「#{value}」は使えません", detail: [
-            'config/book.yml の furigana.katakana を、true（片仮名だけの語にも振る）か false（振らない）にしてください'
           ])
           1
         end

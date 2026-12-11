@@ -5,7 +5,8 @@
 # ================================================================
 # 責務:
 #   振り仮名の基準の水準（furigana.level）から、振る字と振る語を決める。
-#   furigana.katakana が true なら、片仮名だけの語（ライオン・ケーキ）も振る語にする。
+#   kindergarten（学校に上がる前の読者）は、すべての漢字に加え、片仮名だけの語（ライオン・ケーキ）も振る語にする
+#   （片仮名は小学 1 年生で習う字なので、grade1 からは振らない）。
 #
 # なぜ KanjiLevels をそのまま使うのか:
 #   vs metrics の「ルビ候補」と同じ表で判定すれば、二つのコマンドの字の判定が食い違わない
@@ -21,9 +22,9 @@ module VivlioStarter
     module Furigana
       # 振る字と振る語の判定。
       class Target
-        # 値は、振り仮名を振る漢字の始まり（gradeN は小学 N 年生以上で習う漢字。grade1 はすべての漢字）。
+        # 値は、対象の読者の段階（gradeN は小学 N 年生以上で習う漢字に振る。grade1 はすべての漢字）。
         # 「N 年生までの漢字には振らない」の意味から、2026-12-11 に肯定の形へ変えた（furigana-spec.md §9.4）
-        LEVELS = [*(1..6).map { "grade#{it}" }, 'junior_high', 'high_school'].freeze
+        LEVELS = ['kindergarten', *(1..6).map { "grade#{it}" }, 'junior_high', 'high_school'].freeze
 
         # 常用漢字の外（JIS 第一・第二水準の外を含む）
         NON_JOYO = %i[ippan senmon gaiji].freeze
@@ -41,18 +42,17 @@ module VivlioStarter
         def self.katakana_word?(surface) = surface.match?(KATAKANA_WORD)
 
         # @param level [String] LEVELS のどれか
-        # @param katakana [Boolean] 片仮名だけの語にも振るか（furigana.katakana。絵本の動物の名前など）
-        def initialize(level, katakana: false)
+        def initialize(level)
           raise ArgumentError, "unknown furigana level: #{level}" unless self.class.valid?(level)
 
           @level = level.to_s
-          @katakana = katakana
         end
 
-        def katakana? = @katakana
+        # 片仮名だけの語にも振るか（絵本の動物の名前など）
+        def katakana? = @level == 'kindergarten'
 
         # 片仮名の語として振る語か
-        def katakana_word?(surface) = @katakana && self.class.katakana_word?(surface)
+        def katakana_word?(surface) = katakana? && self.class.katakana_word?(surface)
 
         # 振る字か。漢字でない字は振らない
         def char?(char)
@@ -60,6 +60,7 @@ module VivlioStarter
 
           levels = Metrics::KanjiLevels
           case @level
+          in 'kindergarten' then true
           in /\Agrade\d\z/
             grade = levels.grade_of(char)
             grade.nil? || grade >= @level.delete_prefix('grade').to_i

@@ -38,7 +38,7 @@ module VivlioStarter
 
             ワークフロー:
               1. config/book.yml の furigana.level に、振り仮名を振る漢字を書く（例: grade5 は小学 5 年生以上で習う漢字）
-                 片仮名だけの語（ライオン）にも振るなら furigana.katakana: true（絵本は初めから true）
+                 学校に上がる前の子ども向けの本は kindergarten（すべての漢字と、ライオンのような片仮名だけの語に振る）
               2. vs furigana:auto    → _furigana_review.md を生成
               3. _furigana_review.md を確かめて直す（[f]=振る、[ ]=今回は振らない、[n]=今後も振らない）
               4. vs furigana:apply   → 書き換える行を見て、y で書き込む（元の原稿は .vs-backup/furigana/ へ）
@@ -59,7 +59,7 @@ module VivlioStarter
         self.description = '振り仮名を振る語と読みを調べ、確認用のファイルを書きます（原稿は変えません）'
 
         options do
-          option '--level <value>', '振り仮名の基準をこの回だけ変える（grade1〜grade6・junior_high・high_school。grade1 はすべての漢字）', key: :level
+          option '--level <value>', '振り仮名の基準をこの回だけ変える（kindergarten・grade1〜grade6・junior_high・high_school）', key: :level
           option '--force', '直された _furigana_review.md も作り直す', default: false, key: :force
           option '-h/--help', 'このコマンドの使い方を表示', key: :help
         end

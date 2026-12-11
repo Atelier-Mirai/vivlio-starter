@@ -1,7 +1,7 @@
 # `vs furigana`（半自動の振り仮名）
 
 > 作成日: 2026-11-17（骨格）・2026-12-06（中身。S8c の最初に書き足した）
-> ステータス: **実装済み**（S8c-1〜S8c-4 を 2026-12-06 に実装した（§8.1〜§8.4）。§6 の名前と既定値は 2026-12-06 にユーザーが了承した。片仮名の語に振る `furigana.katakana` を足し、`gradeN` の意味を「N 年生以上で習う漢字に振る」に変えた。`junior`・`non_joyo` を `junior_high`・`high_school` に改名した（2026-12-11。§9））
+> ステータス: **実装済み**（S8c-1〜S8c-4 を 2026-12-06 に実装した（§8.1〜§8.4）。§6 の名前と既定値は 2026-12-06 にユーザーが了承した。片仮名の語にも振る `kindergarten` を足し、`gradeN` の意味を「N 年生以上で習う漢字に振る」に変えた。`junior`・`non_joyo` を `junior_high`・`high_school` に改名した（2026-12-11。§9））
 > 対象: 対象の読者の水準より上の漢字に、振り仮名 `{漢字|よみ}` を半自動で原稿へ書き込むコマンド
 > 出自: `v2-s8-novel-consultation.md` §4.9（2026-11-17・Fable）。中身は `v2-s8b-s8c-consultation.md` §4.2〜§4.6・§4.10（2026-11-17・Fable）から移した。`PLANNED.md` の「`vs furigana`（半自動ルビ付与）」の項
 > 組になる仕様書: `furigana-level-spec.md`（対象の水準の定義。`vs metrics` と共通の L0〜L4）・`novel-vertical-spec.md`（投稿サイトの記法）・`v2-master-merge-spec.md` §5 の 8（用語集のふりがな #175 との関係）・`v2-migration-plan.md`（段階の順。S8c は S8 の完了の後から S11b の前まで）
@@ -13,7 +13,7 @@
 | 項目 | 決定 | 節 |
 | :--- | :--- | :--- |
 | 形 | `vs index:auto` → `index:apply` と同じ 2 段にする。`vs furigana:auto [章]` が候補を調べてレビューのファイルを書き、著者が直して、`vs furigana:apply` が原稿に書き込む。ビルドの段にはしない | §2・§3 |
-| 基準の水準 | `book.yml` のキー `furigana.level`（対象の読者は本の性質で、著者が答えを持つ）。値は `grade1`〜`grade6`（小学 N 年生以上で習う漢字に振る。`grade1` はすべての漢字）・`junior_high`（中学以上で習う漢字に振る）・`high_school`（常用漢字の外の漢字に振る）。どれも「〜に振る」の形で読み、名前は対象の読者の学校の段階を表す（2026-12-11 に `gradeN` の意味を変え、`junior`・`non_joyo` の名前を変えた。§9.4・§9.5）。大人向けの本では使わず、要る語だけ著者が手で振る（§9.5）。対応は `furigana-level-spec.md` §3.1。既定値は置かず、無ければ `vs furigana:auto` が 🔴 で書き方を示す。引数 `--level` で 1 回だけ変えられる | §1.4 |
+| 基準の水準 | `book.yml` のキー `furigana.level`（対象の読者は本の性質で、著者が答えを持つ）。値は `kindergarten`（すべての漢字と、片仮名だけの語に振る。§9）・`grade1`〜`grade6`（小学 N 年生以上で習う漢字に振る。`grade1` はすべての漢字）・`junior_high`（中学以上で習う漢字に振る）・`high_school`（常用漢字の外の漢字に振る）。どれも「〜に振る」の形で読み、名前は対象の読者の学校の段階を表す（2026-12-11 に `gradeN` の意味を変え、`junior`・`non_joyo` の名前を変えた。§9.4・§9.5）。大人向けの本では使わず、要る語だけ著者が手で振る（§9.5）。対応は `furigana-level-spec.md` §3.1。既定値は置かず、無ければ `vs furigana:auto` が 🔴 で書き方を示す。引数 `--level` で 1 回だけ変えられる | §1.4 |
 | 振る範囲 | キー `furigana.repeat`。`chapter`（章ごとの初出だけ）・`all`（全部）。`BookProfile` で `novel` は `chapter`、`picture_book` は `all` にする。ページごとの初出は、原稿の時点ではページが分からないので作らない | §2.2 |
 | 単位 | 語（形態素）。対象の水準の字を 1 つでも含む語の全体に振る。送り仮名は外に出す（`{食|た}べる`）。字ごとに分けない（連濁と熟字訓で誤るため） | §4.3 |
 | 読みの出どころ | 著者の辞書（`config/furigana.yml`。語 → 読み、と「振らない語」）→ 補助辞書（交ぜ書き辞書から起こす `MazegakiDictionary.readings`）→ MeCab、の順 | §4.1 |
@@ -56,9 +56,8 @@ frontmatter・コード（ブロックと行内）・数式・URL・HTML のタ�
 
 | キー | 値 | 既定値 |
 | :--- | :--- | :--- |
-| `furigana.level` | `grade1`〜`grade6`・`junior_high`・`high_school` | 無し（無ければ `auto` が 🔴） |
+| `furigana.level` | `kindergarten`・`grade1`〜`grade6`・`junior_high`・`high_school` | 無し（無ければ `auto` が 🔴） |
 | `furigana.repeat` | `chapter`・`all` | `chapter`（`picture_book` は `all`） |
-| `furigana.katakana` | `true`・`false` | `false`（`picture_book` は `true`）。§9 |
 
 - 技術書・小説・絵本のどの雛形の `book.yml` にも載せる（`level` は空、`repeat` は `chapter`、使い方のコメントつき）。`ConfigKeys` には種類に依らず登録する。
   - Fable の答えは「技術書の雛形には載せない（`v2-architecture-spec.md` §2.6）」だったが、キーの表と技術書の雛形の `book.yml` を 1 対 1 に保つ決まり（`config_keys_test.rb`）と、小説向けの `notation.web_novel` を技術書の雛形にも載せている前例に合わせて、2026-12-06 にユーザーが「載せる」を選んだ。小学生向けの技術書でも使える
@@ -66,6 +65,7 @@ frontmatter・コード（ブロックと行内）・数式・URL・HTML のタ�
 
 | 値 | 振る字 |
 | :--- | :--- |
+| `kindergarten` | すべての漢字と、片仮名だけの語（§9） |
 | `grade1` | すべての漢字 |
 | `gradeN`（2〜6） | 教育漢字のうち学年が N 以上の字と、教育漢字の外の字の全部 |
 | `junior_high` | 教育漢字の外の字の全部（中学で習う字・常用漢字の外） |
@@ -169,7 +169,7 @@ $ vs furigana:auto
         config/book.yml に、振り仮名を振る漢字を、対象の読者に合わせて書いてください
         例: furigana:
               level: grade5   # 小学 5 年生以上で習う漢字に振る
-        使える値: grade1〜grade6（小学 N 年生以上で習う漢字に振る。grade1 はすべての漢字） / junior_high（中学以上で習う漢字に振る） / high_school（常用漢字の外の漢字に振る）
+        使える値: kindergarten（すべての漢字と片仮名だけの語に振る） / grade1〜grade6（小学 N 年生以上で習う漢字に振る。grade1 はすべての漢字） / junior_high（中学以上で習う漢字に振る） / high_school（常用漢字の外の漢字に振る）
         1 回だけ試すなら: vs furigana:auto --level grade5
 ```
 
@@ -320,7 +320,7 @@ skip:                # 振らない語（基準より上の漢字を含んでい
 | # | 項目 | 決めたこと | 変えるときに直す範囲 |
 | :--- | :--- | :--- | :--- |
 | 1 | コマンド | `vs furigana:auto [章] [--level 値] [--force]`・`vs furigana:apply [--dry-run]` | コマンドの登録・ヘルプ・出力の文面 |
-| 2 | キー | `furigana.level`（`grade1`〜`grade6`・`junior_high`・`high_school`）・`furigana.repeat`（`chapter`・`all`） | `ConfigKeys`・雛形・`BookProfile` |
+| 2 | キー | `furigana.level`（`kindergarten`・`grade1`〜`grade6`・`junior_high`・`high_school`）・`furigana.repeat`（`chapter`・`all`） | `ConfigKeys`・雛形・`BookProfile` |
 | 3 | 既定値 | `furigana.level` は無し。`furigana.repeat` は `novel` が `chapter`・`picture_book` が `all` | `BookProfile`・雛形 |
 | 4 | ファイル | `_furigana_review.md`・`_furigana_apply_preview.md`・`config/furigana.yml`（`readings:`・`skip:`）・`.vs-backup/furigana/` | 読み書きの 1 か所ずつ |
 | 5 | レビューの印 | `[f]`・`[ ]`・`[n]` と、右側に書き込む形を載せること・理由のラベル（§2.3。S8c-1 で `固有名詞`・`1 字の語` を足した）・2 節の下書き | レビューのファイルの生成と読み取り |
@@ -458,19 +458,19 @@ skip:                # 振らない語（基準より上の漢字を含んでい
 
 ---
 
-## 9. 片仮名の語（`furigana.katakana`。2026-12-11 追補）
+## 9. 片仮名の語（`level: kindergarten`。2026-12-11 追補）
 
 絵本の動物の紹介（「あれは 何？『ライオン』」）のように、片仮名をまだ読めない読者に向けた本で、片仮名だけの語にも平仮名で振る。2026-12-11 にユーザーが求めた（手で `{ライオン|らいおん}` と書けば今も振れるが、語の数が多いと手間が大きい）。
 
 ### 9.1 決まり
 
-- **キー。** `furigana.katakana: true` で、片仮名だけの語（長音「ー」を含む）も対象の語にする。既定値は `false`、絵本の種類（`picture_book`）の既定値は `true`（`BookProfile`）。技術書・小説・絵本のどの雛形の `book.yml` にも使い方のコメントつきで載せる（§1.4 と同じ決まり）。値が `true`・`false` 以外なら `auto`・`apply` が 🔴。
+- **値。** `level: kindergarten`（学校に上がる前の読者）で、すべての漢字に加え、片仮名だけの語（長音「ー」を含む）も対象の語にする。片仮名は小学 1 年生で習う字なので、`grade1` からは振らない。キーは足さない（§9.6）。絵本の雛形の `book.yml` は、`level` の例を `kindergarten` にした（値は空のまま。§1.4 の「既定値を置かない」決まり）。
 - **対象の語。** MeCab の 1 形態素で、字が全部片仮名のもの（`Target::KATAKANA_WORD`）。「ー」だけの並び、漢字として扱う「ヵ」「ヶ」（「3ヶ月」）、漢字と混ざる語は片仮名の語にしない（漢字の判定に任せる）。MeCab が分けた語は分けたまま振る（「スマートフォン」は `{スマート|すまあと}{フォン|ふぉん}`）。
 - **読み。** 字から作る（`Aligner.katakana_reading`）。平仮名に直し、**長音「ー」は前の音の母音で書く**（ケーキ → けえき・コーヒー → こおひい・キュー → きゅう。2026-12-11 ユーザー決定）。前が「ん」「っ」など母音の無い字なら「ー」のまま。MeCab の読みは使わないので、MeCab が知らない語（「ガオー」）にも振れる。読みが字で決まるので 1 節（ラベル `片仮名`）に載せる。
-- **辞書。** `config/furigana.yml` の `readings:`・`skip:` は、片仮名の語にも MeCab より先に当たる（`ヴァイオリン: ばいおりん`・`skip: [ページ]`）。漢字が無く割り付けられないので、読みは語の全体に当てる（`Dictionary#segments`）。`katakana` が `false` なら、辞書にあっても片仮名の語は挙げない。
-- **要約値の行。** `katakana=true` を `level`・`repeat` の後に書く（片仮名に振ったときだけ）。`apply` はこの行に従い、`book.yml` の値は行が消されたときだけ使う（`auto` と同じ決め方で場所を決め直すため。§3.1）。行に `katakana` の無い古いレビューのファイルは、片仮名に振らずに作ったものとして読む。
-- **端末の出力とレビューのファイル。** 括弧の中に「・片仮名にも振る」を足す（`（基準 grade1・範囲 all・片仮名にも振る）`）。レビューのファイルの冒頭に「- 片仮名: …」の 1 行を足す。`vs furigana` の案内のワークフローの 1 に 1 行足した。
-- `furigana.level` は今までどおり要る（無ければ 🔴）。片仮名だけに振り、漢字には振らない本は、今は考えていない。
+- **辞書。** `config/furigana.yml` の `readings:`・`skip:` は、片仮名の語にも MeCab より先に当たる（`ヴァイオリン: ばいおりん`・`skip: [ページ]`）。漢字が無く割り付けられないので、読みは語の全体に当てる（`Dictionary#segments`）。`kindergarten` でなければ、辞書にあっても片仮名の語は挙げない。
+- **要約値の行。** 足すものは無い（`level=kindergarten` で決まる）。
+- **端末の出力とレビューのファイル。** レビューのファイルの「基準:」の行は「すべての漢字を含む語と、片仮名だけの語に振ります」。その下に「- 片仮名: …」の 1 行（長音の書き方）を足す。`vs furigana` の案内のワークフローの 1 に `kindergarten` の 1 行を足した。
+- 片仮名だけに振り、漢字には振らない本は、今は考えていない。
 
 ### 9.2 作り直したところ
 
@@ -498,3 +498,10 @@ skip:                # 振らない語（基準より上の漢字を含んでい
 - **調べて採らなかった案。** (1) JIS の水準で線を引く値（例: 第二水準以上に振る）。普段の語にも難しい語にも第一・第二水準が混ざる（苺・珈琲・檸檬は第二水準、鰯・蟹は第一水準）ので、読みやすさと合わない。(2) 表外漢字字体表（2000 年・1,022 字）に載る字には振らない値。2010 年の改定後に残る約 890 字は、一般 859 字のうち 477 字・専門 3,360 字のうち 375 字に当たるが、嘘・苺・蝶・珈琲・林檎は表に無く、躊躇・齟齬・揶揄は表にある。字の形の標準を示す表で、読みやすさの順ではない。
 - **§8 の確かめの数は、前の名前で書いたまま**（`junior` は今の `junior_high`、`non_joyo` は今の `high_school`）。
 - 2.0 は未公開で、`furigana.level` を書いた本は無いので、前の名前は受け付けない。
+
+### 9.6 片仮名のキーをやめて `kindergarten` へ（2026-12-11）
+
+- **変えたこと。** 最初は `furigana.katakana`（`true`・`false`。絵本の既定値は `true`）で片仮名に振るかを決めていた。2026-12-11 にユーザーが「`level` に学校に上がる前の値を足し、片仮名にも振るようにしては」と求め、キーをやめて `level: kindergarten` にまとめた。名前は `elementary`（`grade1`〜`grade6` と重なる）より、学校に上がる前を指す `kindergarten` を選んだ。
+- **理由。** 片仮名は小学 1 年生で習う字なので、振るかどうかは読者の段階で決まる。キーが 1 つ減り、「`kindergarten` なのに片仮名に振らない」のような食い違う書き方が起きない。失うのは「`grade1` の漢字に振り、片仮名にも振る」組み合わせだけで、漢字の範囲は `kindergarten` と同じなので、その本は `kindergarten` で足りる。
+- **書き換えたもの。** `Target`（`katakana:` の引数をやめ、`katakana?` は `kindergarten` のとき）・`Auto`・`Apply`（キーの読み取りと 🔴 をやめた）・`Review`（要約値の行の `katakana=true` をやめた）・`ConfigKeys` と `BookProfile` のキー・3 つの `book.yml`・`vs furigana` の案内。`katakana` のキーは push 前だったので、移す手当ては要らない。
+- 確かめ: `TG-05`・`RD-09`・`AU-06`・`AP-08` を `kindergarten` で書き直した（振り仮名のテストは定義 51＝実行 51）。`rake test` は 5,030 本で失敗 0（雛形に `katakana` のキーが無いことで落ちていた `config_keys_test` の 2 件も、キーが無くなって通る）。
