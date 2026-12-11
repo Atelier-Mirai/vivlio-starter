@@ -332,7 +332,7 @@ module VivlioStarter
           context.report.unsupported(
             "@<#{name}>",
             file: context.file, line: context.line,
-            message: "@<#{name}> は Re:VIEW にも Starter にも無い命令です（原稿の誤記の可能性）。原文を残しました。",
+            message: "@<#{name}> は Re:VIEW にも Starter にもない命令です（原稿の誤記の可能性）。原文を残しました。",
             detail: '対処: 命令名の綴りを確かめてください。'
           )
           "@<#{name}>{#{arg}}"

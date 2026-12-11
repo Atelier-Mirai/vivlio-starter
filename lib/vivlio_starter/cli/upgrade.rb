@@ -565,7 +565,7 @@ module VivlioStarter
         if tidy.orphans.any?
           chapters = tidy.orphans.values.flatten.uniq
           listed = chapters.first(3).join('・') + (chapters.size > 3 ? " ほか #{chapters.size - 3} 章" : '')
-          details[UnifiedTermsManager::UNIFIED_FILE] = ["原稿の無い章（#{listed}）を指す主要参照を外します（#{tidy.orphans.size} 語）",
+          details[UnifiedTermsManager::UNIFIED_FILE] = ["原稿のない章（#{listed}）を指す主要参照を外します（#{tidy.orphans.size} 語）",
                                                         '外した語は、次の vs index:auto が主要参照の候補を出します']
         end
         tidy.pages.each { details[it] = ['今の版では使わないので削除します（扉・免責・奥付は book.yml から作ります）'] }

@@ -133,7 +133,7 @@ class TestType3FontCheck < Minitest::Test
     line = Type3FontCheck.finding_line(Finding.new(page: 120, text: '中心≒', heading: '第2章', own_font_text: '中心'))
 
     assert_equal '120 ページ目（第2章）: 中 心 → 字の縁取り（SVG の stroke・CSS の -webkit-text-stroke）を外す／' \
-                 '太字の面が無い書体なら太字をやめる ／ ≒ → ≈ に置き換える', line
+                 '太字の面がない書体なら太字をやめる ／ ≒ → ≈ に置き換える', line
   end
 
   def test_should_find_nothing_in_pdf_without_type3

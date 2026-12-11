@@ -159,7 +159,7 @@ module VivlioStarter
 
         def warn_gem_missing(content, source_filename)
           Common.log_warn(
-            "[qr] #{source_filename}: rqrcode が無いため @qr:URL を QR コードにできません（記法のまま出力します）",
+            "[qr] #{source_filename}: rqrcode がないため @qr:URL を QR コードにできません（記法のまま出力します）",
             detail: '→ `bundle install`（または `gem install rqrcode`）で導入できます。'
           )
           content

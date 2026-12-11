@@ -207,7 +207,7 @@ module VivlioStarter
           example = SECTION_KEYS.filter_map do |key|
             ["    #{key}:", *grouped[key].map { "      - #{it}" }] if grouped.key?(key)
           end
-          ["#{CATALOG_FILE} の一番上には、区分（#{SECTION_KEYS.join('・')}）を書きます。いまは区分の無い並びになっています",
+          ["#{CATALOG_FILE} の一番上には、区分（#{SECTION_KEYS.join('・')}）を書きます。いまは区分のない並びになっています",
            '→ 原稿の名前を区分の下へ字下げして書いてください:',
            *example.flatten].join("\n")
         end

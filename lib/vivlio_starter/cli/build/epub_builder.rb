@@ -2026,7 +2026,7 @@ end
         DISPLAY_MATH_RASTER_KIND = 'math-png'
         DISPLAY_MATH_EX_PX = 8
         DISPLAY_MATH_SCALE = 3
-        DISPLAY_MATH_FALLBACK_EX = 30 # style に ex が無いとき（通常起きない）の見積もり
+        DISPLAY_MATH_FALLBACK_EX = 30 # style に ex がないとき（通常起きない）の見積もり
         DISPLAY_MATH_MIN_PX = 200
         DISPLAY_MATH_MAX_PX = 2000
 
@@ -2513,7 +2513,7 @@ end
           return @rsvg_available unless @rsvg_available.nil?
 
           @rsvg_available = system('rsvg-convert', '--version', out: File::NULL, err: File::NULL) || false
-          Common.log_warn('[EPUB] rsvg-convert が無いため、ディスプレイ数式は SVG のまま出力します') unless @rsvg_available
+          Common.log_warn('[EPUB] rsvg-convert がないため、ディスプレイ数式は SVG のまま出力します') unless @rsvg_available
           @rsvg_available
         end
 
@@ -3364,7 +3364,7 @@ end
 
           css_path = File.join(base_dir, EPUB_BOOK_SETTINGS_FILE)
           unless File.exist?(css_path)
-            Common.log_warn("[Kindle] #{css_path} が無いため、異体字の書体を当てられません")
+            Common.log_warn("[Kindle] #{css_path} がないため、異体字の書体を当てられません")
             return html_files
           end
 

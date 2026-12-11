@@ -439,7 +439,7 @@ module VivlioStarter
           level = @current_heading_level
           landed = if @has_section_heading[key] then level.to_i >= 2
                    elsif @has_prose_occurrence[key] then level.nil? || level >= 2
-                   else true # 章題にしか無い語は、その章題を指すほかない
+                   else true # 章題にしかない語は、その章題を指すほかない
                    end
           @main_decided << key if landed
           landed

@@ -137,7 +137,7 @@ def test_should_mention_drafts_left_out_of_a_range
     notice = Guards::ChapterTargetCheck.range_notices(%w[11-13], verb: 'ビルド').first
 
     assert_includes notice, '原稿のある 2 章（11-install, 12-tutorial）をビルドします'
-    assert_includes notice, '（13-draft は catalog.yml に無いので外しました）'
+    assert_includes notice, '（13-draft は catalog.yml にないので外しました）'
     contents = Guards::ChapterTargetCheck.range_notices(%w[11-13], verb: '検査', scope: :contents).first
     assert_includes contents, '原稿のある 3 章（11-install, 12-tutorial, 13-draft）を検査します'
   end

@@ -26,7 +26,7 @@ Ruby は、今使っている Ruby に合わせて用意します。
 | Homebrew の古い Ruby | 確かめてから `brew upgrade ruby` で更新する |
 | mise・rvm・asdf の古い Ruby | そのツールでの更新方法を示して処理を中止する |
 
-シェルの設定ファイルには、新しいターミナルで Homebrew と Ruby を使うための行を書きます。Homebrew の設定は `~/.zprofile` に書きます。rbenv の設定は、`~/.zshrc` にすでに rbenv の記述があればそちらに、無ければ `~/.zprofile` に書きます。Homebrew の Ruby を使う場合は、gem がインストールするコマンドの置き場所を PATH に追加する行も書きます。同じ設定がすでにあれば、追加しません。
+シェルの設定ファイルには、新しいターミナルで Homebrew と Ruby を使うための行を書きます。Homebrew の設定は `~/.zprofile` に書きます。rbenv の設定は、`~/.zshrc` にすでに rbenv の記述があればそちらに、なければ `~/.zprofile` に書きます。Homebrew の Ruby を使う場合は、gem がインストールするコマンドの置き場所を PATH に追加する行も書きます。同じ設定がすでにあれば、追加しません。
 
 オプションは、末尾に `install` と続けて渡します。
 

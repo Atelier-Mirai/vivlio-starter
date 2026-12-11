@@ -179,7 +179,7 @@ module VivlioStarter
           Dir.chdir(work_dir) do
             output = capture_io { YamlProcessor.update_book_yaml_with_values([[%w[book author], '著者名']]) }.join
 
-            assert_includes output, 'config/book.yml に book.author の行が無いため'
+            assert_includes output, 'config/book.yml に book.author の行がないため'
             assert_includes output, 'config/book.yml の book: の下に author: "著者名" と書いてください'
           end
         end

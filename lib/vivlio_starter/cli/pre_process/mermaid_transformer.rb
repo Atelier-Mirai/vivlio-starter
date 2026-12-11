@@ -212,7 +212,7 @@ module VivlioStarter
 
         def warn_renderer_missing(source_filename)
           Common.log_warn(
-            "[mermaid] #{source_filename}: mmdc が無いため ```mermaid を図にできません（コードブロックのまま出力します）",
+            "[mermaid] #{source_filename}: mmdc がないため ```mermaid を図にできません（コードブロックのまま出力します）",
             detail: '→ `vs doctor --fix` で導入できます（npm install -g @mermaid-js/mermaid-cli）'
           )
         end

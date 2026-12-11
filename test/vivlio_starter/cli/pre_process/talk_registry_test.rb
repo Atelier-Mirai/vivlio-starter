@@ -208,7 +208,7 @@ module VivlioStarter
           assert_equal ['haruka'], reg.with_avatar_size.map(&:key)
           assert_equal 1, warnings.size
           assert_includes warnings.first, "話者 'broken' の avatar_size '15em' は読めない大きさです"
-          assert_includes warnings.first, 'display.avatar_size（無ければ既定の 12mm） で続行します'
+          assert_includes warnings.first, 'display.avatar_size（なければ既定の 12mm） で続行します'
         end
 
         # 読めない大きさ（em・px・数でない値・0 以下）は 🟡 で知らせて nil。直し方の例を添える。
