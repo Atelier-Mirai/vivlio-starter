@@ -59,7 +59,7 @@ module VivlioStarter
         self.description = '振り仮名を振る語と読みを調べ、確認用のファイルを書きます（原稿は変えません）'
 
         options do
-          option '--level <value>', '振り仮名の基準をこの回だけ変える（grade1〜grade6・junior・non_joyo。grade1 はすべての漢字）', key: :level
+          option '--level <value>', '振り仮名の基準をこの回だけ変える（grade1〜grade6・junior_high・high_school。grade1 はすべての漢字）', key: :level
           option '--force', '直された _furigana_review.md も作り直す', default: false, key: :force
           option '-h/--help', 'このコマンドの使い方を表示', key: :help
         end

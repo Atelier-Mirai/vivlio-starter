@@ -124,7 +124,7 @@ module VivlioStarter
             'config/book.yml に、振り仮名を振る漢字を、対象の読者に合わせて書いてください',
             '例: furigana:',
             '      level: grade5   # 小学 5 年生以上で習う漢字に振る',
-            '使える値: grade1（すべての漢字に振る） / grade2〜grade6（小学 N 年生以上で習う漢字に振る） / junior（中学以上で習う漢字に振る） / non_joyo（常用漢字の外の漢字に振る）',
+            '使える値: grade1〜grade6（小学 N 年生以上で習う漢字に振る。grade1 はすべての漢字） / junior_high（中学以上で習う漢字に振る） / high_school（常用漢字の外の漢字に振る）',
             '1 回だけ試すなら: vs furigana:auto --level grade5'
           ])
           1
@@ -132,7 +132,7 @@ module VivlioStarter
 
         def report_unknown(level)
           Common.log_error("振り仮名の基準「#{level}」は使えません", detail: [
-            '使える値: grade1（すべての漢字に振る） / grade2〜grade6（小学 N 年生以上で習う漢字に振る） / junior（中学以上で習う漢字に振る） / non_joyo（常用漢字の外の漢字に振る）',
+            '使える値: grade1〜grade6（小学 N 年生以上で習う漢字に振る。grade1 はすべての漢字） / junior_high（中学以上で習う漢字に振る） / high_school（常用漢字の外の漢字に振る）',
             '例: vs furigana:auto --level grade5'
           ])
           1

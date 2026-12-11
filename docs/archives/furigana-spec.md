@@ -1,7 +1,7 @@
 # `vs furigana`（半自動の振り仮名）
 
 > 作成日: 2026-11-17（骨格）・2026-12-06（中身。S8c の最初に書き足した）
-> ステータス: **実装済み**（S8c-1〜S8c-4 を 2026-12-06 に実装した（§8.1〜§8.4）。§6 の名前と既定値は 2026-12-06 にユーザーが了承した。片仮名の語に振る `furigana.katakana` を足し、`gradeN` の意味を「N 年生以上で習う漢字に振る」に変えた（2026-12-11。§9））
+> ステータス: **実装済み**（S8c-1〜S8c-4 を 2026-12-06 に実装した（§8.1〜§8.4）。§6 の名前と既定値は 2026-12-06 にユーザーが了承した。片仮名の語に振る `furigana.katakana` を足し、`gradeN` の意味を「N 年生以上で習う漢字に振る」に変えた。`junior`・`non_joyo` を `junior_high`・`high_school` に改名した（2026-12-11。§9））
 > 対象: 対象の読者の水準より上の漢字に、振り仮名 `{漢字|よみ}` を半自動で原稿へ書き込むコマンド
 > 出自: `v2-s8-novel-consultation.md` §4.9（2026-11-17・Fable）。中身は `v2-s8b-s8c-consultation.md` §4.2〜§4.6・§4.10（2026-11-17・Fable）から移した。`PLANNED.md` の「`vs furigana`（半自動ルビ付与）」の項
 > 組になる仕様書: `furigana-level-spec.md`（対象の水準の定義。`vs metrics` と共通の L0〜L4）・`novel-vertical-spec.md`（投稿サイトの記法）・`v2-master-merge-spec.md` §5 の 8（用語集のふりがな #175 との関係）・`v2-migration-plan.md`（段階の順。S8c は S8 の完了の後から S11b の前まで）
@@ -13,7 +13,7 @@
 | 項目 | 決定 | 節 |
 | :--- | :--- | :--- |
 | 形 | `vs index:auto` → `index:apply` と同じ 2 段にする。`vs furigana:auto [章]` が候補を調べてレビューのファイルを書き、著者が直して、`vs furigana:apply` が原稿に書き込む。ビルドの段にはしない | §2・§3 |
-| 基準の水準 | `book.yml` のキー `furigana.level`（対象の読者は本の性質で、著者が答えを持つ）。値は `grade1`〜`grade6`（小学 N 年生以上で習う漢字に振る。`grade1` はすべての漢字）・`junior`（中学以上で習う漢字に振る）・`non_joyo`（常用漢字の外の漢字に振る）。どれも「〜に振る」の形で読む（2026-12-11 に `gradeN` の意味を変えた。§9.4）。対応は `furigana-level-spec.md` §3.1。既定値は置かず、無ければ `vs furigana:auto` が 🔴 で書き方を示す。引数 `--level` で 1 回だけ変えられる | §1.4 |
+| 基準の水準 | `book.yml` のキー `furigana.level`（対象の読者は本の性質で、著者が答えを持つ）。値は `grade1`〜`grade6`（小学 N 年生以上で習う漢字に振る。`grade1` はすべての漢字）・`junior_high`（中学以上で習う漢字に振る）・`high_school`（常用漢字の外の漢字に振る）。どれも「〜に振る」の形で読み、名前は対象の読者の学校の段階を表す（2026-12-11 に `gradeN` の意味を変え、`junior`・`non_joyo` の名前を変えた。§9.4・§9.5）。大人向けの本では使わず、要る語だけ著者が手で振る（§9.5）。対応は `furigana-level-spec.md` §3.1。既定値は置かず、無ければ `vs furigana:auto` が 🔴 で書き方を示す。引数 `--level` で 1 回だけ変えられる | §1.4 |
 | 振る範囲 | キー `furigana.repeat`。`chapter`（章ごとの初出だけ）・`all`（全部）。`BookProfile` で `novel` は `chapter`、`picture_book` は `all` にする。ページごとの初出は、原稿の時点ではページが分からないので作らない | §2.2 |
 | 単位 | 語（形態素）。対象の水準の字を 1 つでも含む語の全体に振る。送り仮名は外に出す（`{食|た}べる`）。字ごとに分けない（連濁と熟字訓で誤るため） | §4.3 |
 | 読みの出どころ | 著者の辞書（`config/furigana.yml`。語 → 読み、と「振らない語」）→ 補助辞書（交ぜ書き辞書から起こす `MazegakiDictionary.readings`）→ MeCab、の順 | §4.1 |
@@ -56,7 +56,7 @@ frontmatter・コード（ブロックと行内）・数式・URL・HTML のタ�
 
 | キー | 値 | 既定値 |
 | :--- | :--- | :--- |
-| `furigana.level` | `grade1`〜`grade6`・`junior`・`non_joyo` | 無し（無ければ `auto` が 🔴） |
+| `furigana.level` | `grade1`〜`grade6`・`junior_high`・`high_school` | 無し（無ければ `auto` が 🔴） |
 | `furigana.repeat` | `chapter`・`all` | `chapter`（`picture_book` は `all`） |
 | `furigana.katakana` | `true`・`false` | `false`（`picture_book` は `true`）。§9 |
 
@@ -68,8 +68,8 @@ frontmatter・コード（ブロックと行内）・数式・URL・HTML のタ�
 | :--- | :--- |
 | `grade1` | すべての漢字 |
 | `gradeN`（2〜6） | 教育漢字のうち学年が N 以上の字と、教育漢字の外の字の全部 |
-| `junior` | 教育漢字の外の字の全部（中学で習う字・常用漢字の外） |
-| `non_joyo` | 常用漢字の外の字（L2〜L4） |
+| `junior_high` | 教育漢字の外の字の全部（中学で習う字・常用漢字の外） |
+| `high_school` | 常用漢字の外の字（L2〜L4） |
 
 ---
 
@@ -169,7 +169,7 @@ $ vs furigana:auto
         config/book.yml に、振り仮名を振る漢字を、対象の読者に合わせて書いてください
         例: furigana:
               level: grade5   # 小学 5 年生以上で習う漢字に振る
-        使える値: grade1（すべての漢字に振る） / grade2〜grade6（小学 N 年生以上で習う漢字に振る） / junior（中学以上で習う漢字に振る） / non_joyo（常用漢字の外の漢字に振る）
+        使える値: grade1〜grade6（小学 N 年生以上で習う漢字に振る。grade1 はすべての漢字） / junior_high（中学以上で習う漢字に振る） / high_school（常用漢字の外の漢字に振る）
         1 回だけ試すなら: vs furigana:auto --level grade5
 ```
 
@@ -320,7 +320,7 @@ skip:                # 振らない語（基準より上の漢字を含んでい
 | # | 項目 | 決めたこと | 変えるときに直す範囲 |
 | :--- | :--- | :--- | :--- |
 | 1 | コマンド | `vs furigana:auto [章] [--level 値] [--force]`・`vs furigana:apply [--dry-run]` | コマンドの登録・ヘルプ・出力の文面 |
-| 2 | キー | `furigana.level`（`grade1`〜`grade6`・`junior`・`non_joyo`）・`furigana.repeat`（`chapter`・`all`） | `ConfigKeys`・雛形・`BookProfile` |
+| 2 | キー | `furigana.level`（`grade1`〜`grade6`・`junior_high`・`high_school`）・`furigana.repeat`（`chapter`・`all`） | `ConfigKeys`・雛形・`BookProfile` |
 | 3 | 既定値 | `furigana.level` は無し。`furigana.repeat` は `novel` が `chapter`・`picture_book` が `all` | `BookProfile`・雛形 |
 | 4 | ファイル | `_furigana_review.md`・`_furigana_apply_preview.md`・`config/furigana.yml`（`readings:`・`skip:`）・`.vs-backup/furigana/` | 読み書きの 1 か所ずつ |
 | 5 | レビューの印 | `[f]`・`[ ]`・`[n]` と、右側に書き込む形を載せること・理由のラベル（§2.3。S8c-1 で `固有名詞`・`1 字の語` を足した）・2 節の下書き | レビューのファイルの生成と読み取り |
@@ -489,3 +489,12 @@ skip:                # 振らない語（基準より上の漢字を含んでい
 - **§8 の確かめの数は、前の意味の値で測ったもの**（§8.1 の表の `grade4` は今の `grade5`）。測り直していない。
 - 2.0 は未公開で、`furigana.level` を書いた本は無い（雛形はどれも空）ので、移す手当ては要らない。
 - 確かめ: `TG-01` を新しい意味で書き直し、`grade1` がすべての漢字（山・人・月・虎・換・碍）に振ることを足した。本物の MeCab で、`grade1` の写しの本の「大きな」「山」「何」「虎」が挙がった。
+
+### 9.5 `junior`・`non_joyo` を `junior_high`・`high_school` へ（2026-12-11）
+
+- **変えたこと。** 値の名前を、対象の読者の学校の段階でそろえた。`junior` → `junior_high`（中学以上で習う漢字に振る）、`non_joyo` → `high_school`（常用漢字の外の漢字に振る）。振る字は変えていない。
+- **理由。** `grade1`〜`grade6` と `junior` は読者の段階で、`non_joyo` だけが字の種類で名付けていた。「対象の読者に合わせて 1 つ書く」の説明どおり、どの値も読者で選べるようにした。`junior` だけでは「初級」とも読めるので、英語で中学を指す `junior high` にした。`high_school` は「高校で習う漢字」ではなく（高校では新しい漢字を習わない）、常用漢字を習い終えた読者向けの意味。
+- **大人向けの本では使わない。** 常用漢字の外の字でも、大人は語の形で読める（嘘・噂・鞄・牡蠣・饅頭・躊躇）。読める語に振ると読者の神経を逆なでするので、`level` は空のままにし、要る語だけ著者が `{蟋蟀|きりぎりす}` と手で振る。`book.yml` のコメントにこの 1 行と、値ごとの読者の目安（小学 N 年生向け・中学生向け・高校生向け）を足した。
+- **調べて採らなかった案。** (1) JIS の水準で線を引く値（例: 第二水準以上に振る）。普段の語にも難しい語にも第一・第二水準が混ざる（苺・珈琲・檸檬は第二水準、鰯・蟹は第一水準）ので、読みやすさと合わない。(2) 表外漢字字体表（2000 年・1,022 字）に載る字には振らない値。2010 年の改定後に残る約 890 字は、一般 859 字のうち 477 字・専門 3,360 字のうち 375 字に当たるが、嘘・苺・蝶・珈琲・林檎は表に無く、躊躇・齟齬・揶揄は表にある。字の形の標準を示す表で、読みやすさの順ではない。
+- **§8 の確かめの数は、前の名前で書いたまま**（`junior` は今の `junior_high`、`non_joyo` は今の `high_school`）。
+- 2.0 は未公開で、`furigana.level` を書いた本は無いので、前の名前は受け付けない。

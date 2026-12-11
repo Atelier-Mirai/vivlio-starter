@@ -425,7 +425,7 @@ Kindle の囲みの 3 点の型（`.claude/CLAUDE.md` の「Kindle degradation c
 | `theme.name` | 新設 | `standard` | 種類の既定値で変わる。`theme-contract-spec.md` §4 |
 | `lint.ruleset` | 新設 | `technical` | §6 |
 | `notation.web_novel` | 新設 | `false` | 小説投稿サイトの記法を読む（§7.1） |
-| `furigana.level` | 新設 | 無し | `vs furigana` で振り仮名を振る漢字（`grade1`〜`grade6`＝小学 N 年生以上で習う漢字・`junior`・`non_joyo`。`grade1` はすべての漢字）。無ければ `vs furigana:auto` が 🔴。`furigana-spec.md` §1.4 |
+| `furigana.level` | 新設 | 無し | `vs furigana` で振り仮名を振る漢字（`grade1`〜`grade6`＝小学 N 年生以上で習う漢字・`junior_high`＝中学以上で習う漢字・`high_school`＝常用漢字の外。`grade1` はすべての漢字）。無ければ `vs furigana:auto` が 🔴。`furigana-spec.md` §1.4 |
 | `furigana.repeat` | 新設 | `chapter` | 種類の既定値で `picture_book` は `all`。`furigana-spec.md` §2.2 |
 | `furigana.katakana` | 新設 | `false` | 片仮名だけの語にも振るか。種類の既定値で `picture_book` は `true`。`furigana-spec.md` §9 |
 | `metrics.use` | 値を追加 | `standard` | `none` を足す（分量の判定をしない）。§6 |

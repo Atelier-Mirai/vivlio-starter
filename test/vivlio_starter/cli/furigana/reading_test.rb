@@ -124,7 +124,7 @@ class TestFuriganaReading < Minitest::Test
   end
 
   def test_should_treat_repeat_mark_reading_as_unknown
-    candidates = reading([%w[潺 名詞 一般], %w[々 記号 一般 * 々]], level: 'junior').candidates('潺々')
+    candidates = reading([%w[潺 名詞 一般], %w[々 記号 一般 * 々]], level: 'junior_high').candidates('潺々')
 
     assert_equal [['潺', :ask, '{潺|？}', '未知の語'], ['々', :ask, '{々|？}', '未知の語']], summary(candidates)
   end

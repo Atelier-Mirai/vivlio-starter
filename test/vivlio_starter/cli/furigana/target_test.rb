@@ -8,7 +8,7 @@
 #
 # 検証内容（仕様: furigana-spec.md §1.3・§1.4、furigana-level-spec.md §3.1）:
 #   TG-01: gradeN は小学 N 年生以上で習う教育漢字と、教育漢字の外の字に振る。grade1 はすべての漢字に振る
-#   TG-02: junior は教育漢字の外、non_joyo は常用漢字の外だけに振る
+#   TG-02: junior_high は教育漢字の外、high_school は常用漢字の外だけに振る
 #   TG-03: 漢字でない字には振らない。「々」は直前の字として見る
 #   TG-04: 知らない水準は受け付けない
 #   TG-05: katakana: true なら片仮名だけの語も振る語にする。「ー」だけ・「ヶ」・漢字と混ざる語は片仮名の語にしない
@@ -37,14 +37,14 @@ class TestFuriganaTarget < Minitest::Test
   end
 
   def test_should_choose_chars_outside_school_or_joyo
-    junior = Target.new('junior')
-    non_joyo = Target.new('non_joyo')
+    junior_high = Target.new('junior_high')
+    high_school = Target.new('high_school')
 
-    refute junior.char?('態')
-    assert junior.char?('換')
-    refute non_joyo.char?('換')
-    assert non_joyo.char?('碍')
-    assert non_joyo.char?('閾')
+    refute junior_high.char?('態')
+    assert junior_high.char?('換')
+    refute high_school.char?('換')
+    assert high_school.char?('碍')
+    assert high_school.char?('閾')
   end
 
   def test_should_judge_words_by_their_chars
