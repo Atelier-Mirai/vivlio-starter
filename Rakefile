@@ -37,7 +37,8 @@ Rake::TestTask.new(:test) do |t|
     "test/**/release/**/*_test.rb",
     "test/**/targets/**/*_test.rb",
     "test/**/kindle/**/*_test.rb",
-    "test/**/type3/**/*_test.rb"
+    "test/**/type3/**/*_test.rb",
+    "test/**/notation/**/*_test.rb"
   )
   t.warning = false
 end
