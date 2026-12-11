@@ -159,7 +159,7 @@ module VivlioStarter
           example = sharing.last
           [warning("#{sharing.map(&:name).join('・')}が、book.yml の ISBN（#{isbn}）を共有しています",
                    detail: [sharing.map { volume_location(it, lines) }.join(' / '),
-                            '→ 巻ごとに ISBN を書いてください。ISBN の無い巻は isbn: "" と書きます',
+                            '→ 巻ごとに ISBN を書いてください。ISBN のない巻は isbn: "" と書きます',
                             "  - name: #{example.name}", "    id: #{example.id}", '    isbn: "978-4-…"'])]
         end
 

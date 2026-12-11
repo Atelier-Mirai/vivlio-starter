@@ -83,7 +83,7 @@ module VivlioStarter
         FIGURE_SUBSET_NAME = /\A(?:[A-Z]{6}\+)?\h{6}_/
 
         # 本の書体のまま Type 3 になった字の直し方
-        OWN_FONT_ADVICE = '字の縁取り（SVG の stroke・CSS の -webkit-text-stroke）を外す／太字の面が無い書体なら太字をやめる'
+        OWN_FONT_ADVICE = '字の縁取り（SVG の stroke・CSS の -webkit-text-stroke）を外す／太字の面がない書体なら太字をやめる'
 
         module_function
 

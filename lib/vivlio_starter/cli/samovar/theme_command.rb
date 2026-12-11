@@ -61,7 +61,7 @@ module VivlioStarter
 
       # theme:check コマンドの Samovar 実装
       class ThemeCheckCommand < VsCommand
-        self.description = 'テーマを検査します（Kindle に届かない書き方・契約 HTML に無いクラスなど）'
+        self.description = 'テーマを検査します（Kindle に届かない書き方・契約 HTML にないクラスなど）'
 
         options do
           option '-h/--help', 'このコマンドの使い方を表示', key: :help

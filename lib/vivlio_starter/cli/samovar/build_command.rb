@@ -315,7 +315,7 @@ module VivlioStarter
           if chapter
             Common.log_always("💡 #{chapter} の章だけを組みます（本全体は vs build で組みます）")
           else
-            Common.log_info('巻の無い本なので、本全体を組みます')
+            Common.log_info('巻のない本なので、本全体を組みます')
             self.targets = []
           end
         end

@@ -292,7 +292,7 @@ module VivlioStarter
           end
           return if unresolved.empty?
 
-          Common.log_debug("[EPUB] 同梱した書体に無く、端末の書体で組まれる字: #{unresolved.to_a.join}")
+          Common.log_debug("[EPUB] 同梱した書体になく、端末の書体で組まれる字: #{unresolved.to_a.join}")
         end
 
         # unicode-range（U+3042・U+3000-30FF・U+4??）をコードポイントの範囲の列にする

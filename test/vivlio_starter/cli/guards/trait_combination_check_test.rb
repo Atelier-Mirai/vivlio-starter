@@ -121,7 +121,7 @@ module VivlioStarter
 
         assert_equal %i[warn warn], violations.map(&:severity)
         colour = violations.find { it.message.include?('theme.colour') }
-        assert_equal 'config/book.yml の theme.colour は、テーマ standard には無い設定です', colour.message
+        assert_equal 'config/book.yml の theme.colour は、テーマ standard にはない設定です', colour.message
         assert_equal '直すなら: colour → color', colour.detail.first
         assert_match(/テーマ standard の theme: に書けるキー: name・color・.*・ornament\z/, colour.detail.last)
         imag = violations.find { it.message.include?('theme.frontispiece.imag') }
@@ -133,8 +133,8 @@ module VivlioStarter
         with_themes('plain' => {}) do |root|
           violations = validate({ theme: { name: 'plain', frontispiece: { image: 'sakura' }, ornament: 'sakura' } }, root)
 
-          assert_equal ['config/book.yml の theme.frontispiece は、テーマ plain には無い設定です',
-                        'config/book.yml の theme.ornament は、テーマ plain には無い設定です'], violations.map(&:message)
+          assert_equal ['config/book.yml の theme.frontispiece は、テーマ plain にはない設定です',
+                        'config/book.yml の theme.ornament は、テーマ plain にはない設定です'], violations.map(&:message)
         end
       end
 

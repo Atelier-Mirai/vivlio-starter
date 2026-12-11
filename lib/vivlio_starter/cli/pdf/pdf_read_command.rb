@@ -688,14 +688,14 @@ module VivlioStarter
         hint = case mode
                in :standard
                  <<~HINT
-                   スキャンした PDF のように文字の層が無いと、Standard Mode では読めません。
+                   スキャンした PDF のように文字の層がないと、Standard Mode では読めません。
                    OCR で読む Enhanced Mode を使うには、次を入れてから実行し直してください。
                      gem install vivlio-starter-pdf
                      vs doctor --fix
                  HINT
                in :enhanced
                  <<~HINT
-                   文字の層が無い PDF は OCR で読みます。次を確かめてください。
+                   文字の層がない PDF は OCR で読みます。次を確かめてください。
                    - config/book.yml の pdf_read.ocr.mode が disable になっていないか
                    - vs doctor で tesseract と日本語の学習データ（tesseract-lang）が入っているか
                  HINT

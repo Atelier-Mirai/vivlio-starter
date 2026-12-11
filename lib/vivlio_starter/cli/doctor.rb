@@ -876,7 +876,7 @@ module VivlioStarter
       # サルベージ（機能 D）→ 失敗なら素の scaffold 復元の順で試みる。
       def restore_required_yaml!(path, corrupt:)
         scaffold_path = File.join(SCAFFOLD_CONFIG_DIR, File.basename(path))
-        return Common.log_warn("scaffold に同名ファイルが無いため復元できません: #{path}") unless File.file?(scaffold_path)
+        return Common.log_warn("scaffold に同名ファイルがないため復元できません: #{path}") unless File.file?(scaffold_path)
 
         backup_path = nil
         salvaged = nil

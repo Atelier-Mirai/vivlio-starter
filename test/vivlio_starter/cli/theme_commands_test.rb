@@ -58,7 +58,7 @@ module VivlioStarter
         assert_empty report.warnings.map(&:message)
         pairs = report.findings.select { it.level == :hint }.flat_map { Array(it.detail) }
         rule = pairs.find { it.start_with?('themes/novel/prose.css:') && it.include?(' hr（') }
-        assert rule, '区切りの規則の組が無い'
+        assert rule, '区切りの規則の組がない'
         assert_includes rule, 'margin-right'
         refute_includes rule, 'margin-top', '論理方向を横書きの向きで読んでいる'
       end
@@ -123,7 +123,7 @@ module VivlioStarter
           messages = Theme::Check.run('loose', root:).warnings.map(&:message)
 
           assert(messages.any? { it.include?('theme.css:1') && it.include?('!important') })
-          assert(messages.any? { it.include?('.sparkle は、契約 HTML に無いクラス') })
+          assert(messages.any? { it.include?('.sparkle は、契約 HTML にないクラス') })
           assert(messages.any? { it.include?('var(--book-talk-accent)') && it.include?('Kindle では効きません') })
           assert(messages.any? { it.include?('theme.css:4') && it.include?('ネットワーク') })
           assert(messages.any? { it.include?('kindle_tokens.font-size') && it.include?('読者が選ぶ値') })

@@ -40,7 +40,7 @@ module VivlioStarter
             next if used.empty?
 
             drafts = entries.reject { usable?(it, scope) }.select(&:exists?).map(&:basename)
-            dropped = drafts.empty? ? '' : "（#{drafts.join(', ')} は catalog.yml に無いので外しました）"
+            dropped = drafts.empty? ? '' : "（#{drafts.join(', ')} は catalog.yml にないので外しました）"
             "💡 #{piece} のうち、原稿のある #{used.size} 章（#{used.map(&:basename).join(', ')}）を#{verb}します#{dropped}"
           end
         end
@@ -186,7 +186,7 @@ module VivlioStarter
 
           labels = uncataloged.map { it[:label] }
           error("指定した章が config/catalog.yml に登録されていません: #{labels.join(', ')}",
-                detail: ['原稿はありますが、catalog.yml に無い章は組む順番が決まりません。',
+                detail: ['原稿はありますが、catalog.yml にない章は組む順番が決まりません。',
                          "対処: config/catalog.yml へ #{labels.join(', ')} を追加してください" \
                          '（草稿のまま外しておきたいなら、指定せずに vs build してください）'])
         end
@@ -205,7 +205,7 @@ module VivlioStarter
 
         def empty_range_with_drafts(token, drafts)
           error("#{token} に、config/catalog.yml に登録した章がありません",
-                detail: ["#{drafts.join(', ')} は原稿がありますが、catalog.yml に無い章は組む順番が決まりません。",
+                detail: ["#{drafts.join(', ')} は原稿がありますが、catalog.yml にない章は組む順番が決まりません。",
                          "対処: config/catalog.yml へ #{drafts.join(', ')} を追加してください"])
         end
       end

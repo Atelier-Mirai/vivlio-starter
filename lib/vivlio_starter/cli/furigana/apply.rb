@@ -238,7 +238,7 @@ module VivlioStarter
           end
           return if sorted.vanished.empty?
 
-          Common.log_always("💡 今の原稿に書き込む場所が無い語が #{sorted.vanished.size} 語あります" \
+          Common.log_always("💡 今の原稿に書き込む場所がない語が #{sorted.vanished.size} 語あります" \
                             "（原稿が変わったか、既にルビがあります）: #{sorted.vanished.map(&:surface).join('・')}")
         end
 

@@ -108,7 +108,7 @@ module VivlioStarter
           unless candidates.empty?
             detail << "候補: #{candidates.map { span.with_item(".#{klass}", ".#{it}") }.join(', ')}"
           end
-          detail << '→ CSS が当たらないため、飾りの無い字のまま組まれます'
+          detail << '→ CSS が当たらないため、飾りのない字のまま組まれます'
           detail << '→ 意図したクラスであれば stylesheets/custom.css に定義を追加してください'
           warning("#{location} - 未知の行内のクラス '.#{klass}' を検出しました", detail:)
         end

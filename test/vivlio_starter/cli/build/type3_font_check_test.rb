@@ -35,7 +35,7 @@ class TestType3FontCheck < Minitest::Test
 
       findings = Type3FontCheck.scan(pdf)
 
-      assert_equal [2, 3], findings.map(&:page), 'Type 3 の無い 1 ページ目は拾わず、図の中の Type 3 は拾う'
+      assert_equal [2, 3], findings.map(&:page), 'Type 3 のない 1 ページ目は拾わず、図の中の Type 3 は拾う'
       assert_equal '≒', findings[0].text, 'Q で Helvetica に戻ってから描いた字は数えない'
       assert_equal 'Chapter 1', findings[0].heading
       assert_equal '\pi^{a}^{b}', findings[1].text
@@ -117,7 +117,7 @@ class TestType3FontCheck < Minitest::Test
 
       assert_equal '≒', Type3FontCheck.scan(own).first.own_font_text
       assert_empty Type3FontCheck.scan(os).first.own_font_text
-      assert_empty Type3FontCheck.scan(write_type3_pdf(File.join(dir, 'bare.pdf'))).first.own_font_text, '書体の名前が無ければ OS の書体とみなす'
+      assert_empty Type3FontCheck.scan(write_type3_pdf(File.join(dir, 'bare.pdf'))).first.own_font_text, '書体の名前がなければ OS の書体とみなす'
     end
   end
 
@@ -133,7 +133,7 @@ class TestType3FontCheck < Minitest::Test
     line = Type3FontCheck.finding_line(Finding.new(page: 120, text: '中心≒', heading: '第2章', own_font_text: '中心'))
 
     assert_equal '120 ページ目（第2章）: 中 心 → 字の縁取り（SVG の stroke・CSS の -webkit-text-stroke）を外す／' \
-                 '太字の面が無い書体なら太字をやめる ／ ≒ → ≈ に置き換える', line
+                 '太字の面がない書体なら太字をやめる ／ ≒ → ≈ に置き換える', line
   end
 
   def test_should_find_nothing_in_pdf_without_type3

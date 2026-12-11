@@ -123,7 +123,7 @@ module VivlioStarter
               Finding.new(level: :warning, message: "#{place} の .#{name} は、vs の内部のクラスです",
                           detail: '→ 内部のクラスは、vs の版が変わると予告なく変わります。ほかの保証されたクラスで選んでください')
             else
-              Finding.new(level: :warning, message: "#{place} の .#{name} は、契約 HTML に無いクラスです",
+              Finding.new(level: :warning, message: "#{place} の .#{name} は、契約 HTML にないクラスです",
                           detail: ['→ どの要素にも当たりません。クラスの名前を確かめてください',
                                    '  テーマが付けるクラスなら、theme.yml の options: の body_class: に書きます'])
             end

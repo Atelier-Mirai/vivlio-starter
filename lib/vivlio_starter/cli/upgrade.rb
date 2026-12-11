@@ -611,7 +611,7 @@ module VivlioStarter
         if tidy.orphans.any?
           chapters = tidy.orphans.values.flatten.uniq
           listed = chapters.first(3).join('・') + (chapters.size > 3 ? " ほか #{chapters.size - 3} 章" : '')
-          details[UnifiedTermsManager::UNIFIED_FILE] = ["原稿の無い章（#{listed}）を指す主要参照を外します（#{tidy.orphans.size} 語）",
+          details[UnifiedTermsManager::UNIFIED_FILE] = ["原稿のない章（#{listed}）を指す主要参照を外します（#{tidy.orphans.size} 語）",
                                                         '外した語は、次の vs index:auto が主要参照の候補を出します']
         end
         tidy.pages.each { details[it] = ['今の版では使わないので削除します（扉・免責・奥付は book.yml から作ります）'] }
@@ -768,7 +768,7 @@ module VivlioStarter
       def report_kept_theme_files(paths)
         paths.each do |path|
           read = File.dirname(path).count('/') == 1 && File.basename(path).match?(/\A(?:epub|kindle)[\w-]*\.css\z/)
-          Common.log_warn("#{path} は雛形から無くなったファイルですが、変更があるので残しました",
+          Common.log_warn("#{path} は雛形からなくなったファイルですが、変更があるので残しました",
                           detail: read ? '置いてあるかぎり読まれます。要らなければ削除してください' : '読まれません')
         end
       end
@@ -992,7 +992,7 @@ module VivlioStarter
         replace: ['更新', '同梱物 → 手元の版を退避'],
         merge: ['合流', '別の場所を変更 → 両立'],
         conflict: ['競合', '同じ場所を変更 → 確認'],
-        remove: ['削除', '雛形から無くなったファイル'],
+        remove: ['削除', '雛形からなくなったファイル'],
         retire: ['退避', '変更あり → stylesheets/_v1/'],
         tidy: ['整理', nil],
         rename: ['改名', nil]

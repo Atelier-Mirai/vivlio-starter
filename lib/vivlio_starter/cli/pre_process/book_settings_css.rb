@@ -188,7 +188,7 @@ module VivlioStarter
 
         # 本文書体に太字が無いときの強調（ゴシック代用）。
         def emphasis_fallback_rules
-          ['/* 本文書体に太字が無いため、強調は見出し書体（ゴシック）で表す */',
+          ['/* 本文書体に太字がないため、強調は見出し書体（ゴシック）で表す */',
            'strong, b { font-family: var(--book-font-heading); }']
         end
 

@@ -686,7 +686,7 @@ module VivlioStarter
             end
           end
         rescue StandardError => e
-          Common.log_debug("[preprocess] 書体に無い字を調べられませんでした: #{e.message}")
+          Common.log_debug("[preprocess] 書体にない字を調べられませんでした: #{e.message}")
         end
 
         # 図の縁取りした字のうち、PDF 用に組み替えられない字を、原稿の行で知らせる（Build::StrokedText）。

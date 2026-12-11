@@ -118,7 +118,7 @@ module VivlioStarter
           siblings = known.filter_map { it.last.to_s if it.size == path.size && it.first(path.size - 1) == path[0...-1] }.uniq
           near = DidYouMean::SpellChecker.new(dictionary: siblings).correct(path.last.to_s).first
           where = ['theme', *path[0...-1]].join('.')
-          warning("config/book.yml の theme.#{path.join('.')} は、テーマ #{theme.name} には無い設定です",
+          warning("config/book.yml の theme.#{path.join('.')} は、テーマ #{theme.name} にはない設定です",
                   detail: [*("直すなら: #{path.last} → #{near}" if near),
                            "テーマ #{theme.name} の #{where}: に書けるキー: #{siblings.join('・')}"])
         end

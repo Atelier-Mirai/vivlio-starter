@@ -69,7 +69,7 @@ module VivlioStarter
           # 規則は、平らにした CSS（ページの種類ごとに 1 枚）のすべてへ足す
           css_paths = Dir.glob(File.join(base_dir, Epub::Stylesheets::EPUB_STYLES_DIR, '*.css'))
           if css_paths.empty?
-            Common.log_warn("[Kindle] #{File.join(base_dir, Epub::Stylesheets::EPUB_STYLES_DIR)} に CSS が無いため、異体字の書体を当てられません")
+            Common.log_warn("[Kindle] #{File.join(base_dir, Epub::Stylesheets::EPUB_STYLES_DIR)} に CSS がないため、異体字の書体を当てられません")
             return html_files
           end
 

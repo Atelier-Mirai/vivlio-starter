@@ -195,7 +195,7 @@ module VivlioStarter
               "config/talk.yml: display.avatar '#{raw}' は不明な表示モードです。" \
               "#{DEFAULT_DISPLAY.avatar} で続行します。",
               detail: "指定できるのは #{AVATAR_MODES.join(' / ')} です" \
-                      '（on=画像のある話者だけ表示 / auto=無ければ自動生成 / off=表示しない）'
+                      '（on=画像のある話者だけ表示 / auto=なければ自動生成 / off=表示しない）'
             )
             DEFAULT_DISPLAY.avatar
           end
@@ -260,7 +260,7 @@ module VivlioStarter
 
           parse_avatar_size(spec['avatar_size'] || spec[:avatar_size],
                             where: "話者 '#{key}' の avatar_size",
-                            fallback: 'display.avatar_size（無ければ既定の 12mm）')
+                            fallback: 'display.avatar_size（なければ既定の 12mm）')
         end
 
         # 簡易アバターに入れる字の上限（talk-avatar-initial-spec.md §5）。

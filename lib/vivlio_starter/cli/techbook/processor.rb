@@ -364,7 +364,7 @@ module VivlioStarter
             }
 
             /* Techbook: 前書き・後書きの h3 マーカー（preface.css の 📚）を画像化。
-               絵文字は同梱書体に無く、CSS の content 経由なので EmojiReplacer も
+               絵文字は同梱書体になく、CSS の content 経由なので EmojiReplacer も
                届かない。ここで打ち消さないと入稿用 PDF に Type 3 が必ず混入する。 */
             body.preface h3::before,
             body.postface h3::before {

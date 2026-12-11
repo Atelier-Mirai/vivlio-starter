@@ -808,8 +808,8 @@ module VivlioStarter
 
           capture_io { run_upgrade(scaffold, yes: true, deps: stub_tool_deps(executed:)) }
 
-          assert_empty executed, 'lock が無ければ bundler を呼ぶ理由がない'
-          refute_path_exists 'Gemfile.lock', '無かった lock を勝手に作ってはならない'
+          assert_empty executed, 'lock がなければ bundler を呼ぶ理由がない'
+          refute_path_exists 'Gemfile.lock', 'なかった lock を勝手に作ってはならない'
         end
       end
 
@@ -1125,7 +1125,7 @@ module VivlioStarter
           out, = with_stdin("n\n") { capture_io { run_upgrade(scaffold) } }
 
           assert_match(/競合\s+stylesheets\/custom\.css/, out, '照合できない祖先は使わず 2-way へ落とすべき')
-          refute_includes out, '同じ場所を変えています', '祖先が無い競合で「同じ場所」とは断定できない'
+          refute_includes out, '同じ場所を変えています', '祖先がない競合で「同じ場所」とは断定できない'
           assert_equal mine, File.read('stylesheets/custom.css')
         end
       end
@@ -1780,7 +1780,7 @@ module VivlioStarter
 
           out, = capture_io { run_upgrade(scaffold, yes: true) }
 
-          assert_match(%r{削除\s+themes/standard/kindle\.css\s+（雛形から無くなったファイル）}, out)
+          assert_match(%r{削除\s+themes/standard/kindle\.css\s+（雛形からなくなったファイル）}, out)
           assert_includes out, '削除 1'
           refute_path_exists 'themes/standard/kindle.css'
           assert_equal [OLD_CSS], Dir.glob('.vs-backup/upgrade/*/themes/standard/kindle.css').map { File.read(it) }
@@ -1805,7 +1805,7 @@ module VivlioStarter
 
           assert_equal CUSTOM_CSS, File.read('themes/standard/epub.css')
           assert_path_exists 'themes/standard/images/old.svg'
-          assert_includes out, 'themes/standard/epub.css は雛形から無くなったファイルですが、変更があるので残しました'
+          assert_includes out, 'themes/standard/epub.css は雛形からなくなったファイルですが、変更があるので残しました'
           assert_match(/epub\.css は.*\n.*置いてあるかぎり読まれます。要らなければ削除してください/, out)
           assert_match(%r{images/old\.svg は.*\n.*読まれません}, out)
           assert_operator out.index('外部ツールの出力'), :<, out.index('themes/standard/epub.css は'), 'ツールの出力で流れないよう最後に出す'
@@ -1959,7 +1959,7 @@ module VivlioStarter
           assert_includes out, 'stylesheets/custom.css へ写してください'
           assert_includes out, 'stylesheets/_v1/components.css（1.x で読んでいたページ: :is(body.chapter, body.appendix, body.preface, body.postface)）'
           assert_includes out, '選択子の前に、読んでいたページを付けてください（例: :is(body.chapter, body.appendix, body.preface, body.postface) .book-title）'
-          refute_includes out, 'diff -u', '1.x の gem が無ければ差分のコマンドは示さない'
+          refute_includes out, 'diff -u', '1.x の gem がなければ差分のコマンドは示さない'
           refute V1Migration.legacy?, '移した後は 1.x の本と見なさない'
         end
       end

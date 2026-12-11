@@ -171,7 +171,7 @@ module VivlioStarter
           within_chdir_project("- 00-preface\n- 11-intro.md\n- 90-tips\n", %w[00-preface 11-intro 90-tips]) do
             error = assert_raises(StandardError) { CatalogLoader.load_catalog }
 
-            assert_includes error.message, '区分の無い並びになっています'
+            assert_includes error.message, '区分のない並びになっています'
             assert_includes error.message, "    PREFACE:\n      - 00-preface\n    CHAPTERS:\n      - 11-intro\n" \
                                            "    APPENDICES:\n      - 90-tips"
           end
@@ -196,7 +196,7 @@ module VivlioStarter
 
             out, err = capture_io { assert_raises(SystemExit) { Common.ensure_required_yaml_files! } }
 
-            assert_includes out + err, '区分の無い並びになっています'
+            assert_includes out + err, '区分のない並びになっています'
             refute_includes out + err, 'doctor --fix'
           end
         end

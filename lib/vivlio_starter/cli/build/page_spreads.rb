@@ -93,7 +93,7 @@ module VivlioStarter
         def add_outline!(pdf, entries = [], offset: 0)
           items = outline_items(page_htmls(Common::BUILD_PDF_DIR, entries), offset:)
           if items.empty?
-            Common.log_info('[outline] title= を書いたページが無いので、しおりを付けません')
+            Common.log_info('[outline] title= を書いたページがないので、しおりを付けません')
             return false
           end
 

@@ -135,7 +135,7 @@ module VivlioStarter
         def stray_detail(stray)
           lineno, kind, heading = stray
           case kind
-          in :trailing       then ["L#{lineno}: この後ろに内容が無いため、白紙のページが 1 枚増えるだけです"]
+          in :trailing       then ["L#{lineno}: この後ろに内容がないため、白紙のページが 1 枚増えるだけです"]
           in :before_heading then ["L#{lineno}: 直後の見出し「#{heading}」の前でページが切れます"]
           end
         end

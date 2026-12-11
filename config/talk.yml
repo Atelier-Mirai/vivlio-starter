@@ -15,7 +15,7 @@
 display:
   style: chat         # chat（吹き出し）/ inline（「名前：発話」の 1 段落）
   name: true          # 話者名を表示する
-  avatar: on          # on（画像を指定した話者だけ）/ auto（画像が無ければ簡易アバター）/ off
+  avatar: on          # on（画像を指定した話者だけ）/ auto（画像がなければ簡易アバター）/ off
   separator: "："     # inline のときの、名前と発話の区切り
   avatar_size: 12     # アバターの直径（mm）。話者ごとの avatar_size が優先
 
