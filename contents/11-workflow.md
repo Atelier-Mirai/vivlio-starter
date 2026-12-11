@@ -142,7 +142,7 @@ zsh -c "$(curl -fsSL https://raw.githubusercontent.com/Atelier-Mirai/vivlio-star
 
 はじめに、次のことをまとめて尋ねます。`y` か `n` を入力して `Enter` を押してください。
 
-- Homebrew（Mac のパッケージ管理ツール）が無ければ、インストールしてよいか
+- Homebrew（Mac のパッケージ管理ツール）がなければ、インストールしてよいか
 - 新しいターミナルでも使えるよう、シェルの設定ファイルに書き込んでよいか
 - PDF を開くのに使うプレビューを操作してよいか（macOS の確認が出たら「許可」を押します）
 - Kindle 向けの電子書籍も作るか（作るなら Kindle Previewer をインストールします）
