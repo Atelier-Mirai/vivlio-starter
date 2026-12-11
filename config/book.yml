@@ -270,10 +270,11 @@ notation:
 
 # ======= 振り仮名（vs furigana:auto → vs furigana:apply） =======
 furigana:
-  level:          # 対象の読者。この水準より上の漢字を含む語に振る
-                  # grade1〜grade6 … 小学 N 年生までに習う漢字には振らない（例: grade4）
-                  # junior … 小学校で習う漢字には振らない（中学で習う字から振る）
-                  # non_joyo … 常用漢字の外の字だけに振る
+  level:          # 振り仮名を振る漢字（対象の読者に合わせて 1 つ書く。例: grade5）
+                  # grade1 … すべての漢字に振る
+                  # grade2〜grade6 … 小学 N 年生以上で習う漢字に振る
+                  # junior … 中学以上で習う漢字に振る
+                  # non_joyo … 常用漢字の外の漢字に振る
   repeat: chapter # chapter … 章ごとに、最初の 1 回だけ振る
                   # all … 出てくるたびに振る
   katakana: false # true … 片仮名だけの語にも、平仮名で振る（ライオン → らいおん）

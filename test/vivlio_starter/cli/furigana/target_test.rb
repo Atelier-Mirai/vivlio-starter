@@ -7,7 +7,7 @@
 #   振る字と振る語の判定（lib/vivlio_starter/cli/furigana/target.rb）
 #
 # 検証内容（仕様: furigana-spec.md §1.3・§1.4、furigana-level-spec.md §3.1）:
-#   TG-01: gradeN は学年が N より上の教育漢字と、教育漢字の外の字に振る
+#   TG-01: gradeN は小学 N 年生以上で習う教育漢字と、教育漢字の外の字に振る。grade1 はすべての漢字に振る
 #   TG-02: junior は教育漢字の外、non_joyo は常用漢字の外だけに振る
 #   TG-03: 漢字でない字には振らない。「々」は直前の字として見る
 #   TG-04: 知らない水準は受け付けない
@@ -20,15 +20,20 @@ require 'vivlio_starter/cli/furigana'
 class TestFuriganaTarget < Minitest::Test
   Target = VivlioStarter::CLI::Furigana::Target
 
-  def test_should_choose_chars_above_the_grade
-    grade4 = Target.new('grade4')
+  def test_should_choose_chars_from_the_grade_up
+    grade5 = Target.new('grade5')
 
-    refute grade4.char?('城')  # 4 年
-    refute grade4.char?('賀')  # 4 年（都道府県名。2020 年度の配当表）
-    assert grade4.char?('態')  # 5 年
-    assert grade4.char?('換')  # 中学
-    assert grade4.char?('碍')  # 常用漢字の外
-    assert Target.new('grade3').char?('城')
+    refute grade5.char?('城')  # 4 年
+    refute grade5.char?('賀')  # 4 年（都道府県名。2020 年度の配当表）
+    assert grade5.char?('態')  # 5 年
+    assert grade5.char?('換')  # 中学
+    assert grade5.char?('碍')  # 常用漢字の外
+    assert Target.new('grade4').char?('城')
+
+    # grade1 は、1 年生で習う字を含め、すべての漢字に振る
+    grade1 = Target.new('grade1')
+    assert(%w[山 人 月 虎 換 碍].all? { grade1.char?(it) })
+    refute grade1.char?('あ')
   end
 
   def test_should_choose_chars_outside_school_or_joyo

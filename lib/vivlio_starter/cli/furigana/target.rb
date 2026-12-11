@@ -21,6 +21,8 @@ module VivlioStarter
     module Furigana
       # 振る字と振る語の判定。
       class Target
+        # 値は、振り仮名を振る漢字の始まり（gradeN は小学 N 年生以上で習う漢字。grade1 はすべての漢字）。
+        # 「N 年生までの漢字には振らない」の意味から、2026-12-11 に肯定の形へ変えた（furigana-spec.md §9.4）
         LEVELS = [*(1..6).map { "grade#{it}" }, 'junior', 'non_joyo'].freeze
 
         # 常用漢字の外（JIS 第一・第二水準の外を含む）
@@ -60,7 +62,7 @@ module VivlioStarter
           case @level
           in /\Agrade\d\z/
             grade = levels.grade_of(char)
-            grade.nil? || grade > @level.delete_prefix('grade').to_i
+            grade.nil? || grade >= @level.delete_prefix('grade').to_i
           in 'junior' then levels.level_of(char) != :kyoiku
           in 'non_joyo' then NON_JOYO.include?(levels.level_of(char))
           end

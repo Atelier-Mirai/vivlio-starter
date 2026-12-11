@@ -37,7 +37,7 @@ module VivlioStarter
               vs furigana:apply      - 確認用のファイルのとおりに、原稿へ振り仮名を書き込む
 
             ワークフロー:
-              1. config/book.yml の furigana.level に、対象の読者を書く（例: grade4）
+              1. config/book.yml の furigana.level に、振り仮名を振る漢字を書く（例: grade5 は小学 5 年生以上で習う漢字）
                  片仮名だけの語（ライオン）にも振るなら furigana.katakana: true（絵本は初めから true）
               2. vs furigana:auto    → _furigana_review.md を生成
               3. _furigana_review.md を確かめて直す（[f]=振る、[ ]=今回は振らない、[n]=今後も振らない）
@@ -45,7 +45,7 @@ module VivlioStarter
 
             章の指定:
               vs furigana:auto 12          # 12 章だけ
-              vs furigana:auto --level grade4   # 基準をその回だけ変える
+              vs furigana:auto --level grade5   # 基準をその回だけ変える
               vs furigana:apply --dry-run       # 書き換える行を見るだけ
 
             MeCab が要ります（vs doctor で確かめられます）。
@@ -59,7 +59,7 @@ module VivlioStarter
         self.description = '振り仮名を振る語と読みを調べ、確認用のファイルを書きます（原稿は変えません）'
 
         options do
-          option '--level <value>', '振り仮名の基準をこの回だけ変える（grade1〜grade6・junior・non_joyo）', key: :level
+          option '--level <value>', '振り仮名の基準をこの回だけ変える（grade1〜grade6・junior・non_joyo。grade1 はすべての漢字）', key: :level
           option '--force', '直された _furigana_review.md も作り直す', default: false, key: :force
           option '-h/--help', 'このコマンドの使い方を表示', key: :help
         end

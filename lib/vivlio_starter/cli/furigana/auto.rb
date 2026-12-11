@@ -121,19 +121,19 @@ module VivlioStarter
 
         def report_missing_level
           Common.log_error('振り仮名の基準が決まっていません', detail: [
-            'config/book.yml に、対象の読者に合わせて書いてください',
+            'config/book.yml に、振り仮名を振る漢字を、対象の読者に合わせて書いてください',
             '例: furigana:',
-            '      level: grade4   # 小学 4 年生まで習う漢字には振らない',
-            '使える値: grade1〜grade6 / junior（中学で習う字から振る） / non_joyo（常用漢字の外だけ）',
-            '1 回だけ試すなら: vs furigana:auto --level grade4'
+            '      level: grade5   # 小学 5 年生以上で習う漢字に振る',
+            '使える値: grade1（すべての漢字に振る） / grade2〜grade6（小学 N 年生以上で習う漢字に振る） / junior（中学以上で習う漢字に振る） / non_joyo（常用漢字の外の漢字に振る）',
+            '1 回だけ試すなら: vs furigana:auto --level grade5'
           ])
           1
         end
 
         def report_unknown(level)
           Common.log_error("振り仮名の基準「#{level}」は使えません", detail: [
-            '使える値: grade1〜grade6 / junior（中学で習う字から振る） / non_joyo（常用漢字の外だけ）',
-            '例: vs furigana:auto --level grade4'
+            '使える値: grade1（すべての漢字に振る） / grade2〜grade6（小学 N 年生以上で習う漢字に振る） / junior（中学以上で習う漢字に振る） / non_joyo（常用漢字の外の漢字に振る）',
+            '例: vs furigana:auto --level grade5'
           ])
           1
         end

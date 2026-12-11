@@ -120,8 +120,8 @@ module VivlioStarter
 
         def level_description(level)
           case level
-          in 'grade6' then '中学以上で習う漢字を含む語に振ります'
-          in /\Agrade(\d)\z/ then "小学 #{level.delete_prefix('grade').to_i + 1} 年以上で習う漢字を含む語に振ります"
+          in 'grade1' then 'すべての漢字を含む語に振ります'
+          in /\Agrade(\d)\z/ then "小学 #{level.delete_prefix('grade')} 年以上で習う漢字を含む語に振ります"
           in 'junior' then '中学以上で習う漢字を含む語に振ります'
           in 'non_joyo' then '常用漢字の外の字を含む語に振ります'
           end

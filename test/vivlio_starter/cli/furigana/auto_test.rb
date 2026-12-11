@@ -70,6 +70,7 @@ class TestFuriganaAuto < Minitest::Test
 
       assert_equal 0, status
       review = File.read(Furigana::Review::PATH)
+      assert_includes review, "- 基準: grade4（小学 4 年以上で習う漢字を含む語に振ります）\n"
       assert_includes review, "- [f] **喫茶店** → {喫茶店|きっさてん}　1 か所（12-mori.md:1「…は、駅前の喫茶店で躊躇う。」）\n"
       assert_includes review, "- [f] **躊躇う** → {躊躇|ためら}う　1 か所（12-mori.md:1「…の喫茶店で躊躇う。」）\n"
       assert_includes review, "- [ ] **真琴** → {真琴|？}　1 か所（12-mori.md:1「真琴は、駅前の…」）`人名`\n"
