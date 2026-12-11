@@ -111,8 +111,9 @@ class NotationCoverageTest < Minitest::Test
 
     # **リポジトリの bin/vs を直接叩く。** PATH 上の `vs` は導入済み gem を使うため、
     # 変更が反映されないまま検証してしまう（rake reinstall を要らなくする）。
+    # 組んだ PDF をプレビューで開かせない（rake test のたびに notationbook_v0.1.0.pdf が開いていた）。
     def run_vs(dir, *args, env: {})
-      system(env, RbConfig.ruby, "-I#{File.join(REPO_ROOT, 'lib')}", File.join(REPO_ROOT, "bin", "vs"),
+      system({ "VS_NO_PDF_PREVIEW" => "1" }.merge(env), RbConfig.ruby, "-I#{File.join(REPO_ROOT, 'lib')}", File.join(REPO_ROOT, "bin", "vs"),
              *args, chdir: dir, out: File::NULL, err: File::NULL)
     end
   end
