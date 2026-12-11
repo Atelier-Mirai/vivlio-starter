@@ -12,6 +12,7 @@
 #   AU-03: 基準が無い・知らない値・MeCab が無いときは 🔴 で止め、ファイルを書かない
 #   AU-04: 著者が直したレビューのファイルは上書きしない。--force で作り直す
 #   AU-05: 要約値の行を消したファイルも、直したものと見る
+#   AU-06: katakana: true なら片仮名の語を 1 節に載せ、案内の行と要約値の行に katakana=true を書く。true・false 以外は 🔴
 # ================================================================
 
 require_relative '../../../test_helper'
@@ -132,6 +133,30 @@ class TestFuriganaAuto < Minitest::Test
 
       refute Furigana::Review.edited?(untouched)
       assert Furigana::Review.edited?(untouched.sub(/^<!-- vs:furigana.*\n/, ''))
+    end
+  end
+
+  def test_should_list_katakana_words_when_asked
+    words = { 'ライオン' => %w[名詞 一般 * ライオン], 'ケーキ' => %w[名詞 一般 * ケーキ] }
+    in_book("あれは何？「ライオン」\n\nケーキもあります。\n") do
+      # 漢字の無い行（3 行目）も読む
+      status, out = run_auto(level: 'grade4', analyzer: FakeAnalyzer.new(words), katakana: true)
+
+      assert_equal 0, status
+      review = File.read(Furigana::Review::PATH)
+      assert_includes review, "- 片仮名: 片仮名だけの語にも、平仮名で振ります（長音「ー」は前の音の母音で書きます。ケーキ → けえき）\n"
+      assert_includes review, "- [f] **ライオン** → {ライオン|らいおん}　1 か所（12-mori.md:1「…れは何？「ライオン」」）`片仮名`\n"
+      assert_includes review, "- [f] **ケーキ** → {ケーキ|けえき}　1 か所（12-mori.md:3「ケーキもあります…」）`片仮名`\n"
+      assert_match(/^<!-- vs:furigana level=grade4 repeat=chapter katakana=true digest=\h{12} -->\n\z/, review)
+      assert_includes out, '（基準 grade4・範囲 chapter・片仮名にも振る）'
+
+      status, out = run_auto(level: 'grade4', analyzer: FakeAnalyzer.new(words), katakana: false, force: true)
+      assert_equal 0, status
+      assert_includes out, '振り仮名を振る語はありませんでした（基準 grade4・範囲 chapter）'
+
+      status, out = run_auto(level: 'grade4', analyzer: FakeAnalyzer.new(words), katakana: 'yes', force: true)
+      assert_equal 1, status
+      assert_includes out, '🔴 furigana.katakana の値「yes」は使えません'
     end
   end
 end

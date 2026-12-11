@@ -36,7 +36,7 @@ module VivlioStarter
         # @return [Array<Occurrence>] 見ない所（:never）の語は含めない
         def scan(chapter, text)
           Manuscript.lines(text).flat_map do |line|
-            next [] unless line.plain.match?(/\p{Han}/) && !line.zones.all?(:never)
+            next [] unless @reading.worth_reading?(line.plain) && !line.zones.all?(:never)
 
             @reading.candidates(line.plain).filter_map do |candidate|
               finish = candidate.start + candidate.surface.length

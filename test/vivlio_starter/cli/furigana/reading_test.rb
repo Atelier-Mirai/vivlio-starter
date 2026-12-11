@@ -15,6 +15,7 @@
 #   RD-06: 漢字 1 字だけの語は 2 節で、MeCab の読みを下書きにする
 #   RD-07: 読みに漢字が残る語（「々」だけの語）は未知の語
 #   RD-08: 実物の MeCab で、分かれてしまう語と読み違える語を補助辞書が拾う（MeCab がある環境だけ）
+#   RD-09: 片仮名の語（katakana: true）は字から読みを作って 1 節（`片仮名`）。MeCab が読めない語にも振る。辞書の readings・skip が先に当たる
 # ================================================================
 
 require_relative '../../../test_helper'
@@ -40,8 +41,8 @@ class TestFuriganaReading < Minitest::Test
     end
   end
 
-  def reading(*analyses, level: 'grade4', dictionary: Furigana::Dictionary.empty, mazegaki: {})
-    Furigana::Reading.new(target: Furigana::Target.new(level), dictionary:,
+  def reading(*analyses, level: 'grade4', dictionary: Furigana::Dictionary.empty, mazegaki: {}, katakana: false)
+    Furigana::Reading.new(target: Furigana::Target.new(level, katakana:), dictionary:,
                           analyzer: FakeAnalyzer.new(*analyses), mazegaki:)
   end
 
@@ -138,5 +139,20 @@ class TestFuriganaReading < Minitest::Test
     assert_equal [:auto, '補助辞書'], result['碍子']
     assert_equal :ask, result['筐体'].first
     assert_equal :ask, result['閾値'].first
+  end
+
+  def test_should_read_katakana_words_from_their_letters
+    analysis = [%w[あれ 名詞 代名詞 * アレ], %w[は 助詞], %w[何 名詞 代名詞 * ナニ], %w[？ 記号],
+                %w[ライオン 名詞 一般 * ライオン], %w[と 助詞], ['ガオー', '名詞', '一般', '*', nil],
+                %w[と 助詞], %w[ヴァイオリン 名詞 一般 * ヴァイオリン], %w[と 助詞], %w[ページ 名詞 一般 * ページ]]
+    sentence = 'あれは何？ライオンとガオーとヴァイオリンとページ'
+    dictionary = Furigana::Dictionary.new(readings: { 'ヴァイオリン' => 'ばいおりん' }, skip: Set['ページ'])
+
+    assert_equal [['ライオン', :auto, '{ライオン|らいおん}', '片仮名'], ['ガオー', :auto, '{ガオー|がおお}', '片仮名'],
+                  ['ヴァイオリン', :auto, '{ヴァイオリン|ばいおりん}', '辞書'], ['ページ', :skip, '', nil]],
+                 summary(reading(analysis, dictionary:, katakana: true).candidates(sentence))
+
+    # katakana が false なら、片仮名の語は挙げない（辞書にあっても）
+    assert_empty summary(reading(analysis, dictionary:).candidates(sentence))
   end
 end

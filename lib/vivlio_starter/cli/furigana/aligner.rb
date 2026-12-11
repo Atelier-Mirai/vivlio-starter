@@ -90,6 +90,23 @@ module VivlioStarter
 
         def hiragana(text) = text.to_s.tr('ァ-ヶ', 'ぁ-ゖ')
 
+        # 平仮名の母音（長音「ー」を前の音の母音で書くため）。小さい字は、その字の母音
+        VOWELS = {
+          'あ' => 'あかさたなはまやらわがざだばぱぁゃゎゕ',
+          'い' => 'いきしちにひみりゐぎじぢびぴぃ',
+          'う' => 'うくすつぬふむゆるぐずづぶぷぅゅゔ',
+          'え' => 'えけせてねへめれゑげぜでべぺぇゖ',
+          'お' => 'おこそとのほもよろをごぞどぼぽぉょ'
+        }.flat_map { |vowel, kana| kana.chars.map { [it, vowel] } }.to_h.freeze
+
+        # 片仮名の語の読み。平仮名に直し、長音「ー」は前の音の母音にする（ケーキ → けえき・
+        # コーヒー → こおひい。2026-12-11 ユーザー決定）。前が「ん」「っ」など母音の無い字なら「ー」のまま
+        def katakana_reading(word)
+          hiragana(word).each_char.with_object(+'') do |char, reading|
+            reading << (char == 'ー' ? VOWELS.fetch(reading[-1].to_s, 'ー') : char)
+          end
+        end
+
         def kanji?(chunk) = chunk.match?(/\A#{KANJI_RUN}\z/o)
 
         # 漢字の並びを捕まえる型。仮名の並びは平仮名に直した字そのもの

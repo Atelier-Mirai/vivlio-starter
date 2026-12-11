@@ -28,8 +28,9 @@ module VivlioStarter
         PATH = '_furigana_review.md'
 
         # 末尾の要約値の行
+        # katakana は片仮名にも振ったときだけ（無い行は、片仮名に振らずに作ったもの）
         # chapters は章を指定して走らせたときだけ（apply が同じ章を読み直すため。原稿のファイル名から .md を除いた形）
-        FOOTER = /^<!-- vs:furigana level=(?<level>\S+) repeat=(?<repeat>\S+)(?: chapters=(?<chapters>\S+))? digest=(?<digest>\h+) -->\n?/
+        FOOTER = /^<!-- vs:furigana level=(?<level>\S+) repeat=(?<repeat>\S+)(?: katakana=(?<katakana>true))?(?: chapters=(?<chapters>\S+))? digest=(?<digest>\h+) -->\n?/
 
         # 節ごとの行の印（1 節は振る、2 節は今回は振らない）
         MARKS = { auto: '[f]', ask: '[ ]' }.freeze
@@ -39,10 +40,12 @@ module VivlioStarter
         # @param plan [Plan]
         # @return [String] ファイルの中身（要約値の行を含む）
         # @param chapters [Array<String>, nil] 章を指定したときの原稿の名前（12-mori）。全部の章なら nil
-        def render(plan, level:, repeat:, web_novel: false, chapters: nil)
+        # @param katakana [Boolean] 片仮名だけの語にも振ったか（furigana.katakana）
+        def render(plan, level:, repeat:, katakana: false, web_novel: false, chapters: nil)
           body = +"# 振り仮名のレビュー\n\n"
           body << "- 基準: #{level}（#{level_description(level)}）\n"
           body << "- 範囲: #{repeat}（#{repeat == 'all' ? '出てくるたびに振ります' : '章ごとに、最初の 1 回だけ振ります'}）\n"
+          body << "- 片仮名: 片仮名だけの語にも、平仮名で振ります（長音「ー」は前の音の母音で書きます。ケーキ → けえき）\n" if katakana
           body << "- 右側（→ の後）が、原稿に書き込まれる形です。違っていたら、右側を直してください。\n"
           body << "- 印: [f] 振る ／ [ ] 今回は振らない ／ [n] 今後も振らない（config/furigana.yml に登録します）\n"
           body << "- 直したら: vs furigana:apply\n\n"
@@ -51,7 +54,7 @@ module VivlioStarter
           body << "## 3. 振らない語（config/furigana.yml の skip）\n\n"
           body << "- #{plan.skipped.empty? ? NONE : plan.skipped.join('・')}\n\n"
           scope = chapters ? " chapters=#{chapters.join(',')}" : ''
-          "#{body}<!-- vs:furigana level=#{level} repeat=#{repeat}#{scope} digest=#{digest(body)} -->\n"
+          "#{body}<!-- vs:furigana level=#{level} repeat=#{repeat}#{' katakana=true' if katakana}#{scope} digest=#{digest(body)} -->\n"
         end
 
         # 著者が直したファイルか。要約値の行が無いもの（消したもの）も直したものと見る
@@ -74,9 +77,9 @@ module VivlioStarter
         # 読み取った 1 語。line_number はレビューのファイルの行番号、section は 1・2
         Entry = Data.define(:line_number, :mark, :surface, :form, :section)
 
-        # 読み取った全体。malformed は [行番号, 行] の並び、level・repeat・chapters は要約値の行から
+        # 読み取った全体。malformed は [行番号, 行] の並び、level・repeat・katakana・chapters は要約値の行から
         # （行が消されていれば nil）
-        Parsed = Data.define(:entries, :malformed, :level, :repeat, :chapters)
+        Parsed = Data.define(:entries, :malformed, :level, :repeat, :katakana, :chapters)
 
         # @return [Parsed]
         def parse(content)
@@ -98,6 +101,7 @@ module VivlioStarter
           end
           footer = content.match(FOOTER)
           Parsed.new(entries:, malformed:, level: footer&.[](:level), repeat: footer&.[](:repeat),
+                     katakana: footer && footer[:katakana] == 'true',
                      chapters: footer&.[](:chapters)&.split(','))
         end
 

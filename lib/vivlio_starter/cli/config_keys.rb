@@ -136,6 +136,8 @@ module VivlioStarter
       # vs furigana の基準の水準と振る範囲（furigana-spec.md §1.4）。基準は著者が決めるので既定値を置かない
       %i[furigana level]                              => Spec[default: nil],
       %i[furigana repeat]                             => Spec[default: "chapter"],
+      # 片仮名だけの語にも振るか（furigana-spec.md §9。絵本の種類の既定値は true）
+      %i[furigana katakana]                           => Spec[default: false],
 
       # ------- index_glossary -------
       %i[index_glossary enabled]                      => Spec[default: true],

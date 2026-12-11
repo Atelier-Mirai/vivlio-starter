@@ -38,6 +38,7 @@ module VivlioStarter
 
             ワークフロー:
               1. config/book.yml の furigana.level に、対象の読者を書く（例: grade4）
+                 片仮名だけの語（ライオン）にも振るなら furigana.katakana: true（絵本は初めから true）
               2. vs furigana:auto    → _furigana_review.md を生成
               3. _furigana_review.md を確かめて直す（[f]=振る、[ ]=今回は振らない、[n]=今後も振らない）
               4. vs furigana:apply   → 書き換える行を見て、y で書き込む（元の原稿は .vs-backup/furigana/ へ）

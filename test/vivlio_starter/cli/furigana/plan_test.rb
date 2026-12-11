@@ -25,6 +25,8 @@ class TestFuriganaPlan < Minitest::Test
   class FakeReading
     def initialize(words) = @words = words
 
+    def worth_reading?(text) = text.match?(/\p{Han}/)
+
     def candidates(sentence)
       @words.flat_map do |word, (section, reading)|
         segments = reading ? Furigana::Aligner.align(word, reading) : Furigana::Reading.unknown_draft(word)

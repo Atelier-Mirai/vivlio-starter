@@ -11,6 +11,7 @@
 #   AL-02: 割り付けが決まらない語は nil（読みが表層の仮名と合わない・当て方が 2 通り）
 #   AL-03: vs の記法と投稿サイトの記法で書く
 #   AL-04: 書き込む形を区切りに読み戻す（両方の記法・記法の無い形は nil）
+#   AL-05: 片仮名の語の読みは平仮名に直し、長音「ー」を前の音の母音で書く（furigana-spec.md §9）
 # ================================================================
 
 require_relative '../../../test_helper'
@@ -90,5 +91,15 @@ class TestFuriganaAligner < Minitest::Test
     assert_equal [Segment.new('お', nil), Segment.new('茶', 'ちゃ')], Aligner.parse('お{茶|ちゃ}')
     assert_nil Aligner.parse('記法の無い形')
     assert_nil Aligner.parse('{閉じていない|よみ')
+  end
+
+  def test_should_write_katakana_reading_with_long_vowels
+    expected = { 'ライオン' => 'らいおん', 'ケーキ' => 'けえき', 'コーヒー' => 'こおひい',
+                 'キュー' => 'きゅう', 'ショー' => 'しょお', 'ヴァイオリン' => 'ゔぁいおりん',
+                 'ゴール' => 'ごおる', 'ガオーー' => 'がおおお' }
+    assert_equal expected, expected.keys.to_h { [it, Aligner.katakana_reading(it)] }
+
+    # 前が母音の無い字なら「ー」のまま
+    assert_equal 'らんー', Aligner.katakana_reading('ランー')
   end
 end

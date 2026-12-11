@@ -11,6 +11,7 @@
 #   TG-02: junior は教育漢字の外、non_joyo は常用漢字の外だけに振る
 #   TG-03: 漢字でない字には振らない。「々」は直前の字として見る
 #   TG-04: 知らない水準は受け付けない
+#   TG-05: katakana: true なら片仮名だけの語も振る語にする。「ー」だけ・「ヶ」・漢字と混ざる語は片仮名の語にしない
 # ================================================================
 
 require_relative '../../../test_helper'
@@ -57,5 +58,20 @@ class TestFuriganaTarget < Minitest::Test
     assert Target.valid?('grade6')
     refute Target.valid?('grade7')
     assert_raises(ArgumentError) { Target.new('kids') }
+  end
+
+  def test_should_choose_katakana_words_only_when_asked
+    on = Target.new('grade4', katakana: true)
+    off = Target.new('grade4')
+
+    assert on.word?('ライオン')
+    assert on.word?('コーヒー')
+    refute off.word?('ライオン')
+    refute on.word?('ーー')
+    refute on.word?('ヶ')
+    refute on.word?('アメリカ人')       # 人は 1 年。漢字の判定に任せる
+    assert on.word?('ペンギン', '何')
+    assert on.katakana_word?('ガオー')
+    refute off.katakana_word?('ガオー')
   end
 end

@@ -14,6 +14,8 @@
 #   2. 著者の辞書の readings → :auto（辞書）
 #   3. 補助辞書（交ぜ書き辞書）→ MeCab の読みが交ぜ書きの形に合えば :auto（補助辞書）、違えば :ask
 #   4. MeCab → 未知語・固有名詞・上位の解析で読みが割れる・割り付けが決まらない語は :ask、ほかは :auto
+#   片仮名の語（furigana.katakana）は、4 の代わりに字から読みを作る（平仮名に直し、長音は前の母音）。
+#   読みが字で決まるので MeCab の読みは使わない（未知語の「ガオー」にも振れる）。1・2 の辞書は先に当たる
 #
 # なぜ辞書の語を MeCab より先に当てるのか:
 #   MeCab が分けてしまう語（「筐体」→ 筐〈かたみ〉＋体、「冪乗」→ 冪＋乗）を 1 語として扱うため。
@@ -43,6 +45,8 @@ module VivlioStarter
 
         ONE_KANJI = '1 字の語'
 
+        KATAKANA = '片仮名'
+
         PROPER_LABELS ={ '人名' => '人名', '地域' => '地名' }.freeze
 
         # @param target [Target]
@@ -61,6 +65,12 @@ module VivlioStarter
                           mazegaki.keys.map { [it, :mazegaki] })
                          .uniq(&:first)
                          .sort_by { |word, _| -word.length }
+        end
+
+        # 語に分けて調べる値打ちのある行か。振る語の無い行（漢字が無く、片仮名に振らないか片仮名も無い行）は
+        # MeCab に掛けない
+        def worth_reading?(text)
+          text.match?(/\p{Han}/) || (@target.katakana? && text.match?(/[ァ-ヴヷ-ヺ]/))
         end
 
         # 文の中の振る語。文の頭からの順。
@@ -83,6 +93,7 @@ module VivlioStarter
             in :skip then Candidate.new(surface:, start:, segments: [], section: :skip, label: nil)
             in :dictionary then from_dictionary(surface, start)
             in :mazegaki then from_mazegaki(surface, start, best)
+            in Token if @target.katakana_word?(surface) then from_katakana(surface, start)
             in Token then from_mecab(source, analyses)
             end
           end
@@ -153,6 +164,10 @@ module VivlioStarter
           return ask(surface, token.start, '割り付けが決まらない', Aligner.whole(surface, reading)) unless segments
 
           auto(surface, token.start, segments, nil)
+        end
+
+        def from_katakana(surface, start)
+          auto(surface, start, [Segment.new(surface, Aligner.katakana_reading(surface))], KATAKANA)
         end
 
         # 漢字 1 字だけの語か（「人々」のように踊り字が続くものを含む。送り仮名のある語は含めない）

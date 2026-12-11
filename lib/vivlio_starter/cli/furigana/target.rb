@@ -5,6 +5,7 @@
 # ================================================================
 # 責務:
 #   振り仮名の基準の水準（furigana.level）から、振る字と振る語を決める。
+#   furigana.katakana が true なら、片仮名だけの語（ライオン・ケーキ）も振る語にする。
 #
 # なぜ KanjiLevels をそのまま使うのか:
 #   vs metrics の「ルビ候補」と同じ表で判定すれば、二つのコマンドの字の判定が食い違わない
@@ -28,16 +29,28 @@ module VivlioStarter
         # 漢字の字。踊り字の「々」は直前の字と同じ扱いにするので、ここでは外す
         HAN = /(?![々〻〇])\p{Han}/
 
+        # 片仮名だけの語（長音「ー」を含む。「ー」だけの並びと、漢字として扱う「ヵ」「ヶ」は除く）
+        KATAKANA_WORD = /\A(?=.*[ァ-ヴヷ-ヺ])[ァ-ヴヷ-ヺー]+\z/
+
         attr_reader :level
 
         def self.valid?(level) = LEVELS.include?(level.to_s)
 
+        def self.katakana_word?(surface) = surface.match?(KATAKANA_WORD)
+
         # @param level [String] LEVELS のどれか
-        def initialize(level)
+        # @param katakana [Boolean] 片仮名だけの語にも振るか（furigana.katakana。絵本の動物の名前など）
+        def initialize(level, katakana: false)
           raise ArgumentError, "unknown furigana level: #{level}" unless self.class.valid?(level)
 
           @level = level.to_s
+          @katakana = katakana
         end
+
+        def katakana? = @katakana
+
+        # 片仮名の語として振る語か
+        def katakana_word?(surface) = @katakana && self.class.katakana_word?(surface)
 
         # 振る字か。漢字でない字は振らない
         def char?(char)
@@ -53,9 +66,11 @@ module VivlioStarter
           end
         end
 
-        # 振る字を 1 つ以上含む語か。「々」は直前の字として見る（「人々」は「人」の水準）。
+        # 振る語か: 片仮名の語として振るか、振る字を 1 つ以上含むか。「々」は直前の字として見る（「人々」は「人」の水準）。
         # @param preceding [String, nil] 語の直前の字（語が「々」で始まるとき使う）
         def word?(surface, preceding = nil)
+          return true if katakana_word?(surface)
+
           previous = preceding
           surface.each_char.any? do |char|
             char = previous.to_s if char == '々'

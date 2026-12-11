@@ -52,8 +52,10 @@ module VivlioStarter
         # @param analyzer [Analyzer] MeCab の窓口（テストでは差し替える）
         # @param web_novel [Boolean] 投稿サイトの記法で書き込む本か（notation.web_novel）
         # @param input [IO] 確認の答えの読み取り先（テストでは差し替える）
+        # @param katakana [Object] 要約値の行が無いときの furigana.katakana の値
         # @return [Integer] 終了コード
-        def run(dry_run: false, analyzer: Analyzer.new, web_novel: Common.web_novel?, input: $stdin)
+        def run(dry_run: false, analyzer: Analyzer.new, web_novel: Common.web_novel?, input: $stdin,
+                katakana: Auto.katakana_setting)
           # --- レビューのファイルと道具の確かめ ---
           return report_missing_review unless File.exist?(Review::PATH)
 
@@ -64,13 +66,19 @@ module VivlioStarter
           return Auto.report_missing_level if level.to_s.strip.empty?
           return Auto.report_unknown(level) unless Target.valid?(level)
           return Auto.report_unknown_repeat(repeat) unless Plan::REPEATS.include?(repeat)
+
+          # 要約値の行が残っていれば、片仮名に振ったかもそこから読む（行が消されていれば book.yml）
+          katakana = review.katakana.nil? ? katakana : review.katakana
+          return Auto.report_unknown_katakana(katakana) unless [true, false, nil].include?(katakana)
+
+          katakana = katakana == true
           return Auto.report_missing_mecab('vs furigana:apply') unless analyzer.available?
 
           dictionary = Dictionary.load
 
           # --- 印と右側を読み、今の原稿で書き込む出現を決め直す ---
           paths = Auto.chapter_paths(review.chapters || [])
-          plan = Auto.plan_for(paths, level:, repeat:, dictionary:, analyzer:)
+          plan = Auto.plan_for(paths, level:, repeat:, katakana:, dictionary:, analyzer:)
           sorted = sort_entries(review.entries, plan)
           edits = line_edits(plan, sorted.forms, paths, web_novel)
 

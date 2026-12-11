@@ -64,6 +64,7 @@ module VivlioStarter
           %i[lint ruleset]            => 'minimal',
           %i[metrics use]             => 'none',
           %i[furigana repeat]         => 'all',
+          %i[furigana katakana]       => true,
           %i[theme name]              => 'picture-book',
           %i[typography body font]    => 'Zen Maru Gothic',
           %i[typography heading font] => 'Zen Maru Gothic',

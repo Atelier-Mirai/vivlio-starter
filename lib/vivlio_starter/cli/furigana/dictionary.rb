@@ -16,6 +16,8 @@
 # ================================================================
 
 require 'yaml'
+require_relative 'aligner'
+require_relative 'target'
 
 module VivlioStarter
   module CLI
@@ -51,7 +53,8 @@ module VivlioStarter
         def skip?(word) = skip.include?(word)
 
         # 辞書の語の区切り。値が書き込む形ならそれを、読みなら割り付けた形を返す。
-        # 割り付けが 1 通りに決まらない、または書き込む形の親文字が語と合わなければ nil
+        # 割り付けが 1 通りに決まらない、または書き込む形の親文字が語と合わなければ nil。
+        # 片仮名の語（ヴァイオリン: ばいおりん）は漢字が無く割り付けられないので、語の全体に当てる
         # @return [Array<Segment>, nil]
         def segments(word)
           value = readings[word] or return nil
@@ -60,7 +63,7 @@ module VivlioStarter
             parts = Aligner.parse(value)
             parts if parts && parts.map(&:base).join == word
           else
-            Aligner.align(word, value)
+            Aligner.align(word, value) || (Aligner.whole(word, value) if Target.katakana_word?(word))
           end
         end
       end

@@ -427,6 +427,7 @@ Kindle の囲みの 3 点の型（`.claude/CLAUDE.md` の「Kindle degradation c
 | `notation.web_novel` | 新設 | `false` | 小説投稿サイトの記法を読む（§7.1） |
 | `furigana.level` | 新設 | 無し | `vs furigana` の基準の水準（`grade1`〜`grade6`・`junior`・`non_joyo`）。無ければ `vs furigana:auto` が 🔴。`furigana-spec.md` §1.4 |
 | `furigana.repeat` | 新設 | `chapter` | 種類の既定値で `picture_book` は `all`。`furigana-spec.md` §2.2 |
+| `furigana.katakana` | 新設 | `false` | 片仮名だけの語にも振るか。種類の既定値で `picture_book` は `true`。`furigana-spec.md` §9 |
 | `metrics.use` | 値を追加 | `standard` | `none` を足す（分量の判定をしない）。§6 |
 | `output.epub.layout`・`output.kindle.layout` | 廃止 | | 案内文: 「レイアウトは本全体で一つです。page.layout に書いてください」。値は `reflowable` しか有効でなかったので、`moved_to:` は付けない |
 

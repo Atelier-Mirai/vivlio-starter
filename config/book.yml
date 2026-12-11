@@ -276,6 +276,9 @@ furigana:
                   # non_joyo … 常用漢字の外の字だけに振る
   repeat: chapter # chapter … 章ごとに、最初の 1 回だけ振る
                   # all … 出てくるたびに振る
+  katakana: false # true … 片仮名だけの語にも、平仮名で振る（ライオン → らいおん）
+                  #        長音「ー」は前の音の母音で書く（ケーキ → けえき）
+                  # false … 漢字を含む語だけに振る
 
 # ======= 索引・用語集共通設定 =======
 index_glossary:

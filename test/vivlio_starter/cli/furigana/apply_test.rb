@@ -15,6 +15,7 @@
 #   AP-05: 投稿サイトの記法の本では ｜親文字《よみ》 で書き込む
 #   AP-06: 書き換えが 40 行を超えると、全部を _furigana_apply_preview.md に書く
 #   AP-07: レビューのファイルが無い・MeCab が無いときは 🔴 で止める
+#   AP-08: 要約値の行の katakana=true を読み、book.yml が false でも片仮名の語を書き込む。行の無い古いファイルは片仮名に振らない
 # ================================================================
 
 require_relative '../../../test_helper'
@@ -217,5 +218,22 @@ class TestFuriganaApply < Minitest::Test
                  parsed.entries.map { [it.line_number, it.mark, it.surface, it.form] }
     assert_empty parsed.malformed
     assert_equal ['grade4', 'all', %w[12-mori 13-yoru]], [parsed.level, parsed.repeat, parsed.chapters]
+  end
+
+  def test_should_follow_katakana_setting_in_footer
+    words = { 'ライオン' => %w[名詞 一般 * ライオン] }
+    in_book("あれは何？「ライオン」\n") do
+      capture_io { Furigana::Auto.run([], level: 'grade4', analyzer: FakeAnalyzer.new(words), katakana: true) }
+      out, = capture_io do
+        Furigana::Apply.run(analyzer: FakeAnalyzer.new(words), input: StringIO.new("y\n"), katakana: false)
+      end
+
+      assert_includes out, '1 行を書き換えました'
+      assert_equal "あれは何？「{ライオン|らいおん}」\n", File.read('contents/12-mori.md')
+    end
+
+    parsed = Furigana::Review.parse("<!-- vs:furigana level=grade4 repeat=all digest=0123456789ab -->\n")
+    assert_equal false, parsed.katakana
+    assert_nil Furigana::Review.parse("- [f] **語** → 語\n").katakana
   end
 end
