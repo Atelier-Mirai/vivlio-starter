@@ -5,8 +5,8 @@
 # ================================================================
 # テスト対象:
 #   Build::VideoReplacement（video-spec.md §4.1）
-#   - PDF: <video> をポスター画像へ。url= があれば a.vs-video-link で包む（再生の印は CSS）。
-#     入稿用 PDF を作るビルドでは、url= の QR コード（img.vs-video-qr）を下に添える
+#   - PDF（閲覧用・入稿用）: <video> をポスター画像へ。url= があれば a.vs-video-link で包み、
+#     QR コード（img.vs-video-qr）をリンクの中に置く（CSS が右下に重ねる）
 #   - Kindle: ポスター画像と、字のリンク「▶ 動画を見る」。画像はリンクにしない
 #   - キャプションと図の属性はそのまま
 # ================================================================
@@ -40,16 +40,17 @@ module VivlioStarter
         assert_equal '動画 1-1: 操作', figure.at_css('figcaption').text
       end
 
-      # 入稿用 PDF を作るビルドでは、url= の QR コードをポスター画像の下に書いておく（CSS が閲覧用 PDF では隠す）
-      def test_should_add_qr_code_below_the_linked_poster_when_given_a_qr_writer
+      # QR は重ねる位置の基準（ポスター画像の箱）になるリンクの中に、ポスター画像の後に置く
+      def test_should_put_qr_code_inside_the_link_after_the_poster
         urls = []
         doc = parse(FIGURE)
         Build::VideoReplacement.for_pdf!(doc, qr: ->(url) { urls << url; 'images/qr/abc.svg' })
 
         figure = doc.at_css('figure')
         assert_equal ['https://example.com/v?a=1&b=2'], urls
-        assert_equal %w[a img figcaption], figure.element_children.map(&:name)
-        qr = figure.at_css('> img.vs-video-qr')
+        assert_equal %w[a figcaption], figure.element_children.map(&:name)
+        assert_equal %w[vs-video-poster vs-video-qr], figure.css('a.vs-video-link > img').map { it['class'] }
+        qr = figure.at_css('a.vs-video-link > img.vs-video-qr')
         assert_equal ['images/qr/abc.svg', 'https://example.com/v?a=1&b=2'], [qr['src'], qr['alt']]
       end
 

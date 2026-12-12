@@ -34,8 +34,6 @@ module VivlioStarter
         refute_predicate plan(%w[print_pdf], print_full_bleed: true), :derive_print?
         refute_predicate plan(%w[print_pdf], print_full_bleed: true), :viewing_pdf?
         refute_predicate plan(%w[pdf]), :derive_print?
-        refute_predicate plan(%w[print_pdf], video_qr: true), :derive_print?, 'url= のある動画の QR は入稿用の組みにだけ出る'
-        assert_predicate plan(%w[pdf print_pdf], video_qr: true), :viewing_pdf?
         assert_predicate plan(%w[pdf]), :viewing_pdf?
       end
 
@@ -157,10 +155,10 @@ module VivlioStarter
 
       private
 
-      def plan(list, print_full_bleed: false, pdf_cover: true, epub_cover: true, layout: :reflowable, video_qr: false)
+      def plan(list, print_full_bleed: false, pdf_cover: true, epub_cover: true, layout: :reflowable)
         features = BuildFeatures.new(index: true, techbook_post_process: true, web_novel: false,
                                      print_full_bleed:, pdf_cover:, epub_cover:, whole_toc: false,
-                                     frontispiece: true, ornament: true, bookbinding: nil, video_qr:)
+                                     frontispiece: true, ornament: true, bookbinding: nil)
         BuildPlan.new(targets: targets_from(list), traits: BookTraits.new(writing_mode: :horizontal, layout:), features:)
       end
 

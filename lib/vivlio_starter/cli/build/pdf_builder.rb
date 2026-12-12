@@ -10,7 +10,6 @@ require_relative 'derived_image'
 require_relative 'derived_svg'
 require_relative 'gaiji'
 require_relative 'video_replacement'
-require_relative 'plan'
 require_relative '../pre_process/qr_transformer'
 require_relative 'outline_extractor'
 require_relative 'pdf_page_map_extractor'
@@ -210,10 +209,10 @@ module VivlioStarter
 
         # pdf/ の HTML の動画を、ポスター画像（url= があればリンクつき）へ置き換える（video-spec.md §4.1）。
         # 書き込むのは pdf/ のコピーだけなので、html/ の契約 HTML の <video> はクリーン EPUB へそのまま届く。
-        # 入稿用 PDF を作るビルドでは、url= の QR コードも添える。SVG は html/images/qr/ に書き、
-        # この後の images/ のミラーで pdf/ へ写る（@qr:URL と同じ置き場）
+        # url= のある動画には QR コードを重ねる。SVG は html/images/qr/ に書き、この後の images/ のミラーで
+        # pdf/ へ写る（@qr:URL と同じ置き場）
         def replace_videos_for_pdf!
-          qr = BuildPlan.current.targets.print_pdf ? PreProcessCommands::QrTransformer.method(:write_svg) : nil
+          qr = PreProcessCommands::QrTransformer.method(:write_svg)
           Dir.glob(File.join(Common::BUILD_PDF_DIR, '*.html')).each do |path|
             html = File.read(path, encoding: 'utf-8')
             next unless html.include?('vs-video')

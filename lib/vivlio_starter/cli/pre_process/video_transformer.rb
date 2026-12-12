@@ -82,19 +82,6 @@ module VivlioStarter
           end
         end
 
-        # 入稿用 PDF に QR コードを添える動画（行にそれだけが書かれ、url= のある .mp4）が原稿にあるか
-        # （video-spec.md §4.1。BuildPlan#derive_print? が読む）。ビルドの初め、HTML を作る前に決めるので
-        # 原稿を読む。章を絞ったビルドや分冊の本でも contents/ の全原稿を見る（多めに見ても、入稿用 PDF を
-        # 導出せずに組み直すぶん時間が延びるだけで、紙面は変わらない）
-        # @param paths [Array<String>] 調べる原稿
-        # @return [Boolean]
-        def qr_needed?(paths = Dir.glob(File.join(Common::CONTENTS_DIR, '*.md')))
-          paths.any? do |path|
-            text = File.read(path, encoding: 'utf-8')
-            text.match?(/\.#{VIDEO_EXTENSION}/io) && scan(text).any? { it.standalone && it.mp4? && !it.remote? && it.url }
-          end
-        end
-
         # 本のルートからのパス。`videos/…`（`images/…`）で始まればそのまま、ほかは章のフォルダの下
         def root_path(name, dir, chapter)
           name.start_with?("#{dir}/") ? name : File.join(dir, chapter, name)

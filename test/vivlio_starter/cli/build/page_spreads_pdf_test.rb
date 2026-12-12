@@ -178,21 +178,6 @@ module VivlioStarter
           refute_includes reflowable, '--css'
         end
 
-        # url= のある動画の QR コードを入稿用の組みでだけ出す（video-spec.md §4.1）。--css は後のものが前を
-        # 上書きするので、絵本の塗り足しと同じ 1 つの :root にまとめる
-        def test_should_pass_the_video_qr_switch_in_the_same_css_as_the_bleed
-          runner = PdfCommands::PrintPdfCommandRunner.new({}, config_path: 'c.js', output_path: 'o.pdf')
-          plan = BuildPlan.resolve
-          with_qr = plan.with(features: plan.features.with(video_qr: true))
-          reflowable = BookTraits.new(writing_mode: :horizontal, layout: :reflowable)
-          commands = [[reflowable, with_qr], [FIXED, with_qr], [reflowable, plan.with(features: plan.features.with(video_qr: false))]]
-                     .map { |traits, built| BuildPlan.install(built) { Common.stub(:traits, traits) { runner.send(:build_command) } } }
-
-          assert_equal [1, 1, 0], commands.map { it.scan('--css').size }
-          assert_match(/ --css :root\\ \\\{\\ --vs-video-qr:\\ block\\;\\ --vs-video-mark:\\ none\\;\\ \\\}\z/, commands[0])
-          assert_match(/--vs-bleed:\\ \d+mm\\;\\ --vs-video-qr:\\ block\\;/, commands[1])
-        end
-
         private
 
         def in_dir(&)
