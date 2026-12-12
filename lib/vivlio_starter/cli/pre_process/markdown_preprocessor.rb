@@ -387,10 +387,12 @@ module VivlioStarter
                                category: :notation, message:)
         end
 
-        # 動画の 🟡（代わりの文・url=・絵本だけの属性。video-spec.md §6.1）。原稿そのままの行番号が使える
+        # 動画の 🟡（url=・読めない align=・絵本だけの属性。video-spec.md §6.1）。原稿そのままの行番号が使える
         # この時点で行う。組めない書き方の 🔴 は、組む前に Guards::VideoCheck が止めている
         def validate_videos!
-          VideoTransformer.warnings(context.content).each do |found|
+          targets = plan.targets
+          url_used = targets.pdf || targets.print_pdf || targets.kindle
+          VideoTransformer.warnings(context.content, url_used:).each do |found|
             record_notation_warning(found[:line], found[:message], detail: found[:detail])
           end
         end

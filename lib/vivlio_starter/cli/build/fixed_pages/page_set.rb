@@ -9,7 +9,7 @@
 #
 #   🔴 見開き（@spread）が奇数ページから始まる … 左右の半分が入れ替わって組まれる
 #   🔴 絵のファイルが無い                       … 絵の無いページが組み上がる
-#   🟡 絵に alt が無い                          … 読み上げと Kindle の画像のページの代わりの文になる
+#   🟡 絵に alt が無い                          … 読み上げと Kindle の画像のページの代替テキストになる
 #   🟡 絵の縦横比がページと 3% を超えて違う     … ページを覆うように切ると、絵の端が欠ける
 #
 # 原稿の読み取りの指摘（Manuscript）もここに集める。build と preflight と Guards が同じ一覧を読む。
@@ -125,7 +125,7 @@ module VivlioStarter
             directive = page.spread? ? '@spread' : '@page'
             warning(page, "絵に alt がありません: #{page.image}",
                     "→ #{directive} image=#{page.image} alt=\"森の入り口に立つ、まるくん\" のように、絵の説明を書いてください" \
-                    '（読み上げと、Kindle の画像のページの代わりの文に使われます）')
+                    '（読み上げと、Kindle の画像のページの代替テキストに使われます）')
           end
 
           def check_aspect(page, path)

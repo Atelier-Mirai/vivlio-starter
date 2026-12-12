@@ -10,7 +10,7 @@ module VivlioStarter
       # 動画のファイルやポスター画像が無い・.mp4 でない・URL の動画・行の途中の動画・url= の形。
       # どれも黙って組むと、PDF に空の枠が残るか、EPUB に再生できない動画が入る。
       #
-      # 🟡（代わりの文が無い・url= が無い・絵本だけの属性）は前処理の段が出す
+      # 🟡（url= が無い・読めない align=・絵本だけの属性）は前処理の段が出す
       # （MarkdownPreprocessor#validate_videos!）。固定レイアウトの本の動画は S10-3 で扱う。
       class VideoCheck < BaseCheck
         include ManuscriptScope

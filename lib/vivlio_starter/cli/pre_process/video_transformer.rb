@@ -4,7 +4,7 @@
 # File: lib/vivlio_starter/cli/pre_process/video_transformer.rb
 # ================================================================
 # 責務:
-#   リフローの本の動画の行 `![代わりの文](clip.mp4){poster=… url=… width=… align=…}` を読み、
+#   リフローの本の動画の行 `![代替テキスト](clip.mp4){poster=… url=… width=… align=…}` を読み、
 #   契約 HTML の `figure.vs-video`（video-spec.md §3）へ置き換える。
 #
 #   - 読み取り（scan）は、組む前の 🔴（Guards::VideoCheck）と前処理の 🟡（warnings）と
@@ -42,9 +42,13 @@ module VivlioStarter
 
         # 属性の 1 つ: key="…"・key=値・.class
         ATTRIBUTE = /\G\s*(?:([A-Za-z_][\w-]*)=(?:"([^"]*)"|'([^']*)'|(\S+))|\.([\w-]+)|(\S+))/
-        # リフローの本で受け付ける align=（画像と同じ）。固定レイアウトの位置の値は 🟡 で無視する
-        REFLOW_ALIGNS = %w[left center right].freeze
+        # align= の語（video-spec.md §2.3）。縦と横を 1 語ずつ、どちらから書いてもよく、省いた向きは真ん中。
+        # リフローの本は横の語だけを使い（画像と同じ left・center・right）、縦の語は流れる紙面では意味がないので捨てる
+        VERTICAL_ALIGNS = %w[top center bottom].freeze
+        HORIZONTAL_ALIGNS = %w[left center right].freeze
         FIXED_ONLY_KEYS = %w[x y height].freeze
+        # url= の値がドメイン名で始まるか（`example.com/clip`）。そうなら https:// を補う
+        BARE_DOMAIN = %r{\A(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}(?=[/?#:]|\z)}i
         # 画像の幅（CrossReferenceProcessor::IMAGE_WIDTH と同じ書き方。単位のない数は px）
         WIDTH_VALUE = /\A\d+(?:\.\d+)?(?:%|mm|cm|Q|in|pt|px|em|rem)?\z/
 
@@ -58,6 +62,8 @@ module VivlioStarter
           def remote? = src.match?(%r{\Ahttps?://}i)
           def video_path(chapter) = VideoTransformer.root_path(src, Common::VIDEOS_DIR, chapter)
           def poster_path(chapter) = poster && VideoTransformer.root_path(poster, Common::IMAGES_DIR, chapter)
+          # リフローの本の配置（align-left など）。読めない align= は nil
+          def reflow_align = VideoTransformer.parse_align(align)&.last
         end
 
         # 原稿の動画を拾う（コードの中は見ない）
@@ -81,23 +87,45 @@ module VivlioStarter
           name.start_with?("#{dir}/") ? name : File.join(dir, chapter, name)
         end
 
-        # 前処理の 🟡（video-spec.md §6.1）。組む前の 🔴 は Guards::VideoCheck が出す
+        # align= の値を [縦, 横] に読む（video-spec.md §2.3）。`top-right`・`right-top`・`top`（横は真ん中）・
+        # `center`。同じ向きの語を 2 つ書いたもの（`top-bottom`）と知らない語は nil
+        # @param value [String, nil]
+        # @return [Array(String, String), nil]
+        def parse_align(value)
+          return nil unless value
+
+          words = value.downcase.split('-')
+          return nil unless words.size.between?(1, 2)
+
+          vertical = words.select { VERTICAL_ALIGNS.include?(it) && it != 'center' }
+          horizontal = words.select { HORIZONTAL_ALIGNS.include?(it) && it != 'center' }
+          centers = words.count('center')
+          return nil unless vertical.size <= 1 && horizontal.size <= 1 && vertical.size + horizontal.size + centers == words.size
+
+          [vertical.first || 'center', horizontal.first || 'center']
+        end
+
+        # 前処理の 🟡（video-spec.md §6.1）。組む前の 🔴 は Guards::VideoCheck が出す。
+        # 代替テキストは画像と同じく求めない（2026-12-13 決定）
+        # @param text [String] 原稿の全文
+        # @param url_used [Boolean] url= が紙面に出る出力先（閲覧用 PDF・入稿用 PDF・Kindle）を作るか。
+        #   クリーン EPUB だけなら動画が再生できるので、url= が無くても知らせない
         # @return [Array<Hash>] { line:, message:, detail: }
-        def warnings(text)
+        def warnings(text, url_used: true)
           scan(text).select(&:standalone).flat_map do |video|
             name = File.basename(video.src)
             found = []
-            if video.alt.strip.empty?
-              found << { line: video.line, message: "動画 #{name} の代わりの文がありません",
-                         detail: "→ ![動画の中身を一文で](#{video.src}) のように書いてください（再生できない読者と読み上げに使います）" }
+            if url_used && !video.url
+              found << { line: video.line, message: "動画 #{name} には url= がないので、PDF と Kindle ではポスター画像だけになります",
+                         detail: "→ url=https://example.com/videos/#{File.basename(name, '.*')} のように、Web 上の同じ動画の場所を書いてください" }
             end
-            unless video.url
-              found << { line: video.line, message: "動画 #{name} に url= がありません",
-                         detail: '→ url=https://… を書くと、PDF と Kindle ではリンク、入稿用 PDF では QR コードで動画へ案内できます' }
+            if video.align && !video.reflow_align
+              found << { line: video.line, message: "動画 #{name} の align=#{video.align} は読めません（無視します）",
+                         detail: '→ 配置は align=left・center・right で書いてください' }
             end
-            ignored = video.fixed_keys.map { "#{it}=" } + (video.align && !REFLOW_ALIGNS.include?(video.align) ? ["align=#{video.align}"] : [])
-            unless ignored.empty?
-              found << { line: video.line, message: "動画 #{name} の #{ignored.join('・')} は、絵本のページでだけ使えます（無視します）",
+            unless video.fixed_keys.empty?
+              keys = video.fixed_keys.map { "#{it}=" }.join('・')
+              found << { line: video.line, message: "動画 #{name} の #{keys} は、絵本のページでだけ使えます（無視します）",
                          detail: '→ 配置は align=left・center・right で書いてください' }
             end
             found
@@ -128,8 +156,14 @@ module VivlioStarter
         def build_video(match, line:, standalone:)
           attrs = read_attributes(match[:attrs])
           Video.new(alt: match[:alt], src: match[:src], ext: match[:ext], poster: attrs[:values]['poster'],
-                    url: attrs[:values]['url'], width: attrs[:values]['width'], align: attrs[:values]['align'],
+                    url: complete_url(attrs[:values]['url']), width: attrs[:values]['width'], align: attrs[:values]['align'],
                     classes: attrs[:classes], fixed_keys: attrs[:values].keys & FIXED_ONLY_KEYS, line:, standalone:)
+        end
+
+        # `url=example.com/clip` は https:// を補って読む（2026-12-13 決定）。ドメイン名と読めない値は
+        # そのまま返し、Guards::VideoCheck が 🔴 で止める
+        def complete_url(url)
+          url&.match?(BARE_DOMAIN) ? "https://#{url}" : url
         end
 
         # @return [Hash] { values: { 'poster' => …, … }, classes: [...] }
@@ -153,7 +187,8 @@ module VivlioStarter
           size = image_size.call(video.poster_path(chapter))
           video_attrs = [%(src="#{prefix}#{video.video_path(chapter)}"), %(poster="#{poster}"),
                          (%(width="#{size[0]}" height="#{size[1]}") if size), 'controls',
-                         (%(data-vs-url="#{CGI.escapeHTML(video.url)}") if video.url), %(aria-label="#{alt}")].compact
+                         (%(data-vs-url="#{CGI.escapeHTML(video.url)}") if video.url),
+                         (%(aria-label="#{alt}") unless alt.strip.empty?)].compact
           link = video.url ? %( <a href="#{CGI.escapeHTML(video.url)}">#{FALLBACK_LINK_TEXT}</a>) : ''
           <<~HTML
             <figure#{figure_class(video)}#{figure_style(video)}>
@@ -167,7 +202,7 @@ module VivlioStarter
         # 配置と著者のクラス（画像の図と同じ align-*。CrossReferenceProcessor#class_attr）
         def figure_class(video)
           classes = ['vs-video']
-          classes << "align-#{video.align}" if REFLOW_ALIGNS.include?(video.align)
+          classes << "align-#{video.reflow_align}" if video.reflow_align
           %( class="#{[*classes, *video.classes].join(' ')}")
         end
 

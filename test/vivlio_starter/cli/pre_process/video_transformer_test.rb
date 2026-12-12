@@ -5,7 +5,8 @@
 # ================================================================
 # 検証内容（video-spec.md §2.1・§3・§6.1）:
 #   - 動画の行を拾う（行の途中の動画・ほかの入れ物・URL の動画も拾い、コードの中は拾わない）
-#   - 前処理の 🟡（代わりの文が無い・url= が無い・絵本だけの属性）
+#   - 前処理の 🟡（url= が無い・読めない align=・絵本だけの属性）と、代替テキストを求めないこと
+#   - url= の https:// の補完・align= の縦横 1 語ずつの読み方（リフローの本は横の語だけ）
 #   - 行にそれだけが書かれた .mp4 の動画を figure.vs-video にする（パス・ポスター画像の大きさ・
 #     url= の代わりの表示・幅と配置・著者のクラス）
 # ================================================================
@@ -53,22 +54,72 @@ class VideoTransformerTest < Minitest::Test
                  [other.video_path('12-tutorial'), other.poster_path('12-tutorial')]
   end
 
-  def test_should_warn_on_missing_alt_and_url_and_fixed_layout_attributes
+  def test_should_warn_on_missing_url_unreadable_align_and_fixed_layout_attributes
     text = <<~MD
-      ![](a.mp4){poster=a.jpg url=https://example.com/a}
+      ![](a.mp4){poster=a.jpg url=https://example.com/a align=top-right}
 
-      ![説明](b.mp4){poster=b.jpg align=top-right x=10%}
+      ![説明](b.mp4){poster=b.jpg align=middle x=10%}
 
       文の途中の ![説明](c.mp4) は 🔴 なので、🟡 は出さない。
     MD
     found = VT.warnings(text)
 
-    assert_equal [[1, '動画 a.mp4 の代わりの文がありません'],
-                  [3, '動画 b.mp4 に url= がありません'],
-                  [3, '動画 b.mp4 の x=・align=top-right は、絵本のページでだけ使えます（無視します）']],
-                 found.map { [it[:line], it[:message]] }
-    assert_equal '→ ![動画の中身を一文で](a.mp4) のように書いてください（再生できない読者と読み上げに使います）',
-                 found.first[:detail]
+    assert_equal [[3, '動画 b.mp4 には url= がないので、PDF と Kindle ではポスター画像だけになります'],
+                  [3, '動画 b.mp4 の align=middle は読めません（無視します）'],
+                  [3, '動画 b.mp4 の x= は、絵本のページでだけ使えます（無視します）']],
+                 found.map { [it[:line], it[:message]] }, '代替テキストが空でも、align=top-right でも知らせない'
+    assert_equal '→ url=https://example.com/videos/b のように、Web 上の同じ動画の場所を書いてください', found.first[:detail]
+  end
+
+  def test_should_not_ask_for_url_when_only_the_clean_epub_is_built
+    found = VT.warnings("![説明](b.mp4){poster=b.jpg}\n", url_used: false)
+
+    assert_empty found, 'クリーン EPUB は動画が再生できるので url= は要らない'
+  end
+
+  def test_should_complete_https_only_for_a_value_starting_with_a_domain
+    urls = VT.scan(<<~MD).map(&:url)
+      ![a](a.mp4){url=example.com/videos/a}
+
+      ![b](b.mp4){url=www.example.co.jp}
+
+      ![c](c.mp4){url=http://example.com/c}
+
+      ![d](d.mp4){url=clip}
+
+      ![e](e.mp4){url=clip.mp4}
+    MD
+
+    assert_equal ['https://example.com/videos/a', 'https://www.example.co.jp', 'http://example.com/c', 'clip', 'clip.mp4'], urls
+  end
+
+  def test_should_read_align_as_one_vertical_and_one_horizontal_word_in_either_order
+    assert_equal %w[top right], VT.parse_align('top-right')
+    assert_equal %w[top right], VT.parse_align('right-top')
+    assert_equal %w[top center], VT.parse_align('top')
+    assert_equal %w[top center], VT.parse_align('top-center')
+    assert_equal %w[top center], VT.parse_align('center-top')
+    assert_equal %w[center left], VT.parse_align('left')
+    assert_equal %w[center center], VT.parse_align('center')
+    assert_nil VT.parse_align('top-bottom')
+    assert_nil VT.parse_align('left-right')
+    assert_nil VT.parse_align('middle')
+    assert_nil VT.parse_align('top-right-left')
+  end
+
+  def test_should_use_only_the_horizontal_word_of_align_in_a_reflow_book
+    classes = %w[top-right bottom left-top].map do
+      VT.transform("![a](a.mp4){poster=a.jpg align=#{it}}\n", chapter: '12-tutorial', image_size: ->(_) { nil })[/<figure class="([^"]+)"/, 1]
+    end
+
+    assert_equal ['vs-video align-right', 'vs-video align-center', 'vs-video align-left'], classes
+  end
+
+  def test_should_omit_aria_label_when_alt_is_empty
+    out = VT.transform("![](a.mp4){poster=a.jpg}\n", chapter: '12-tutorial', image_size: ->(_) { nil })
+
+    refute_includes out, 'aria-label'
+    assert_includes out, %(alt=""></p>), '代わりの表示の画像は alt を空にする（飾りの画像の書き方）'
   end
 
   def test_should_turn_a_standalone_video_into_the_contract_figure

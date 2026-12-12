@@ -184,6 +184,21 @@ module VivlioStarter
 
         # --- phase: MathJax が組めなかった式（warn_math_errors） ---
 
+        # 動画の url= が無いことは、url= が紙面に出る出力先（PDF・入稿用 PDF・Kindle）を作るときだけ知らせる
+        # （video-spec.md §6.1）。クリーン EPUB だけなら動画が再生できる
+        def test_should_ask_for_video_url_only_when_building_a_target_that_shows_it
+          File.write(@md_path, "# 見出し\n\n![手順](clip.mp4){poster=clip.jpg}\n")
+          plan = BuildPlan.resolve
+          outputs = [[false, false, true, false], [true, false, false, false], [false, true, false, false],
+                     [false, false, false, true]].map do |pdf, print_pdf, epub, kindle|
+            targets = Build::Targets.new(pdf:, print_pdf:, epub:, kindle:)
+            pre = MarkdownPreprocessor.new(@md_path, @entry, plan: plan.with(targets:))
+            capture_io { pre.send(:validate_videos!) }.first
+          end
+
+          assert_equal [false, true, true, true], outputs.map { it.include?('50-sample.md:3 - 動画 clip.mp4 には url= がない') }
+        end
+
         # 原稿の行番号を添え、同じ式が何か所にもあれば行ごとに知らせる。直し方は MathJax の英語でなく日本語で
         def test_should_warn_math_errors_with_source_lines_and_advice
           File.write(@md_path, "# 見出し\n\n式 $x^a^b$ です。\n\nもう一度 $x^a^b$。\n")

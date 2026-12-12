@@ -36,6 +36,8 @@ module VivlioStarter
 
           文の途中の ![手順](clip.mp4){poster=clip.jpg}
 
+          ![手順](clip.mp4){poster=clip.jpg url=clip}
+
           ![手順](clip.mp4){poster=clip.jpg url=example.com/clip}
 
           ```markdown
@@ -50,7 +52,7 @@ module VivlioStarter
                       'contents/12-tutorial.md:11 - 動画 clip.mov は .mp4 でないので、本に入れられません',
                       'contents/12-tutorial.md:13 - Web 上の動画 a.mp4 は、本に入れられません',
                       'contents/12-tutorial.md:15 - 動画 clip.mp4 が行の途中にあります',
-                      'contents/12-tutorial.md:17 - 動画 clip.mp4 の url=example.com/clip は読めません'],
+                      'contents/12-tutorial.md:17 - 動画 clip.mp4 の url=clip は読めません'],
                      violations.map(&:message)
         assert_equal ['→ videos/12-tutorial/lost.mp4 に置いてください（原稿にはファイル名だけを書きます）'],
                      violations.first.detail
