@@ -13,6 +13,7 @@
 
 require_relative 'targets'
 require_relative 'whole_toc_generator'
+require_relative '../pre_process/video_transformer'
 
 module VivlioStarter
   module CLI
@@ -29,9 +30,10 @@ module VivlioStarter
     # @!attribute frontispiece          章扉の扉絵（テーマの組み込みの機能。theme-contract-spec.md §3.4）
     # @!attribute ornament              節見出しの節絵（同）
     # @!attribute bookbinding           製本の方式（output.print_pdf.binding。:perfect・:saddle・nil。cover-spread-spec.md §2.1）
+    # @!attribute video_qr              原稿に url= のある動画がある（入稿用 PDF に QR コードを添える。video-spec.md §4.1）
     BuildFeatures = Data.define(:index, :techbook_post_process, :web_novel,
                                 :print_full_bleed, :pdf_cover, :epub_cover, :whole_toc,
-                                :frontispiece, :ornament, :bookbinding)
+                                :frontispiece, :ornament, :bookbinding, :video_qr)
 
     # 出力先・軸・機能の組。段の表の条件の列が読む、ただ一つの材料
     BuildPlan = Data.define(:targets, :traits, :features) do
@@ -55,7 +57,8 @@ module VivlioStarter
               whole_toc: Build::WholeTocGenerator.needed?,
               frontispiece: Theme::Features.active?(:frontispiece, config),
               ornament: Theme::Features.active?(:ornament, config),
-              bookbinding: Common.bookbinding
+              bookbinding: Common.bookbinding,
+              video_qr: PreProcessCommands::VideoTransformer.qr_needed?
             ))
       end
 
@@ -81,8 +84,10 @@ module VivlioStarter
 
       # 入稿用 PDF を閲覧用 PDF から導出するか。導出するときは、print_pdf だけの本でも
       # 閲覧用の中間 PDF が要る。フチなしの要素がある本は塗り足しを復元できないので、個別に組む。
-      # 固定レイアウトの本は、絵を塗り足しまで拡大して組み直すので導出しない（picture-book-spec.md §5.3）
-      def derive_print? = targets.print_pdf && !features.print_full_bleed && !traits.fixed?
+      # 固定レイアウトの本は、絵を塗り足しまで拡大して組み直すので導出しない（picture-book-spec.md §5.3）。
+      # url= のある動画がある本も組み直す。QR コードは入稿用 PDF にだけ添え、閲覧用 PDF の紙面には無い
+      # （video-spec.md §4.1）
+      def derive_print? = targets.print_pdf && !features.print_full_bleed && !traits.fixed? && !features.video_qr
 
       # 本文・前付・奥付の閲覧用 PDF を組むか（最終成果物にするかは targets.pdf）。
       # 固定レイアウトの Kindle は閲覧用 PDF のページを画像にするので、output.targets に pdf が

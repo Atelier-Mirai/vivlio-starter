@@ -108,19 +108,29 @@ module VivlioStarter
         # URL 1 件を SVG 化して <img> タグ文字列を返す。生成できなければ nil。
         # width があれば style で既定の大きさ（CSS の .vs-qr）を上書きする。
         def render_one(url, out_dir, width: nil)
+          src = write_svg(url, out_dir)
+          return nil unless src
+
+          style = width ? %( style="width: #{width}") : ''
+          %(<img class="vs-qr" src="#{src}" alt="#{CGI.escapeHTML(url)}"#{style}>)
+        end
+
+        # URL 1 件の SVG を out_dir に書き（あれば書かない）、消費者 dir からの参照（images/qr/<hash>.svg）を返す。
+        # 生成できなければ nil。入稿用 PDF の動画の QR（Build::VideoReplacement）も同じものを使う
+        # @return [String, nil]
+        def write_svg(url, out_dir = File.join(Common::BUILD_HTML_DIR, 'images', REL_BASE))
           name = "#{Digest::SHA1.hexdigest(url)[0, 12]}.svg"
           path = File.join(out_dir, name)
 
           unless File.exist?(path)
-            svg = build_svg(url)
+            svg = available? && build_svg(url)
             return nil unless svg
 
             FileUtils.mkdir_p(out_dir)
             File.write(path, svg, encoding: 'utf-8')
           end
 
-          style = width ? %( style="width: #{width}") : ''
-          %(<img class="vs-qr" src="images/#{REL_BASE}/#{name}" alt="#{CGI.escapeHTML(url)}"#{style}>)
+          "images/#{REL_BASE}/#{name}"
         end
 
         # rqrcode で SVG 本体を組み立て、intrinsic size と viewBox の両方を備えさせる。

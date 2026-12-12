@@ -5,7 +5,8 @@
 # ================================================================
 # テスト対象:
 #   Build::VideoReplacement（video-spec.md §4.1）
-#   - PDF: <video> をポスター画像へ。url= があれば a.vs-video-link で包む（再生の印は CSS）
+#   - PDF: <video> をポスター画像へ。url= があれば a.vs-video-link で包む（再生の印は CSS）。
+#     入稿用 PDF を作るビルドでは、url= の QR コード（img.vs-video-qr）を下に添える
 #   - Kindle: ポスター画像と、字のリンク「▶ 動画を見る」。画像はリンクにしない
 #   - キャプションと図の属性はそのまま
 # ================================================================
@@ -37,6 +38,30 @@ module VivlioStarter
         assert_equal ['images/12-a/a.jpg', '操作の "画面"', '1280', '720'], %w[src alt width height].map { poster[it] }
         assert_equal ['video-steps', 'vs-video align-center', 'width: 80%'], %w[id class style].map { figure[it] }
         assert_equal '動画 1-1: 操作', figure.at_css('figcaption').text
+      end
+
+      # 入稿用 PDF を作るビルドでは、url= の QR コードをポスター画像の下に書いておく（CSS が閲覧用 PDF では隠す）
+      def test_should_add_qr_code_below_the_linked_poster_when_given_a_qr_writer
+        urls = []
+        doc = parse(FIGURE)
+        Build::VideoReplacement.for_pdf!(doc, qr: ->(url) { urls << url; 'images/qr/abc.svg' })
+
+        figure = doc.at_css('figure')
+        assert_equal ['https://example.com/v?a=1&b=2'], urls
+        assert_equal %w[a img figcaption], figure.element_children.map(&:name)
+        qr = figure.at_css('> img.vs-video-qr')
+        assert_equal ['images/qr/abc.svg', 'https://example.com/v?a=1&b=2'], [qr['src'], qr['alt']]
+      end
+
+      def test_should_add_no_qr_code_without_url_or_when_it_cannot_be_made
+        without_url = parse(FIGURE.sub(/ data-vs-url="[^"]*"/, ''))
+        Build::VideoReplacement.for_pdf!(without_url, qr: ->(_) { flunk 'url= の無い動画には作らない' })
+        failed = parse(FIGURE)
+        Build::VideoReplacement.for_pdf!(failed, qr: ->(_) { nil })
+
+        assert_nil without_url.at_css('img.vs-video-qr')
+        assert_nil failed.at_css('img.vs-video-qr')
+        assert failed.at_css('a.vs-video-link'), 'QR が作れなくてもリンクは残す'
       end
 
       def test_should_leave_poster_unlinked_without_url_for_pdf

@@ -12,6 +12,7 @@
 # ================================================================
 
 require_relative '../../../test_helper'
+require 'tmpdir'
 require 'vivlio_starter/cli/pre_process/video_transformer'
 
 class VideoTransformerTest < Minitest::Test
@@ -91,6 +92,21 @@ class VideoTransformerTest < Minitest::Test
     MD
 
     assert_equal ['https://example.com/videos/a', 'https://www.example.co.jp', 'http://example.com/c', 'clip', 'clip.mp4'], urls
+  end
+
+  # 入稿用 PDF を導出せずに組み直すのは、QR コードを添える動画（行にそれだけ・url= つきの .mp4）がある本だけ
+  def test_should_need_qr_codes_only_for_a_standalone_mp4_with_url
+    Dir.mktmpdir do |dir|
+      write = ->(name, text) { File.join(dir, name).tap { File.write(it, text) } }
+      plain = write.('11-a.md', "# 本文\n\n![画像](a.jpg){url=https://example.com/a}\n")
+      no_url = write.('12-b.md', "![動画](b.mp4){poster=b.jpg}\n")
+      inline = write.('13-c.md', "文の途中の ![動画](c.mp4){poster=c.jpg url=https://example.com/c}\n")
+      code = write.('14-d.md', "```markdown\n![動画](d.mp4){poster=d.jpg url=https://example.com/d}\n```\n")
+      with_url = write.('15-e.md', "![動画](e.MP4){poster=e.jpg url=example.com/e}\n")
+
+      refute VT.qr_needed?([plain, no_url, inline, code])
+      assert VT.qr_needed?([plain, with_url])
+    end
   end
 
   def test_should_read_align_as_one_vertical_and_one_horizontal_word_in_either_order

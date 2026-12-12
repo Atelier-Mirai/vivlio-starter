@@ -752,6 +752,9 @@ module VivlioStarter
       # 入稿用 PDF（トンボ・塗り足し付き）を生成する
       # PdfCommandRunner を継承し、build_command のみ差し替える
       class PrintPdfCommandRunner < PdfCommandRunner
+        # 入稿用の組みでだけ出す、url= のある動画の QR コード（と、消す再生の印）。parts/figure.css が受ける
+        VIDEO_QR_PROPERTIES = '--vs-video-qr: block; --vs-video-mark: none;'
+
         private
 
         # トンボ・塗り足しオプションを付加したビルドコマンドを組み立てる
@@ -761,14 +764,20 @@ module VivlioStarter
 
           print_cfg = Common::CONFIG.output.print_pdf
           bleed = print_cfg.bleed&.to_s || '3mm'
+          properties = []
 
           if print_cfg.crop_marks != false
             cmd += ' --crop-marks'
             cmd += " --bleed #{bleed}"
             # 固定レイアウト（絵本）のページは、絵の枠を塗り足しの幅だけ外へ広げる（base/fixed.css の --vs-bleed。
             # picture-book-spec.md §5.3）。閲覧用の組みでは渡さないので 0 のまま
-            cmd += " --css #{Shellwords.escape(":root { --vs-bleed: #{bleed}; }")}" if Common.traits.fixed?
+            properties << "--vs-bleed: #{bleed};" if Common.traits.fixed?
           end
+          # url= のある動画の QR コードを出し、再生の印を消す（parts/figure.css。video-spec.md §4.1）。
+          # 閲覧用の組みでは渡さないので、QR は隠れ、印が出る
+          properties << VIDEO_QR_PROPERTIES if BuildPlan.current.features.video_qr
+          # Vivliostyle CLI の --css は、2 つ書くと後のものが前を上書きする（commander の 1 値の option）。1 つの :root にまとめる
+          cmd += " --css #{Shellwords.escape(":root { #{properties.join(' ')} }")}" unless properties.empty?
 
           cmd
         end

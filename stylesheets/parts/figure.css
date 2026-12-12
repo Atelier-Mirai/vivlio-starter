@@ -180,7 +180,8 @@ figure.vs-video[style*="width"] a.vs-video-link {
 }
 
 /* 閲覧用 PDF の再生の印（▶）。押せば url= の動画へ行くことを示す。url= の無い動画（押しても
-   何も起きない）は a で包まれないので付かない。入稿用 PDF の印の扱いは S10-2 で決める。
+   何も起きない）は a で包まれないので付かない。紙に刷る入稿用 PDF では、vs が組み直しのときに
+   渡す --vs-video-mark: none で消す（下の QR コードと同じ仕組み）。
    寸法と位置は物理方向で書く（縦書きの本でも、印はポスター画像の真ん中に置く） */
 figure.vs-video a.vs-video-link {
   position: relative;
@@ -190,6 +191,7 @@ figure.vs-video a.vs-video-link {
 }
 
 figure.vs-video a.vs-video-link::after {
+  display: var(--vs-video-mark, block);
   content: "";
   position: absolute;
   top: 50%;
@@ -198,6 +200,20 @@ figure.vs-video a.vs-video-link::after {
   height: 16mm;
   transform: translate(-50%, -50%);
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='47' fill='black' fill-opacity='.55' stroke='white' stroke-width='4'/%3E%3Cpath d='M40 30 L72 50 L40 70 Z' fill='white'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+/* 入稿用 PDF の QR コード（url= の動画へ案内する。video-spec.md §4.1）。閲覧用 PDF と入稿用 PDF は
+   同じ HTML を組むので、ふだんは隠す。入稿用の組み直しでだけ、vs が Vivliostyle に
+   :root { --vs-video-qr: block; --vs-video-mark: none; } を渡す（PrintPdfCommandRunner。
+   base/fixed.css の --vs-bleed と同じく、利用者の CSS として渡すので値は変数で受ける）。
+   ポスター画像の次の行の中央に置く（縦書きの本では、ポスター画像の左の列） */
+figure.vs-video img.vs-video-qr {
+  display: var(--vs-video-qr, none);
+  width: 18mm;
+  height: auto;
+  margin-block: 0.25lh 0;
+  margin-inline: auto;
+  border: none;
 }
 
 /* Kindle の字のリンク「▶ 動画を見る」。キャプションと同じく中央に置く */

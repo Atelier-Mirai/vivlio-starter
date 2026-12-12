@@ -27,11 +27,20 @@ module VivlioStarter
         # Kindle のリンクの文面（video-spec.md §4.1。2026-12-12 ユーザー了承）
         KINDLE_LINK_TEXT = '▶ 動画を見る'
 
+        # url= のある動画には、入稿用 PDF のための QR コード（img.vs-video-qr）をポスター画像の下に書いておく。
+        # 閲覧用 PDF と入稿用 PDF は同じ pdf/ の HTML を組むので、QR は CSS で隠し、入稿用の組み直し
+        # （PrintPdfCommandRunner）だけが --css で出す（video-spec.md §4.1）
         # @param doc [Nokogiri::HTML5::Document] 1 ページの HTML（破壊的に書き換える）
+        # @param qr [#call, nil] url= を受けて QR コードの SVG の参照を返す（作れなければ nil）。
+        #   nil なら QR を書かない（入稿用 PDF を作らないビルド）
         # @return [Integer] 置き換えた動画の数
-        def for_pdf!(doc)
+        def for_pdf!(doc, qr: nil)
           each_video(doc) do |video, poster, url|
-            video.replace(url ? %(<a class="vs-video-link" href="#{h(url)}">#{poster}</a>) : poster)
+            next video.replace(poster) unless url
+
+            src = qr&.call(url)
+            code = src ? %(<img class="vs-video-qr" src="#{h(src)}" alt="#{h(url)}">) : ''
+            video.replace(%(<a class="vs-video-link" href="#{h(url)}">#{poster}</a>#{code}))
           end
         end
 

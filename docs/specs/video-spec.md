@@ -151,7 +151,7 @@
 - **再生の印（▶）は CSS で描く**（`a.vs-video-link::after`。半透明の丸と三角）。紙に刷る入稿用 PDF と、`url=` の無い（押しても何も起きない）動画には付けない。見た目はテーマが上書きできる。
 - **PDF の置き換えは `pdf/` の写しだけを書き換える**（`PdfBuilder.stage_workspace_htmls!`。今の `swap_images_for_pdf!` と同じ場所）。`html/` の契約 HTML は `<video>` のまま残り、EPUB はそれを読む。Kindle の置き換えは Kindle の変換の並び（`Transforms::Kindle::ReplaceVideos`。`targets/kindle.rb`）に足す。
 - **QR は入稿用 PDF にだけ出す。** 閲覧用 PDF と入稿用 PDF は同じ `pdf/` の HTML を組むので、`img.vs-video-qr` は `pdf/` の写しに書いておき、`base/` の CSS で隠す。入稿用の組み直し（`PrintPdfCommandRunner`）だけが、`--vs-bleed` と同じく `--css` で「`.vs-video-qr` を出す」規則を渡す。QR の画像は `QrTransformer` の生成（`images/qr/<ハッシュ>.svg`）を使う。
-- **入稿用 PDF は導出しない。** 契約 HTML に `figure.vs-video` か `video.vs-page-video` がある本では、`BuildPlan#derive_print?` を偽にして組み直す（閲覧用 PDF の紙面に QR が無いため。`v2-architecture-spec.md` §4.5）。動画のある本は、入稿用 PDF の組みの時間が延びる。QR のぶんだけ紙面が伸びるので、ページの割り付けが閲覧用 PDF とずれることがある（§8 の 8）。
+- **入稿用 PDF は導出しない。** `url=` のある動画が原稿にある本では、`BuildPlan#derive_print?` を偽にして組み直す（閲覧用 PDF の紙面に QR が無いため。`v2-architecture-spec.md` §4.5）。`url=` の無い動画だけの本は QR が付かず、紙面が閲覧用 PDF と同じなので導出のまま（§12）。動画のある本は、入稿用 PDF の組みの時間が延びる。QR のぶんだけ紙面が伸びるので、ページの割り付けが閲覧用 PDF とずれることがある（§8 の 8）。
 - **動画のファイルの同梱。** クリーン EPUB は `videos/` の木を消費者のディレクトリへ写し（`Epub::Workspace.localize_assets!` に 1 行。`flavor: :epub` のときだけ）、Kindle と PDF には写さない。リフローの EPUB を Vivliostyle CLI が梱包するときに `.mp4` が拾われるかは、S10-1 の最初に確かめる（§8 の 4）。
 
 ### 4.2 動画のない本の出力は変えない
@@ -238,7 +238,7 @@
 | 5 | HEVC の指摘を 🟡 にするか（§0 は 💡） | 済み（2026-12-12） | 🟡 にする（§6.1） |
 | 6 | ページいっぱいの動画の上に `.bottom` の文字の箱を置くと、再生の操作のボタンが箱に隠れる | S10-3 | Apple Books で確かめる。隠れるなら、動画のページの文字の箱に `pointer-events: none` を付けるか、🟡 で `.top` を勧める |
 | 7 | 著者に見える文面と見た目（「動画を見る」「▶ 動画を見る」・再生の印・QR の置き方） | 文面と再生の印を付ける場所は済み（2026-12-12）。印の見た目は S10-1、QR の置き方は S10-2 の紙面で見せる | 文面は §3・§4.1 のとおり。再生の印は閲覧用 PDF の `url=` のある動画だけ。印の見た目（半透明の黒い丸に白い三角）は 2026-12-12 にユーザー了承 |
-| 8 | 入稿用 PDF だけ QR のぶん紙面が伸び、閲覧用 PDF とページがずれる | S10-2 | 目次・索引・相互参照のページ番号が入稿用の組みの中で合うかを確かめる。ずれを避けたいなら、閲覧用 PDF にも QR の場所を空けておく（`visibility: hidden`）。紙面を見て選ぶ |
+| 8 | 入稿用 PDF だけ QR のぶん紙面が伸び、閲覧用 PDF とページがずれる | 済み（2026-12-13） | 場所を空けない（§12）。目次・索引・用語集・ページ参照はどれも `target-counter` で、入稿用の組みの中で数え直すので合う |
 
 ## 9. 文字の箱と動画の幅・高さ（2026-12-12・ユーザーと決めた。S10 の前に S9 の直しとして入れる）
 
@@ -321,3 +321,29 @@ S10-1 の 🔴・🟡 の文面をユーザーに見せた際に、次の 5 点�
 
 - 2〜5 は `PreProcessCommands::VideoTransformer` に入れた（`complete_url`・`parse_align`・`Video#reflow_align`・`warnings(text, url_used:)`）。`url_used` は `MarkdownPreprocessor#validate_videos!` が `BuildPlan` の出力先から渡す。`Guards::VideoCheck` は補った後の `url=` を見る。
 - 固定レイアウトの `align=` の 9 か所の置き方は S10-3 で作る（読み方の `parse_align` は共有する）。1 は S10-4 で作る。
+
+## 12. S10-2 の実装の記録（2026-12-13）
+
+### 12.1 作ったもの
+
+- **QR コードの書き込み**（`Build::VideoReplacement.for_pdf!(doc, qr:)`）。`url=` のある動画は、リンクで包んだポスター画像の次に `<img class="vs-video-qr" src="images/qr/<hash>.svg" alt="<url>">` を書く。`pdf/` の写しだけを書き換える。SVG は `@qr:URL` と同じ生成（`QrTransformer.write_svg`。`render_one` から書き出しの部分を分けた）で `html/images/qr/` に書き、この後の `images/` のミラーで `pdf/` へ写る。QR を書くのは入稿用 PDF を作るビルドだけ（`PdfBuilder.replace_videos_for_pdf!` が `BuildPlan.current.targets.print_pdf` を見る）。
+- **出し分け**（`parts/figure.css`）。`img.vs-video-qr` は `display: var(--vs-video-qr, none)`、再生の印は `display: var(--vs-video-mark, block)`。入稿用の組み直し（`PrintPdfCommandRunner`）だけが `--css ":root { --vs-video-qr: block; --vs-video-mark: none; }"` を渡す。`--css` は利用者の CSS として入り、著者の CSS の宣言には勝てないので、`--vs-bleed` と同じく変数で受ける。QR は 18mm 角で、ポスター画像の次の行の中央（`margin-block: 0.25lh 0`・`margin-inline: auto`）。
+- **`--css` を 1 つにまとめた。** Vivliostyle CLI の `--css` は値を 1 つしか持たない（commander の option。2 つ書くと後のものが前を上書きする）。絵本の `--vs-bleed` と動画の 2 つの変数を、1 つの `:root { … }` にまとめて渡す。
+- **導出の条件**（`BuildFeatures#video_qr`・`VideoTransformer.qr_needed?`）。`BuildPlan.resolve` が `contents/` の全原稿を読み、行にそれだけが書かれた `url=` つきの `.mp4` があれば真にする。
+- `HtmlContract` に `vs-video-qr`（`:target` の保証）を足した。
+
+### 12.2 確かめ
+
+写しの本（00・11 章の写しと 12-video.md）で、`targets: pdf, print_pdf` を組んだ。
+
+- 閲覧用 PDF: ポスター画像に再生の印。QR は無い。
+- 入稿用 PDF: ポスター画像の下に 18mm 角の QR。再生の印は無い。トンボ・塗り足しは今までどおり。QR を 300dpi で画像にし、Core Image（`CIDetector`）で読み取ると `https://example.com/videos/count` だった。
+- `url=` の無い動画（2 本目）には、どちらの PDF にも QR も印も無い。
+- 本文のページ数は両方で同じ（閲覧用の 26 ページは表紙の 2 枚を含み、入稿用は 24 ページ）。
+
+### 12.3 仕様に無かったので決めたこと
+
+- **入稿用 PDF を組み直す条件を「`url=` のある動画がある本」に絞った。** §4.1 は「`figure.vs-video` がある本」としていたが、QR は `url=` があるときだけ付くので、`url=` の無い動画だけの本は導出しても紙面が同じである。
+- **導出するかは、契約 HTML でなく原稿から決める。** `BuildPlan` はビルドの初めに一度だけ作る（段の表の条件が読む）ので、HTML がまだ無い。章を絞ったビルドや分冊の本でも `contents/` の全原稿を見る。多めに見た場合は、組み直すぶん時間が延びるだけで、紙面は変わらない。
+- **閲覧用 PDF に QR の場所を空けない**（§8 の 8）。空けると、閲覧用 PDF の動画の下に 18mm の空白が残る。入稿用 PDF の中のページ番号は `target-counter` で合う。
+- 縦書きの本の QR の置き方（ポスター画像の左の列）は、論理方向の余白で書いただけで、紙面ではまだ確かめていない。縦書きの見本で動画を使うのは S10-5 で確かめる。
