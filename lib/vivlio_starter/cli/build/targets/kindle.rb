@@ -28,6 +28,7 @@ require_relative '../transforms/kindle/decorate_admonitions'
 require_relative '../transforms/kindle/decorate_list_markers'
 require_relative '../transforms/kindle/layout_index_columns'
 require_relative '../transforms/kindle/replace_rotate_tables'
+require_relative '../transforms/kindle/replace_videos'
 require_relative '../finalizers/author_priority'
 require_relative '../finalizers/variant_glyph_fonts'
 require_relative '../finalizers/inversion_report'
@@ -46,6 +47,9 @@ module VivlioStarter
         # 会話文のアイコンの <img> を外すのは、WebP の変換より先に行う（外される画像を
         # 変換して、使わない _epub_assets を作らないため）
         Transforms::Kindle::DecorateTalk,
+        # 動画をポスター画像と字のリンクへ差し替える（KFX は <video> を扱わない）。WebP の変換より先に置き、
+        # ポスター画像も JPEG へ変換させる
+        Transforms::Kindle::ReplaceVideos,
         # 残った <img> の WebP を JPEG・PNG へ変換する（<img> の出入りが決まった後＝扉絵・絵文字の処理の後）
         Transforms::Kindle::TranscodeWebpImages,
         # インラインの <style> の中の WebP の url()（Techbook の Type 3 対策の印）を外す（RSC-007 を避ける）

@@ -9,6 +9,7 @@ require_relative '../code_line_blocks'
 require_relative 'derived_image'
 require_relative 'derived_svg'
 require_relative 'gaiji'
+require_relative 'video_replacement'
 require_relative 'outline_extractor'
 require_relative 'pdf_page_map_extractor'
 require_relative 'vivliostyle_config_writer'
@@ -67,6 +68,8 @@ module VivlioStarter
           convert_code_lines_for_pdf!
           # 本の書体にない漢字を字の形の図形に（改善案 #127 段階 4）。pdf/ だけなので EPUB には現れない
           Gaiji.apply_to_dir!(Common::BUILD_PDF_DIR)
+          # 動画はポスター画像へ（video-spec.md §4.1）。画像の差し替えより先に置き、ポスター画像も PDF 向けの派生にする
+          replace_videos_for_pdf!
           swap_images_for_pdf!
           # ビルド生成画像（数式 SVG）を pdf/ へミラーし、消費者 dir 相対の
           # images/math/… 参照を解決する（P4b §2.2）。存在すれば上書きコピー。
@@ -200,6 +203,20 @@ module VivlioStarter
 
             PostProcessCommands::HtmlParser.save_html_document(path, doc)
             Common.log_info("[PDF] #{File.basename(path)} のコード #{changed} 件を行ブロック化しました")
+          end
+        end
+
+        # pdf/ の HTML の動画を、ポスター画像（url= があればリンクつき）へ置き換える（video-spec.md §4.1）。
+        # 書き込むのは pdf/ のコピーだけなので、html/ の契約 HTML の <video> はクリーン EPUB へそのまま届く
+        def replace_videos_for_pdf!
+          Dir.glob(File.join(Common::BUILD_PDF_DIR, '*.html')).each do |path|
+            html = File.read(path, encoding: 'utf-8')
+            next unless html.include?('vs-video')
+        
+            doc = PostProcessCommands::HtmlParser.parse_html_document(html)
+            next if VideoReplacement.for_pdf!(doc).zero?
+        
+            PostProcessCommands::HtmlParser.save_html_document(path, doc)
           end
         end
 

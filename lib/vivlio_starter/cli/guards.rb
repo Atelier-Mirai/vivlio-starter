@@ -47,6 +47,7 @@ require_relative 'guards/container_fence_check'
 require_relative 'guards/container_class_check'
 require_relative 'guards/text_table_check'
 require_relative 'guards/vertical_parts_check'
+require_relative 'guards/video_check'
 require_relative 'guards/pdf_artifact_check'
 require_relative 'guards/config_validity_check'
 require_relative 'guards/trait_combination_check'
@@ -100,6 +101,7 @@ module VivlioStarter
       # （原稿を点検する指摘は両方で同じものを出す・terminal-output-notes.md §1）。
       # 閉じ忘れ（コードフェンス・コンテナ）は 🔴 で止め、改ページの取り残し・未知のクラス・
       # 並べられない :::{.text-table}・:::{.table-text}・縦書きの本で使えない部品は 🟡。
+      # 動画の書き方の誤り（ファイルが無い・.mp4 でない・行の途中など。video-spec.md §6.1）は 🔴。
       # 検査を足すときは、ここへ 1 つ足せば両方のコマンドに効く。
       # @param paths [Array<String>, nil] 調べる原稿。nil なら contents/ の全原稿
       # @return [Array<BaseCheck>]
@@ -110,7 +112,8 @@ module VivlioStarter
           ContainerFenceCheck.new(paths:),
           ContainerClassCheck.new(paths:),
           TextTableCheck.new(paths:),
-          VerticalPartsCheck.new(paths:)
+          VerticalPartsCheck.new(paths:),
+          VideoCheck.new(paths:)
         ]
       end
 

@@ -45,7 +45,7 @@ ROOT = File.expand_path('..', __dir__)
 # 本の素材。ここに無いもの（.cache/・出力・Gemfile など）は写さない。
 # 生成物のキャッシュも写さないのは、毎回まっさらから組んで、前のビルドの残りに左右されない
 # ようにするためである。
-MATERIALS = %w[config contents stylesheets themes images covers codes data templates sources package.json].freeze
+MATERIALS = %w[config contents stylesheets themes images videos covers codes data templates sources package.json].freeze
 
 # 組み上がった出力として拾うもの（写しの直下）。
 OUTPUT_GLOBS = %w[*.pdf *.epub *.kpf *_frontcover*.jpg].freeze

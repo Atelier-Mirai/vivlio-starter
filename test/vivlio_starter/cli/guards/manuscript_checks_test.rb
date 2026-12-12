@@ -26,7 +26,8 @@ module VivlioStarter
         classes = Guards.manuscript_checks.map(&:class)
 
         assert_equal [Guards::CodeFenceCheck, Guards::StrayPageBreakCheck, Guards::ContainerFenceCheck,
-                      Guards::ContainerClassCheck, Guards::TextTableCheck, Guards::VerticalPartsCheck], classes
+                      Guards::ContainerClassCheck, Guards::TextTableCheck, Guards::VerticalPartsCheck,
+                      Guards::VideoCheck], classes
       end
 
       # 45 章の閉じ忘れは、12 章だけを調べるときには出さない。全原稿を調べるときは出す

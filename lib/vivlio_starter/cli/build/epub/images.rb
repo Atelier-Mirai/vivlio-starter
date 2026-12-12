@@ -186,19 +186,22 @@ module VivlioStarter
         end
 
         # 1 ファイル分の PNG / JPEG 参照を WebP へ差し替える。
+        # 動画のポスター画像（<video poster>）も同じ派生へ向ける。差し替えた元の画像はパッケージから
+        # 落とすので、<img> だけを差し替えると、同じ画像を指す poster が切れる（video-spec.md §4.1）
         def transcode_to_webp_in_file!(path, cache)
           html = File.read(path, encoding: 'utf-8')
           changed = false
 
-          updated = html.gsub(/<img\b[^>]*>/i) do |tag|
-            src = tag[/\ssrc="([^"]*)"/i, 1]
+          updated = html.gsub(/<(img|video)\b[^>]*>/i) do |tag|
+            attr = Regexp.last_match(1).casecmp?('video') ? 'poster' : 'src'
+            src = tag[/\s#{attr}="([^"]*)"/i, 1]
             next tag unless src&.match?(/\.(png|jpe?g)\z/i)
 
             staged = cache.fetch(src) { cache[src] = stage_webp_derivative(src, File.dirname(path)) }
             next tag unless staged
 
             changed = true
-            tag.sub(/(\ssrc=")[^"]*(")/i, "\\1#{staged}\\2")
+            tag.sub(/(\s#{attr}=")[^"]*(")/i, "\\1#{staged}\\2")
           end
           return unless changed
 

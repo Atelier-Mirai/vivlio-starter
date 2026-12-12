@@ -140,6 +140,9 @@ module VivlioStarter
             author series release-info publication-info info-list copyright powered-by disclaimer trademark twemoji-credit]],
         [:generated_page, :guaranteed, :target, %w[vs-index-item vs-index-items vs-index-refs]],
         [:new_part, :guaranteed, :contract, %w[tcy sesame vs-full-page vs-video vs-open-bracket]],
+        # 動画の代わりの表示（契約 HTML）と、PDF・Kindle の置き換えで現れるポスター画像とリンク（video-spec.md §3・§4）
+        [:new_part, :guaranteed, :contract, %w[vs-video-fallback]],
+        [:new_part, :guaranteed, :target, %w[vs-video-poster vs-video-link]],
         # 固定レイアウト（絵本）の 1 ページ 1 枚の HTML（theme-contract-spec.md §2.7）。位置の名前は文字の箱に付く
         [:fixed_page, :guaranteed, :contract,
          %w[vs-page-picture vs-page-text vs-page-spread-left vs-page-spread-right vs-page-colophon vs-page-blank

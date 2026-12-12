@@ -156,6 +156,19 @@ module VivlioStarter
         end
       end
 
+      # 章の動画のディレクトリ（videos/<章>/）も、画像のディレクトリと同じく確認してから消す（video-spec.md §2.2）
+      def test_delete_removes_the_video_directory_after_asking
+        within_temp_dir do
+          setup_chapter_fixture('11-sample')
+          FileUtils.mkdir_p(File.join(Common::VIDEOS_DIR, '11-sample'))
+
+          summary = with_stdin("y\ny\ny\n") { run_delete(['11-sample']) }
+
+          refute_path_exists File.join(Common::VIDEOS_DIR, '11-sample')
+          assert_equal [1, 1, 1], [summary.documents, summary.image_dirs, summary.video_dirs]
+        end
+      end
+
       # 原稿の無い章は目次の項目だけが消す対象。これも確認してから外す
       def test_delete_asks_before_removing_an_entry_without_a_document
         within_temp_dir do

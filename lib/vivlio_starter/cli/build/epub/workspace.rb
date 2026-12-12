@@ -75,6 +75,9 @@ module VivlioStarter
             localized_image?(it, flavor)
           end
           copy_asset_tree!(Common.stylesheets_dir, dir, flavor:) { localized_stylesheet?(it, flavor) }
+          # 動画はクリーン EPUB にだけ同梱する（Kindle は <video> をポスター画像へ置き換える。video-spec.md §4.1）。
+          # 組んでいない章の動画は、画像と同じく sweep_unreferenced_assets! が外す
+          copy_asset_tree!(Common::VIDEOS_DIR, dir, flavor:) { it.match?(/\.mp4\z/i) } if flavor == :epub
           localize_theme_images!(dir, flavor)
           localize_theme_variant_images!(dir, flavor)
           localize_cover_image!(dir, flavor)
@@ -331,8 +334,8 @@ module VivlioStarter
         # 表紙（covers/）は Vivliostyle がこの後で作る cover.xhtml から参照されるので対象外。
         # ================================================================
 
-        # 回収の対象にする画像の拡張子。
-        SWEPT_IMAGE_GLOB = '*.{svg,png,jpg,jpeg,gif,webp}'
+        # 回収の対象にする画像（と動画）の拡張子。
+        SWEPT_IMAGE_GLOB = '*.{svg,png,jpg,jpeg,gif,webp,mp4}'
 
         def sweep_unreferenced_assets!(dir, flavor:)
           covers = File.join(dir, 'covers', '')

@@ -32,7 +32,8 @@ module VivlioStarter
       module CrossReferenceProcessor
         # ラベル種別の日本語名（sec は見出しラベル・at-directive-tier1-spec.md §2.4.1、
         # chap はファイル名から付く暗黙の章ラベル・chapter-reference-spec.md §1.1）
-        LABEL_TYPE_NAMES = { list: 'リスト', table: '表', fig: '図', sec: '節', chap: '章' }.freeze
+        # video は図とは別に数える（video-spec.md §2.4 の 1）
+        LABEL_TYPE_NAMES = { list: 'リスト', table: '表', fig: '図', video: '動画', sec: '節', chap: '章' }.freeze
         CAPTION_PATTERN = /^\*\*\s*(.+?)\s+@([-\w]+)\s*\*\*\s*$/
 
         # 見出し行末の ` @id`（見出しラベル）。紙面には出さずアンカーだけを残す。
@@ -75,6 +76,12 @@ module VivlioStarter
         # 図番号を振るのは全章の前処理の後なので、この時点で showcase はすでに HTML になっている。
         # 画像の行の代わりにこれを図として扱い、キャプションと図番号を差し込む（改善案.md #58）。
         SHOWCASE_FIGURE_OPEN = /\A<figure class="vs-showcase"/
+        # 動画の図。ラベルは原稿（`![…](clip.mp4)` の行）から集め、キャプションは前処理が組んだ図
+        # （VideoTransformer の出力）へ showcase と同じく差し込む（video-spec.md §3）
+        VIDEO_FIGURE_OPEN = /\A<figure class="vs-video[\s"]/
+        VIDEO_SOURCE_LINE = /\A!\[[^\]]*\]\([^)\s]+\.mp4\)/i
+        # 前処理が HTML に組んだ図（キャプションを差し込むもの）
+        BUILT_FIGURE_OPEN = Regexp.union(SHOWCASE_FIGURE_OPEN, VIDEO_FIGURE_OPEN)
         # 画像の幅（`{width=30%}` / `{width=2em}` / `{width=48}`）。CSS の長さか割合で、
         # 単位のない整数は px とみなす。文中の画像（post_process の apply_inline_image_widths!）と
         # 書ける値をそろえる（改善案.md #55）。
@@ -125,6 +132,7 @@ module VivlioStarter
         def detect_type_from_line(line)
           return :list if line.start_with?('```')
           return :table if line.start_with?('|') && line.count('|') > 1
+          return :video if line.match?(VIDEO_FIGURE_OPEN) || line.match?(VIDEO_SOURCE_LINE)
           return :fig if line.start_with?('![') || line.match?(SHOWCASE_FIGURE_OPEN)
 
           nil
@@ -575,7 +583,7 @@ module VivlioStarter
 
           def render_block(type, block_start, info, label, wrapper)
             case type
-            when :fig then figure_html(block_start, info, label)
+            when :fig, :video then figure_html(block_start, info, label)
             when :table then table_html(block_start, info, label, wrapper)
             when :list then list_markdown(block_start, info, label)
             end
@@ -622,7 +630,7 @@ module VivlioStarter
             case type
             when :table then find_table_end(start_idx)
             when :list then find_code_end(start_idx)
-            when :fig then showcase_figure?(start_idx) ? showcase_figure_end(start_idx) : start_idx
+            when :fig, :video then showcase_figure?(start_idx) ? showcase_figure_end(start_idx) : start_idx
             else start_idx # unknown types
             end
           end
@@ -714,7 +722,8 @@ module VivlioStarter
             build_figure_html(img, caption, label: label)
           end
 
-          def showcase_figure?(idx) = @lines[idx].to_s.strip.match?(SHOWCASE_FIGURE_OPEN)
+          # 前処理が HTML に組んだ図（showcase・動画）の開始行か
+          def showcase_figure?(idx) = @lines[idx].to_s.strip.match?(BUILT_FIGURE_OPEN)
 
           # showcase の図の閉じ（</figure>）の行。見つからなければ開始行（図を 1 行とみなす）。
           def showcase_figure_end(start_idx)
@@ -722,7 +731,7 @@ module VivlioStarter
             end_idx || start_idx
           end
 
-          # showcase が組んだ図へ、ラベルの id とキャプションを差し込む。図の中身（合成画像）は変えない。
+          # showcase・動画が組んだ図へ、ラベルの id とキャプションを差し込む。図の中身（合成画像・動画）は変えない。
           def showcase_figure_html(start_idx, caption, label:)
             lines = @lines[start_idx..showcase_figure_end(start_idx)].map(&:dup)
             lines[0] = lines[0].sub('<figure', "<figure#{id_attr(label)}")

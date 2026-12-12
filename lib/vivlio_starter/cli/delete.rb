@@ -34,12 +34,13 @@ module VivlioStarter
     module DeleteCommands
       # 削除実績。表示は呼び出し側（DeleteCommand）の責務とし、ここでは件数を返すだけにする
       # catalog_entries は原稿の無い章の項目だけを数える（原稿のある章の項目は原稿と一緒に外れる）
-      DeleteSummary = Data.define(:documents, :image_dirs, :catalog_entries) do
-        def self.none = new(documents: 0, image_dirs: 0, catalog_entries: 0)
+      DeleteSummary = Data.define(:documents, :image_dirs, :video_dirs, :catalog_entries) do
+        def self.none = new(documents: 0, image_dirs: 0, video_dirs: 0, catalog_entries: 0)
         def +(other) = DeleteSummary.new(documents: documents + other.documents,
                                          image_dirs: image_dirs + other.image_dirs,
+                                         video_dirs: video_dirs + other.video_dirs,
                                          catalog_entries: catalog_entries + other.catalog_entries)
-        def none? = documents.zero? && image_dirs.zero? && catalog_entries.zero?
+        def none? = documents.zero? && image_dirs.zero? && video_dirs.zero? && catalog_entries.zero?
       end
 
       # delete コマンドの制御フローを担う実行クラス
@@ -147,13 +148,15 @@ module VivlioStarter
         # 副作用:
         #   - contents/XX-slug.md を削除
         #   - images/XX-slug/ ディレクトリを削除
+        #   - videos/XX-slug/ ディレクトリを削除（あれば。video-spec.md §2.2）
         #   - config/catalog.yml から該当エントリを削除（原稿を消したときと、原稿が無い章で許可されたとき）
         #   - 索引辞書からその章を指す主要参照を外す（原稿を消したときだけ）
         def remove(basename)
           base = basename.sub(/\.md\z/, '')
           no_document = !File.exist?(File.join(Common::CONTENTS_DIR, basename))
           documents = delete_markdown_file(basename) ? 1 : 0
-          image_dirs = delete_image_directory(basename) ? 1 : 0
+          image_dirs = delete_asset_directory(Common::IMAGES_DIR, base, '画像ディレクトリ') ? 1 : 0
+          video_dirs = delete_asset_directory(Common::VIDEOS_DIR, base, '動画ディレクトリ') ? 1 : 0
           catalog_entries = no_document && delete_catalog_entry(base) ? 1 : 0
 
           # 目次と辞書は原稿に従う。原稿を残すと答えた章まで目次から外すと、その章は本から黙って消える
@@ -164,7 +167,7 @@ module VivlioStarter
             UnifiedTermsManager.new.forget_chapter!(base)
           end
 
-          DeleteSummary.new(documents:, image_dirs:, catalog_entries:)
+          DeleteSummary.new(documents:, image_dirs:, video_dirs:, catalog_entries:)
         end
 
         private
@@ -194,17 +197,18 @@ module VivlioStarter
           true
         end
 
-        # 画像ディレクトリを削除する（確認プロンプト付き）
+        # 章の画像・動画のディレクトリ（images/<章>/・videos/<章>/）を削除する（確認プロンプト付き）
         #
-        # @param filename [String] 章ファイル名（拡張子付き）
+        # @param root [String] images か videos
+        # @param base [String] 章の basename（拡張子なし）
+        # @param label [String] 確認に出す名前
         # @return [Boolean] 実際に削除したか
-        def delete_image_directory(filename)
-          base_filename = filename.sub(/\.md\z/, '')
-          image_dir = File.join(Common::IMAGES_DIR, base_filename)
-          return false unless Dir.exist?(image_dir)
-          return false unless confirm_deletion?("画像ディレクトリ: #{image_dir}")
+        def delete_asset_directory(root, base, label)
+          dir = File.join(root, base)
+          return false unless Dir.exist?(dir)
+          return false unless confirm_deletion?("#{label}: #{dir}")
 
-          FileUtils.remove_dir(image_dir, true)
+          FileUtils.remove_dir(dir, true)
           true
         end
 

@@ -57,12 +57,21 @@ module VivlioStarter
       # images/<basename>/ を移す。
       # 移動先が既にあるときは統合の判断が要るので、上書きせず著者へ委ねる。
       def follow_image_dir(old_basename, new_basename)
-        old_dir = File.join(Common::IMAGES_DIR, old_basename)
+        move_asset_dir(Common::IMAGES_DIR, old_basename, new_basename, '画像ディレクトリ')
+      end
+
+      # videos/<basename>/ を移す（video-spec.md §2.2。画像のディレクトリと同じ決まり）
+      def follow_video_dir(old_basename, new_basename)
+        move_asset_dir(Common::VIDEOS_DIR, old_basename, new_basename, '動画ディレクトリ')
+      end
+
+      def move_asset_dir(root, old_basename, new_basename, label)
+        old_dir = File.join(root, old_basename)
         return unless File.directory?(old_dir)
 
-        new_dir = File.join(Common::IMAGES_DIR, new_basename)
+        new_dir = File.join(root, new_basename)
         if File.exist?(new_dir)
-          Common.log_warn("#{new_dir} が既に存在するため、画像ディレクトリは手動で統合してください")
+          Common.log_warn("#{new_dir} が既に存在するため、#{label}は手動で統合してください")
           return
         end
 
@@ -195,6 +204,7 @@ module VivlioStarter
       FOLLOWERS = [
         Follower.new(label: 'catalog.yml', handler: method(:follow_catalog), batch: true),
         Follower.new(label: '画像ディレクトリ', handler: method(:follow_image_dir)),
+        Follower.new(label: '動画ディレクトリ', handler: method(:follow_video_dir)),
         Follower.new(label: 'ページの絵のパス', handler: method(:follow_page_images)),
         Follower.new(label: '索引辞書', handler: method(:follow_index_dictionary)),
         Follower.new(label: '本文の章参照', handler: method(:follow_chapter_references)),

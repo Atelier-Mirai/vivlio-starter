@@ -145,7 +145,7 @@ S1 で、保証するクラスの全数の表を `lib/vivlio_starter/cli/html_co
 | 縦中横 | `<span class="tcy">12</span>` | クラス名は公式テーマと電書協の EPUB 3 制作ガイドに合わせる |
 | 傍点 | `<span class="sesame">…</span>` | 同上 |
 | ルビ | `<ruby>漢字<rt>かんじ</rt></ruby>`（今と同じ・VFM の出力） | |
-| 動画 | `<figure class="vs-video"><video …></video><figcaption>…</figcaption></figure>` | `v2-architecture-spec.md` §4.5 |
+| 動画 | `<figure class="vs-video"><video …><p class="vs-video-fallback">…</p></video><figcaption>…</figcaption></figure>`。PDF と Kindle の写しでは、`<video>` が `img.vs-video-poster` と `a.vs-video-link`（PDF）・`p.vs-video-link`（Kindle）に置き換わる（2026-12-12・S10-1） | `video-spec.md` §3・§4 |
 | 行内の属性 | `<span class="…">…</span>`（`[文字]{.class}`） | `v2-architecture-spec.md` §7.1 の D 型 |
 | 文字の色 | `<span class="red">…</span>`（テーマ色の 12 色と `theme`）・`<span class="vs-color" style="color: …">…</span>`（`{color=…}`）・`<span class="vs-text-theme">…</span>`（`{color=theme}`） | `inline-color-mark-spec.md` §3。1.1.0 で master に作り、段階 SM の SM-7 で取り込んだ |
 | 蛍光ペン | `<mark>…</mark>`（`==文字==`）。色のクラスはペンの色（`<mark class="red">`）、`{background=…}` は `style="--_mark-color: …"`。字の色と重ねると `<mark …><span class="red">…</span></mark>` | 同上。`--_mark-color` は内部の変数（§5.1）で、テーマは読み書きしない || 括弧で始まる段落の印 | `<p class="vs-open-bracket">「…</p>` | 付く条件: 縦書き（`traits.vertical?`）。テーマが字下げを 0 にする（`novel-vertical-spec.md` §6.1）。横書きの本にも要ると分かったら、条件を外す（足すだけの変更） |

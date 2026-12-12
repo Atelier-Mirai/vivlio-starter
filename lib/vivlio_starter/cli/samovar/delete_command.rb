@@ -65,6 +65,7 @@ module VivlioStarter
           parts = []
           parts << "文書 #{summary.documents} 件" if summary.documents.positive?
           parts << "画像ディレクトリ #{summary.image_dirs} 件" if summary.image_dirs.positive?
+          parts << "動画ディレクトリ #{summary.video_dirs} 件" if summary.video_dirs.positive?
           parts << "目次の項目 #{summary.catalog_entries} 件" if summary.catalog_entries.positive?
           Common.log_result("削除しました（#{parts.join('・')}）", status: :success)
         end

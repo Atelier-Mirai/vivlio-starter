@@ -233,7 +233,7 @@
 | 1 | `@page video=…`（ページいっぱいの動画） | 済み（2026-12-12） | §2.3（作る。`@spread video=` は作らない） |
 | 2 | 動画の見本を雛形に足すか、別の見本の本にするか | S10-5 | 雛形は `vs new` で著者の手元に写るので、大きさ（`v2-migration-plan.md` §2.4 の 11） |
 | 3 | 図番号・置き場・記法の名前・絵本の QR の置き場 | 済み（2026-12-12） | §2.4 |
-| 4 | リフローの EPUB を Vivliostyle CLI が梱包するとき、`.mp4` を同梱するか | S10-1 の最初 | 拾わなければ、EPUB の後処理（`Epub::Opf`）で manifest と中身に足す |
+| 4 | リフローの EPUB を Vivliostyle CLI が梱包するとき、`.mp4` を同梱するか | 済み（2026-12-12） | 既定では拾わない。`copyAsset.includeFileExtensions` に `mp4` を足し、OPF の `application/mp4` を `video/mp4` に直す（§10） |
 | 5 | HEVC の指摘を 🟡 にするか（§0 は 💡） | 済み（2026-12-12） | 🟡 にする（§6.1） |
 | 6 | ページいっぱいの動画の上に `.bottom` の文字の箱を置くと、再生の操作のボタンが箱に隠れる | S10-3 | Apple Books で確かめる。隠れるなら、動画のページの文字の箱に `pointer-events: none` を付けるか、🟡 で `.top` を勧める |
 | 7 | 著者に見える文面と見た目（「動画を見る」「▶ 動画を見る」・再生の印・QR の置き方） | 文面と再生の印を付ける場所は済み（2026-12-12）。印の見た目は S10-1、QR の置き方は S10-2 の紙面で見せる | 文面は §3・§4.1 のとおり。再生の印は閲覧用 PDF の `url=` のある動画だけ |
@@ -263,3 +263,41 @@
 - **確かめ。** 雛形の絵本の写しで、横書き（`height=4%` の箱は 🟡・`height=15%`・`height=30%` の箱は出ない）と、縦書きに変えた写し（`width=5%` の箱は 🟡・`width=20%` の箱は出ない）を組み、紙面の画像と突き合わせた。縦書きの行も、pdftotext は 1 つの塊にまとめた。変えない雛形は 🟡 なし。
 - **仕様に無かったので決めたこと。** 名前の位置（`.top` の 6% など）を Ruby の定数に写した（`PageSpreads::HORIZONTAL_LEFT` など）。`base/fixed.css` の値を変えたら、ここも合わせる。
 - **S10-3 へ回したもの。** 固定レイアウトのページの動画の `height=`（両方を書いたら四角に収める・片方なら比から決める）。動画の箱（`figure.vs-video`）を作る S10-3 で、実物の動画で確かめて入れる。今は `--vs-width` の名前の変更だけを `figure.vs-video` にも当てた。
+
+## 10. S10-1 の実装の記録（2026-12-12）
+
+### 10.1 作ったもの
+
+- **前処理**（`PreProcessCommands::VideoTransformer`）。動画の行の読み取り（`scan`）を、組む前の 🔴・前処理の 🟡・置き換えが共有する。段は 2 つ: `validate_videos!`（🟡。原稿の行番号をそのまま使える、最初の検査の並び）と `transform_videos!`（`normalize_image_paths!` の直前。後だと `.mp4` を画像として `images/<章>/` から探し、代わりの画像にされる）。行にそれだけが書かれた `.mp4` を、§3 の `figure.vs-video` の HTML にする（キャプションは付けない）。
+- **番号**（`CrossReferenceProcessor`）。種類 `:video`（「動画」）を足した。ラベルは原稿の `![…](clip.mp4)` の行から集め、キャプションは前処理が組んだ `<figure class="vs-video"` へ、showcase の図と同じ道（`BUILT_FIGURE_OPEN`）で差し込む。`@auto` の番号は `video-<章>-<n>`。
+- **🔴**（`Guards::VideoCheck`。`Guards.manuscript_checks` に足したので、`vs build` と `vs preflight` の両方で、組む章だけを見る）。§6.1 の 🔴 の 7 つ。固定レイアウトの本では見ない（S10-3）。
+- **PDF**（`PdfBuilder.replace_videos_for_pdf!`。`pdf/` の写しだけ）と **Kindle**（`Transforms::Kindle::ReplaceVideos`。`DecorateTalk` の直後・WebP の変換より前）。置き換えの本体は `Build::VideoReplacement`。
+- **クリーン EPUB**。`videos/` の木を `flavor: :epub` のときだけ写し（`Epub::Workspace.localize_assets!`）、組んでいない章の動画は、画像と同じ回収（`sweep_unreferenced_assets!` の拡張子に `mp4`）で外す。Vivliostyle の設定に `copyAsset: { includeFileExtensions: ['mp4'] }`、OPF の後処理（`sanitize_epub_opf_ids!`）で `application/mp4` → `video/mp4`。
+- **CSS**（`parts/figure.css`）。ポスター画像と `<video>` の幅、閲覧用 PDF の再生の印（`a.vs-video-link::after`。SVG の背景で描く）、Kindle の字のリンク。
+- **契約 HTML**（`HtmlContract`）: `vs-video-fallback`（contract）・`vs-video-poster`・`vs-video-link`（target）。
+- **追随**: `vs rename`・`vs renumber`（`ChapterRename#follow_video_dir`）・`vs delete`（確認つき。まとめに「動画ディレクトリ N 件」）・`scripts/build_copy.rb` の素材に `videos`。`Common::VIDEOS_DIR`。
+- `vs lint` は直していない。今の画像の記法の扱いで、`{…}` の属性はスペルチェックと `--fix` から外れていた（確かめた）。
+
+### 10.2 確かめ
+
+- 見本の本（本書の 00・11 章に、動画の章を 1 つ足した写し。scratchpad）を `pdf`・`epub`・`kindle` で組んだ。
+  - PDF: ポスター画像の上に再生の印。リンク注釈の行き先は `url=`。`url=` の無い動画は印もリンクも無い。キャプションは「動画 2-1」と「図 2-1」で、別々に数えている。
+  - クリーン EPUB: EPUBCheck のエラー・警告 0。動画 2 本を同梱し、manifest は `video/mp4`。
+  - Kindle: Kindle 用の EPUB に動画は入らず、ポスター画像と「▶ 動画を見る」になる。KPF の変換はエラー 0（注意 8 件はどれも写しの索引の飛び先で、動画とは関わらない）。
+  - `vs preflight` が `.mov` とポスター画像の無い動画を 🔴 で止める。
+- **動画のない本は変わらない。** 本書の写し（`--targets epub --no-clean`）で、出力先の変換を前後の lib で走らせ直し（`scripts/pages_snapshot.rb`・`pages_diff.rb`）、EPUB と Kindle の 90 ページがすべて同じだった。本書には動画の記法が 1 つも無いので、前処理（`transform_videos!`）は何も変えない。
+- `rake test` は 5,042 件が通った（スキップ 1）。
+- **Apple Books での再生は、ユーザーの確認待ち**（画面を操作する道具が無いため）。
+
+### 10.3 組んで見つかった不具合（直した）
+
+1. **画像の余白の 🟡 が、動画の行に `trim=on` を勧めた。** `ImageTrimmer#hint_candidate` の画像の解決（`ImagePathNormalizer.resolve_existing_image`）が拡張子を替えて探すので、`count.mp4` から同じ名前のポスター画像 `count.jpg` を引き当てた。動画の拡張子の行を候補から外した。
+2. **クリーン EPUB で `<video poster>` の画像が切れた（EPUBCheck の RSC-007）。** EPUB の画像の WebP への差し替え（`Epub::Images.transcode_to_webp_in_file!`）は `<img>` だけを差し替え、元の画像をパッケージから落とす。`<video poster>` も同じ派生へ向けるようにした。
+
+### 10.4 仕様に無かったので決めたこと
+
+- `poster=` が無い動画は、ffmpeg があっても今は 🔴（切り出しは S10-4）。🔴 の直し方の文面は §6.1 のまま、ffmpeg を入れる道も示す。
+- 前処理の 🟡 は、行の途中の動画（🔴）には出さない（同じ行に二重に出さない）。
+- 動画の属性のうち、知らない名前（`postr=` など）は黙って読み飛ばす（画像と同じ）。`poster=` の書き間違いは、ポスター画像の無い 🔴 で気づける。
+- 直接ビルド（プロジェクトの外の `vs build file.md`）は動画を扱わない（S10 の範囲の外）。
+- `parts/figure.css` の選択子に `:is()` を使わない（`figure.vs-video video, figure.vs-video img.vs-video-poster` と並べて書く）。`:is(video, .vs-video-poster)` と書くと、層を外したときの勝ち負けの検査（`css_layer_test`）が、章題の `h1`・`h2` の規則と勝ち負けの変わる組として数えた。

@@ -30,6 +30,7 @@ require_relative '../index_markup'
 require_relative 'frontmatter_generator'
 require_relative 'issue_registry'
 require_relative 'qr_transformer'
+require_relative 'video_transformer'
 require_relative 'data_render'
 require_relative 'image_path_normalizer'
 require_relative 'image_trimmer'
@@ -139,6 +140,7 @@ module VivlioStarter
           [:validate_image_flips!,            :check,     nil],
           [:validate_spot_blocks!,            :check,     nil],
           [:validate_qr_codes!,               :check,     nil],
+          [:validate_videos!,                 :check,     nil],
           [:validate_links!,                  :check,     nil],
           # --- 書き換え ---
           [:apply_frontmatter!,               :transform, nil],
@@ -148,6 +150,7 @@ module VivlioStarter
           [:escape_keycap_backticks!,         :transform, nil],
           [:rename_legacy_style_tokens!,      :transform, nil],
           [:process_data_streams!,            :transform, nil],
+          [:transform_videos!,                :transform, nil],
           [:normalize_image_paths!,           :transform, nil],
           [:transform_spot_blocks!,           :transform, nil],
           [:transform_image_borders!,         :transform, nil],
@@ -382,6 +385,20 @@ module VivlioStarter
           Common.log_warn("#{context.filename}:#{line_number} - #{message}", detail:)
           IssueRegistry.record(chapter: context.filename, line: line_number, severity: :warn,
                                category: :notation, message:)
+        end
+
+        # 動画の 🟡（代わりの文・url=・絵本だけの属性。video-spec.md §6.1）。原稿そのままの行番号が使える
+        # この時点で行う。組めない書き方の 🔴 は、組む前に Guards::VideoCheck が止めている
+        def validate_videos!
+          VideoTransformer.warnings(context.content).each do |found|
+            record_notation_warning(found[:line], found[:message], detail: found[:detail])
+          end
+        end
+
+        # 動画の行を figure.vs-video にする（video-spec.md §3）。画像のパスを直す段より前でなければ、
+        # .mp4 を画像として images/<章>/ から探し、代わりの画像にされる
+        def transform_videos!
+          context.content = VideoTransformer.transform(context.content, chapter: File.basename(context.filename, '.md'))
         end
 
         # 小さな挿絵の囲み（:::{.spot-right width=35%}）の属性を点検する（改善案 #157）。

@@ -87,6 +87,8 @@ module VivlioStarter
               readingProgression: '#{esc.call(reading_progression)}',
               workspaceDir: '#{Common::BUILD_VIVLIOSTYLE_EPUB_DIR}',
               entryContext: '#{esc.call(dir)}',
+              // 動画（.mp4）は Vivliostyle の既定の素材の拡張子に無いので足す（video-spec.md §4.1）
+              copyAsset: { includeFileExtensions: ['mp4'] },
             #{cover_line}  entry: entries,
               output: [
                 '#{esc.call(File.join(dir, EPUB_OUTPUT_FILE))}'

@@ -298,6 +298,7 @@ class ImageTrimmerTest < Minitest::Test
   def test_should_not_hint_images_already_decided_or_not_trimmable
     in_project do
       File.write('images/11-workflow/workflow.svg', WORKFLOW_SVG)
+      File.write('images/11-workflow/poster.png', 'png')
       content = <<~MD
         ![](workflow.svg){trim=off}
 
@@ -324,6 +325,8 @@ class ImageTrimmerTest < Minitest::Test
         ```
 
         ![](missing.svg)
+
+        ![動画は画像でない（同じ名前のポスター画像を引き当てない）](poster.mp4){poster=poster.png}
       MD
 
       assert_empty hints_for(content, WORKFLOW_BOX)

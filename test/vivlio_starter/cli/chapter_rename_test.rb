@@ -132,6 +132,18 @@ module VivlioStarter
         refute_path_exists "images/#{OLD}"
       end
 
+      # 動画のディレクトリ（videos/<章>/）も画像と同じく移す（video-spec.md §2.2）
+      def test_video_directory_follows_the_rename
+        FileUtils.mkdir_p("videos/#{OLD}")
+        File.write("videos/#{OLD}/clip.mp4", 'x')
+        write_dictionary(terms: [])
+
+        rename_with_file_move
+
+        assert_path_exists "videos/#{NEW}/clip.mp4"
+        refute_path_exists "videos/#{OLD}"
+      end
+
       # 移動先が既にあるときは統合の判断が要るので、上書きせず著者へ委ねる
       def test_image_directory_conflict_warns_instead_of_overwriting
         FileUtils.mkdir_p(["images/#{OLD}", "images/#{NEW}"])

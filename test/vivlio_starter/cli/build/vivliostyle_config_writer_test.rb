@@ -140,7 +140,8 @@ module VivlioStarter
 
       # PDF 枝は素材を workspaceDir へ写さない。描画はルートの実物を読み、写しは使われない
       # （写すとルート配下の画像・CSS・フォントが 1 回の起動ごとに 15,600 ファイル複製された）。
-      # EPUB 枝は entryContext の中身を同梱するので、写す指定を入れない
+      # EPUB 枝は entryContext の中身を同梱するので、除く指定を入れない。足すのは、Vivliostyle の既定の
+      # 素材の拡張子に無い動画（.mp4）だけ（video-spec.md §4.1）
       def test_should_skip_asset_copy_only_for_pdf_workspace
         write_book_yml(book: { 'main_title' => 'T' })
 
@@ -148,7 +149,8 @@ module VivlioStarter
         epub_config = File.read(Build::Epub::Config.generate_epub_config!(flavor: :epub, dir: '.'))
 
         assert_match(/copyAsset: \{ excludeFileExtensions: \['css', 'css\.map', 'png', 'jpg', .*'woff2'\] \},/, pdf_config)
-        refute_includes epub_config, 'copyAsset'
+        assert_includes epub_config, "copyAsset: { includeFileExtensions: ['mp4'] },"
+        refute_includes epub_config, 'excludeFileExtensions'
       end
 
       # 資産への相対プレフィックス（ASSET_PREFIX）は消費者 dir の深さに依存するため、

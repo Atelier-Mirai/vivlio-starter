@@ -189,6 +189,28 @@ module VivlioStarter
         end
       end
 
+      # 動画のポスター画像（<video poster>）も、代わりの表示の <img> と同じ WebP へ向ける。元の画像は
+      # パッケージから落ちるので、poster だけ元のままだと参照が切れる（EPUBCheck の RSC-007。video-spec.md §4.1）
+      def test_should_point_video_poster_at_the_same_webp
+        in_temp_project do
+          make_image('images/12-video/count.jpg', 'xc:blue')
+          File.write('chapter.html', <<~HTML)
+            <html><body><figure class="vs-video">
+            <video src="videos/12-video/count.mp4" poster="images/12-video/count.jpg" controls="">
+            <p class="vs-video-fallback"><img src="images/12-video/count.jpg" alt="数"></p>
+            </video></figure></body></html>
+          HTML
+
+          Build::Epub::Images.transcode_to_webp!(['chapter.html'])
+          html = File.read('chapter.html')
+          poster = html[/poster="([^"]*)"/, 1]
+
+          assert_match(%r{\Aimages/_epub_assets/[0-9a-f]{16}\.webp\z}, poster)
+          assert_equal poster, html[/<img src="([^"]*)"/, 1]
+          assert_includes html, 'src="videos/12-video/count.mp4"', '動画の src は変えない'
+        end
+      end
+
       # 参照されていない画像は残す。Kindle と違い png/jpg の除去は最適化にすぎず、
       # 著者の CSS が参照していれば壊す側に回るため、丸ごと外す手は採らない
       def test_should_keep_images_that_are_not_referenced

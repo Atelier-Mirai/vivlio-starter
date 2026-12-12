@@ -60,6 +60,8 @@ module VivlioStarter
       CONTENTS_DIR = 'contents'
       STYLESHEETS_DIR = 'stylesheets'
       IMAGES_DIR = 'images'
+      # 動画の置き場（章ごとの videos/<章>/。video-spec.md §2.2）。vs create は作らない
+      VIDEOS_DIR = 'videos'
       DATA_DIR = 'data'
       CODES_DIR = 'codes'
       TEMPLATES_DIR = 'templates'

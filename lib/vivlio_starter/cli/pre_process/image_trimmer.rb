@@ -31,6 +31,7 @@ require_relative 'generated_asset_cache'
 require_relative 'image_path_normalizer'
 require_relative 'issue_registry'
 require_relative 'showcase_svg_builder'
+require_relative 'video_transformer'
 
 module VivlioStarter
   module CLI
@@ -409,6 +410,9 @@ module VivlioStarter
 
           markdown, path, attributes = match.captures
           return nil if attributes.to_s.match?(/(?<![\w-])(?:crop|trim)=/)
+          # 動画（clip.mp4）は画像でない。resolve_source が拡張子を替えて同じ名前のポスター画像（clip.jpg）を
+          # 引き当て、動画の行に trim=on を勧めてしまう（video-spec.md）
+          return nil if File.extname(path).delete_prefix('.').downcase.then { VideoTransformer::VIDEO_EXTENSIONS.include?(it) }
 
           source = resolve_source(path, chapter)
           source && HintCandidate.new(chapter:, line: line_number, markdown:, attributes:, source:)

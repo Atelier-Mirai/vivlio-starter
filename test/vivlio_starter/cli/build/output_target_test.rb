@@ -45,7 +45,7 @@ module VivlioStarter
         kindle = Build::OutputTarget.for(:kindle)
 
         assert_equal 10, epub.transforms.size
-        assert_equal 29, kindle.transforms.size
+        assert_equal 30, kindle.transforms.size
         assert_equal epub.transforms, kindle.transforms.first(10), 'Kindle は EPUB と同じ段から始まる'
         assert_equal Build::Transforms::Shared::MarkBody, epub.transforms.first
         assert_equal Build::Transforms::Shared::PostProcessIndexGlossary, epub.transforms.last,

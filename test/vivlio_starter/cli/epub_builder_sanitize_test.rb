@@ -105,7 +105,10 @@ module VivlioStarter
         assert_equal File.join(dir, 'vivliostyle.config.epub.js'), path, 'config は消費者 dir 内に生成されるべき'
         assert_includes content, "entryContext: '#{dir}'", 'entryContext は消費者 dir を指すべき'
         assert_includes content, "'#{dir}/output.epub'", 'output は消費者 dir 内を指すべき'
-        refute_includes content, 'copyAsset:', 'copyAsset ブロックは出力しない（選択はローカライズが担う）'
+        # 素材の選択はローカライズが担うので、excludes は書かない。足すのは、Vivliostyle の既定の
+        # 素材の拡張子に無い動画だけ（video-spec.md §4.1）
+        assert_includes content, "copyAsset: { includeFileExtensions: ['mp4'] },"
+        refute_includes content, 'excludes', '素材の除外はローカライズが担う'
       end
 
       # --- EPF-07: align 属性の style 変換（Fix-6。属性順の前後両対応） ---
@@ -143,6 +146,7 @@ module VivlioStarter
             <manifest>
               <item id="00-prefacexhtml" href="00-preface.xhtml" media-type="application/xhtml+xml"></item>
               <item id="toc" href="toc.xhtml" media-type="application/xhtml+xml"></item>
+              <item id="videos12-acountmp4" href="videos/12-a/count.mp4" media-type="application/mp4"></item>
             </manifest>
             <spine>
               <itemref idref="00-prefacexhtml"></itemref>
@@ -161,6 +165,8 @@ module VivlioStarter
         assert_includes result, 'id="bookid"', '英字始まりの id は不変であるべき'
         assert_includes result, 'idref="toc"', '英字始まりの idref は不変であるべき'
         assert_includes result, 'href="00-preface.xhtml"', 'href は変更しないべき'
+        assert_includes result, 'href="videos/12-a/count.mp4" media-type="video/mp4"',
+                        '動画は video/mp4 にする（application/mp4 は EPUBCheck の RSC-032）'
       end
 
       # 縦書きの本の Kindle 用の EPUB は、metadata に primary-writing-mode の meta を足す
@@ -274,6 +280,9 @@ module VivlioStarter
         assert File.exist?(File.join(epub_dir, 'images/01/photo.webp')), 'クリーン EPUB は WebP を維持すべき'
         assert File.exist?(File.join(epub_dir, 'stylesheets/twemoji/vs-techbook/circled-1.webp')),
                'クリーン EPUB は vs-techbook の WebP も維持すべき'
+        # 動画はクリーン EPUB にだけ同梱する（Kindle はポスター画像へ置き換える。video-spec.md §4.1）
+        assert File.exist?(File.join(epub_dir, 'videos/01/clip.mp4')), 'クリーン EPUB は動画を同梱すべき'
+        refute File.exist?(File.join(kindle_dir, 'videos/01/clip.mp4')), 'kindle は動画を同梱しない'
         # 非 WebP 画像は両フレーバで同梱する
         assert File.exist?(File.join(kindle_dir, 'images/01/pic.png')), 'kindle も PNG は同梱すべき'
         # twemoji 直下 svg（絵文字マスター）は両フレーバで除外、vs-techbook svg は維持
@@ -348,9 +357,11 @@ module VivlioStarter
         File.write('stylesheets/fonts/Keyboard_font/Keyboard-JP-Regular.otf', 'keyfont-otf')
       end
 
-      # ローカライズ検証用の images/ ソースツリーを作る（生成物の残骸を含む）。
+      # ローカライズ検証用の images/ ソースツリーを作る（生成物の残骸を含む）。動画（videos/）も置く
       def create_image_fixture
         FileUtils.mkdir_p('images/01')
+        FileUtils.mkdir_p('videos/01')
+        File.write('videos/01/clip.mp4', 'mp4')
         FileUtils.mkdir_p('images/_epub_assets')
         FileUtils.mkdir_p('images/headings')
         File.write('images/01/photo.webp', 'webp')

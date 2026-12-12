@@ -423,3 +423,41 @@ class CrossReferenceImageAltTest < Minitest::Test
     assert_equal %w[alt src], img.attribute_nodes.map(&:name).sort, '属性は src と alt だけのはず'
   end
 end
+
+# 動画は図とは別に「動画 1-1」と数える（video-spec.md §2.4 の 1）。ラベルは原稿の `![…](clip.mp4)` の行から
+# 集め、キャプションは前処理（VideoTransformer）が組んだ <figure class="vs-video"> へ差し込む
+class CrossReferenceVideoCaptionTest < Minitest::Test
+  XR = VivlioStarter::CLI::PreProcessCommands::CrossReferenceProcessor
+
+  VIDEO_FIGURE = <<~HTML
+    <figure class="vs-video align-center" style="width: 80%">
+    <video src="videos/11-install/a.mp4" poster="images/11-install/a.jpg" controls aria-label="操作">
+    <p class="vs-video-fallback"><img src="images/11-install/a.jpg" alt="操作"></p>
+    </video>
+    </figure>
+  HTML
+
+  def test_should_number_videos_apart_from_figures
+    source = "** 画面 @fig-screen **\n![画面](s.png)\n\n** 操作 @video-steps **\n![操作](a.mp4){poster=a.jpg}\n\n" \
+             "@fig-screen と @video-steps を見てください。\n"
+    labels = XR.collect_labels(source, '11-install.md', '1')[:labels]
+
+    assert_equal [%i[fig 1-1], %i[video 1-1]], labels.map { [it.type, it.number.to_s.to_sym] }
+    assert_equal '動画 1-1', labels.last.full_number
+
+    built = "** 操作 @video-steps **\n\n#{VIDEO_FIGURE}\n@video-steps を見てください。\n"
+    labels_map = XR.build_labels_map_with_duplicates_check(labels)[:labels_map]
+    out = XR.transform_captioned_blocks(built, '11-install.md', labels_map)
+
+    assert_includes out, '<figure id="video-steps" class="vs-video align-center" style="width: 80%">'
+    assert_includes out, "<figcaption>動画 1-1: 操作</figcaption>\n</figure>"
+    assert_includes out, '<video src="videos/11-install/a.mp4"', '動画の中身はそのまま'
+  end
+
+  def test_should_caption_video_without_label_and_leave_bare_video_untouched
+    out = XR.transform_captioned_blocks("** 操作 **\n\n#{VIDEO_FIGURE}", '11-install.md', {})
+
+    assert_includes out, "<figcaption>操作</figcaption>\n</figure>"
+    assert_equal "本文\n\n#{VIDEO_FIGURE}", XR.transform_captioned_blocks("本文\n\n#{VIDEO_FIGURE}", '11-install.md', {})
+  end
+end

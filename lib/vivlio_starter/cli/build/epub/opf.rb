@@ -75,6 +75,7 @@ module VivlioStarter
         # 違反し epubcheck の RSC-005 ERROR になる。spine の idref も同値を参照するため、
         # id と idref を同一規則（固定接頭辞 id-）で書き換えて整合を保つ。
         # stabilize_epub_identifier! と同型の unzip → 修正 → zip 差し替え方式。
+        # 同じ手術で、動画の media-type も EPUBCheck の通る形に直す（下のコメント）。
         def sanitize_epub_opf_ids!(epub_path)
           abs_epub = File.expand_path(epub_path)
 
@@ -88,6 +89,9 @@ module VivlioStarter
             replaced = content.gsub(/\b(id|idref)="(\d[^"]*)"/) do
               %(#{::Regexp.last_match(1)}="id-#{::Regexp.last_match(2)}")
             end
+            # Vivliostyle は .mp4 を application/mp4 と書く。EPUBCheck は動画と認めず、代わりの資源が無いと
+            # RSC-032 にする。video/mp4 なら <video> の資源として通る（video-spec.md §4.1）
+            replaced = replaced.gsub(/(<item\b[^>]*\bhref="[^"]+\.mp4"[^>]*\bmedia-type=")application\/mp4"/i, '\1video/mp4"')
 
             return if replaced == content
 

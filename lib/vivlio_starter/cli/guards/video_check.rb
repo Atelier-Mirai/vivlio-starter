@@ -1,0 +1,85 @@
+# frozen_string_literal: true
+
+require_relative '../pre_process/video_transformer'
+require_relative 'manuscript_scope'
+
+module VivlioStarter
+  module CLI
+    module Guards
+      # 動画の書き方のうち、組むと壊れた紙面や EPUB になるものを 🔴 で止める（video-spec.md §6.1）。
+      # 動画のファイルやポスター画像が無い・.mp4 でない・URL の動画・行の途中の動画・url= の形。
+      # どれも黙って組むと、PDF に空の枠が残るか、EPUB に再生できない動画が入る。
+      #
+      # 🟡（代わりの文が無い・url= が無い・絵本だけの属性）は前処理の段が出す
+      # （MarkdownPreprocessor#validate_videos!）。固定レイアウトの本の動画は S10-3 で扱う。
+      class VideoCheck < BaseCheck
+        include ManuscriptScope
+
+        Video = PreProcessCommands::VideoTransformer
+
+        # @return [Array<Violation>]
+        def validate
+          return [] if Common.traits.fixed?
+
+          markdown_files.flat_map do |path|
+            chapter = File.basename(path, '.md')
+            Video.scan(File.read(path, encoding: 'utf-8')).flat_map do |video|
+              problems(video, chapter).map do |message, detail|
+                error("#{path}:#{video.line} - #{message}", detail: [detail])
+              end
+            end
+          end
+        end
+
+        private
+
+        # @return [Array<Array(String, String)>] [見出し, 直し方]
+        def problems(video, chapter)
+          name = File.basename(video.src)
+          return [remote_problem(video, name)] if video.remote?
+          return [format_problem(name)] unless video.mp4?
+
+          found = []
+          unless video.standalone
+            found << ["動画 #{name} が行の途中にあります", '→ 動画は 1 行に 1 つ、前後を空行にして段落として置いてください']
+          end
+          path = video.video_path(chapter)
+          unless File.file?(path)
+            found << ["動画 #{name} が見つかりません", "→ #{path} に置いてください（原稿にはファイル名だけを書きます）"]
+          end
+          found.concat(poster_problems(video, chapter, name))
+          if video.url && !video.url.match?(%r{\Ahttps?://}i)
+            found << ["動画 #{name} の url=#{video.url} は読めません", '→ url=https://example.com/videos/clip のように書いてください']
+          end
+          found
+        end
+
+        def remote_problem(_video, name)
+          ["Web 上の動画 #{name} は、本に入れられません",
+           '→ Web 上の動画は、ポスター画像と @qr:URL・リンクで案内してください（例: ![…](poster.jpg) と [動画を見る](https://…)）']
+        end
+
+        def format_problem(name)
+          stem = File.basename(name, '.*')
+          ["動画 #{name} は .mp4 でないので、本に入れられません",
+           "→ ffmpeg -i #{name} -c:v libx264 -pix_fmt yuv420p -c:a aac -movflags +faststart #{stem}.mp4 で書き出し、" \
+           "![…](#{stem}.mp4) にしてください"]
+        end
+
+        # ポスター画像（video-spec.md §5.1）。最初のこまからの切り出しは S10-4 で作る。それまでは
+        # ffmpeg があっても poster= を求める
+        def poster_problems(video, chapter, name)
+          if video.poster
+            path = video.poster_path(chapter)
+            return [] if File.file?(path)
+
+            return [["動画 #{name} のポスター画像 #{video.poster} が見つかりません",
+                     "→ #{path} に置くか、poster= を外して最初のこまから作らせてください（ffmpeg が要ります）"]]
+          end
+          [["動画 #{name} にポスター画像がありません",
+            "→ poster=#{File.basename(name, '.*')}.jpg のようにポスター画像を書くか、vs doctor --fix で ffmpeg を入れてください"]]
+        end
+      end
+    end
+  end
+end
