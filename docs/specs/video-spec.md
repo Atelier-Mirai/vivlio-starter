@@ -1,7 +1,7 @@
 # 動画（記法と、出力先ごとの置き換え）
 
 > 作成日: 2026-11-17
-> ステータス: **記法を決めた**（§1・§2。2026-12-12 にユーザーと決めた。§4〜§6 はこれから書く）
+> ステータス: **記法を決めた**（§1・§2・§9。2026-12-12 にユーザーと決めた）。§3〜§8 は案（2026-12-12。ユーザーの了承待ち）
 > 対象: 原稿に動画を置く記法と、`pdf`・`print_pdf`・`epub`・`kindle` のそれぞれでの置き換え。どの種類の本（技術書・小説・絵本）でも使う
 > 出自: `v2-s9-picture-book-consultation.md` §4.11（2026-11-17・Fable）
 > 組になる仕様書: `v2-architecture-spec.md` §4.5（出力先で形が変わる素材。契約 HTML と置き換えの表の正典）・`picture-book-spec.md`（固定レイアウトのページの箱と梱包）・`notation-implementation-guide.md`（B 型・C 型・E 型）・`v2-migration-plan.md`（段階の順。S10 は S9 の後）
@@ -115,29 +115,113 @@
 
 ## 3. 契約 HTML
 
-`figure.vs-video > video[src][poster][controls][data-vs-url]` と `figcaption`（`v2-architecture-spec.md` §4.5・`theme-contract-spec.md` §2.5）。固定レイアウトのページでは、位置の決め方は文字の箱と同じ（`picture-book-spec.md` §3）。
+前処理（リフロー）と段 `build page spreads`（固定レイアウト）が、出力先に依らない次の形を書く。最も豊かな形（`<video>`）を持ち、出力先の変換が置き換える（`v2-architecture-spec.md` §4.5）。
+
+```html
+<figure class="vs-video" id="create-and-build">
+  <video src="videos/12-tutorial/create-and-build.mp4" poster="images/12-tutorial/create-and-build.jpg"
+         width="1280" height="720" controls data-vs-url="https://example.com/videos/create-and-build"
+         aria-label="vs create で章を作り、vs build で組む操作の画面">
+    <p class="vs-video-fallback"><img src="images/12-tutorial/create-and-build.jpg" alt="vs create で章を作り、vs build で組む操作の画面">
+      <a href="https://example.com/videos/create-and-build">動画を見る</a></p>
+  </video>
+  <figcaption>動画 12-1: 章を作って組むまで</figcaption>
+</figure>
+```
+
+- **代わりの表示（`p.vs-video-fallback`）は契約 HTML に入れる。** `<video>` を再生できないリーダーが中身を見せる。EPUB で別に書き足さずに済み、PDF と Kindle は `<video>` ごと置き換えるので、中身が二重に出ない。`url=` が無ければ `<a>` を書かない。
+- `width`・`height` は、ポスター画像の画素の大きさを書く（動画の大きさを読むには ffprobe が要るが、ポスター画像はいつもある）。書かないと、リーダーが動画の情報を読むまでの間、`<video>` の枠が 300×150 になる。
+- `src` と `poster` は、画像と同じく本のルートからの相対（`asset_prefix` つき）。ffmpeg で切り出したポスター画像だけは、数式の画像と同じく消費者のディレクトリからの相対（`images/video/<章>/<キー>.jpg`。§5）。
+- **固定レイアウトのページいっぱいの動画（`@page video=`）は、絵の枠を使う。** `<div class="vs-page-art"><video class="vs-page-video" …></video></div>`。`fit=contain`（`.vs-fit-contain`）・見開きでない 1 枚のページ・入稿用の塗り足し（`--vs-bleed`）は、絵の規則（`base/fixed.css`）をそのまま使う。ページの中に置く動画は、上の `figure.vs-video` に、文字の箱と同じ位置のクラス（`align=` から）と `style` の `--vs-x`・`--vs-y`・`--vs-width` を付ける（§2.3・§9。`figcaption` は付けない）。
+- `HtmlContract` に載せるもの: `vs-video`（済み）・`vs-video-fallback`・`vs-page-video`。PDF・Kindle の置き換えで現れる `vs-video-poster`・`vs-video-link`・`vs-video-qr`（§4）も載せる（テーマが紙面の見た目を書けるように）。
 
 ## 4. 出力先ごとの置き換え（リフロー・固定レイアウト）
 
-（S10 の最初に書く。リフローの表は `v2-architecture-spec.md` §4.5。固定レイアウトの `kindle` は「なし（PDF のページの画像）」）
+### 4.1 置き換えの表
+
+| 出力先 | リフローの本 | 固定レイアウトの本（絵本） |
+| :--- | :--- | :--- |
+| `epub` | 置き換えない（`<video>` と代わりの表示のまま）。動画のファイルを同梱する | 置き換えない。動画のファイルを同梱する（`Epub::FixedPackage` は `video/mp4` を知っている） |
+| `pdf` | `<video>` を、ポスター画像（`img.vs-video-poster`）に置き換える。`url=` があれば画像を `a.vs-video-link` で包み、再生の印（▶）を重ねる | ページいっぱいの動画は、ポスター画像を絵（`img.vs-page-image`）として敷く。ページの中の動画は、リフローと同じ |
+| `print_pdf` | `pdf` と同じ紙面に、`url=` の QR コード（`img.vs-video-qr`）をポスター画像の下に添える。再生の印は付けない | ページいっぱいの動画は、ページの右下の隅に 18mm 角の QR（白い地。仕上がり線から 5mm 内側。§2.4 の 4）。ページの中の動画は、動画の箱の下の端に添える |
+| `kindle` | `<video>` を、ポスター画像と、その下の 1 行のリンク「▶ 動画を見る」（`url=` があるとき）に置き換える | なし（閲覧用 PDF のページを画像にするので、ポスター画像が PDF の紙面のまま届く。リンクは §0 の B の確かめで決める） |
+
+- **Kindle は画像そのものをリンクにしない。** Kindle の端末では、画像を押すと拡大の表示になり、リンクに飛ばないことがある。字のリンクにする（PDF は画像を押せばリンクに飛ぶので、画像を包む）。
+- **再生の印（▶）は CSS で描く**（`a.vs-video-link::after`。半透明の丸と三角）。紙に刷る入稿用 PDF と、`url=` の無い（押しても何も起きない）動画には付けない。見た目はテーマが上書きできる。
+- **PDF の置き換えは `pdf/` の写しだけを書き換える**（`PdfBuilder.stage_workspace_htmls!`。今の `swap_images_for_pdf!` と同じ場所）。`html/` の契約 HTML は `<video>` のまま残り、EPUB はそれを読む。Kindle の置き換えは Kindle の変換の並び（`Transforms::Kindle::ReplaceVideos`。`targets/kindle.rb`）に足す。
+- **QR は入稿用 PDF にだけ出す。** 閲覧用 PDF と入稿用 PDF は同じ `pdf/` の HTML を組むので、`img.vs-video-qr` は `pdf/` の写しに書いておき、`base/` の CSS で隠す。入稿用の組み直し（`PrintPdfCommandRunner`）だけが、`--vs-bleed` と同じく `--css` で「`.vs-video-qr` を出す」規則を渡す。QR の画像は `QrTransformer` の生成（`images/qr/<ハッシュ>.svg`）を使う。
+- **入稿用 PDF は導出しない。** 契約 HTML に `figure.vs-video` か `video.vs-page-video` がある本では、`BuildPlan#derive_print?` を偽にして組み直す（閲覧用 PDF の紙面に QR が無いため。`v2-architecture-spec.md` §4.5）。動画のある本は、入稿用 PDF の組みの時間が延びる。QR のぶんだけ紙面が伸びるので、ページの割り付けが閲覧用 PDF とずれることがある（§8 の 8）。
+- **動画のファイルの同梱。** クリーン EPUB は `videos/` の木を消費者のディレクトリへ写し（`Epub::Workspace.localize_assets!` に 1 行。`flavor: :epub` のときだけ）、Kindle と PDF には写さない。リフローの EPUB を Vivliostyle CLI が梱包するときに `.mp4` が拾われるかは、S10-1 の最初に確かめる（§8 の 4）。
+
+### 4.2 動画のない本の出力は変えない
+
+置き換えはどれも `figure.vs-video`・`video.vs-page-video` があるときだけ働く。動画を使わない本（本書・小説の見本・絵本の雛形）の出力は、基準（r5.1・r6）と同じでなければならない（§7）。
 
 ## 5. ポスター画像と道具
 
-（S10 の最初に書く）
+### 5.1 ポスター画像の決まり方
+
+1. **`poster=` を書いた動画は、その画像を使う。** 画像と同じく `images/<章>/` から探す（ほかの章の画像は `images/11-intro/a.jpg`）。無ければ 🔴（§6）。
+2. **書いていない動画は、ffmpeg で最初のこまを切り出す**（生成資産型。`notation-implementation-guide.md` §5）。
+   - 命令: `ffmpeg -ss 0 -i <動画> -frames:v 1 -q:v 2 <キャッシュ>/<キー>.jpg`。大きさは動画の画素のまま。
+   - キャッシュ: `GeneratedAssetCache` の種類 `video-poster`（`.cache/vs/video-poster/`）。キーは `['v1', 動画のファイルの SHA-256, ffmpeg の版].join('|')` の SHA-256 の先頭 16 字。動画を差し替えれば作り直す。
+   - 置き場と参照: `html/images/video/<章>/<キー>.jpg` へ写し、契約 HTML は `images/video/<章>/<キー>.jpg` と書く（数式の画像と同じく `asset_prefix` なし）。`html/images/` の下なので、PDF の写しと EPUB の同梱は今の仕組みで拾う。
+   - 最初のこまが黒い・白い動画では、紙面のポスター画像も黒い・白い。🟡 にはしない（色で判定すると誤る）。切り出したことは `--log` で 1 行出し、別のこまにしたい著者には `poster=` を書く道を示す。
+3. **`poster=` も ffmpeg も無ければ 🔴**（§6）。
+
+### 5.2 ffmpeg と ffprobe
+
+- **必須にしない。** 要るのは「`poster=` の無い動画がある本」だけ（ffmpeg）と、符号化と縦横比の検査（ffprobe。無ければ検査を飛ばす）。ffprobe は ffmpeg に同梱される（Homebrew の `ffmpeg`）。
+- `vs doctor` は、ffmpeg を「任意の道具」として載せる（`notation-implementation-guide.md` §5.6 の 4 か所）。本の原稿に `poster=` の無い動画があり、ffmpeg が無いときだけ 🔴 にし、`--fix` で入れられるようにする。`ToolUpgrader::TOOLS` に足し、`vs upgrade` は入っているときだけ更新する。
+- 動画を書き出す道具（変換・圧縮）は作らない。§6 の文面で ffmpeg の命令の例を示す。
 
 ## 6. 検査と大きさの知らせ
 
-（S10 の最初に書く）
+### 6.1 原稿の検査
+
+🔴 は組む前に止める（`Guards::VideoCheck`。`vs build` と `vs preflight` の最初）。🟡 は前処理が出し、`vs build` と `vs preflight` で同じものを出す（`IssueRegistry`）。どれも原稿の場所（`contents/12-tutorial.md:34`）を添える。
+
+| 指摘 | 重さ | 直し方の文面（→ の行） |
+| :--- | :--- | :--- |
+| 動画のファイルが無い | 🔴 | `→ videos/12-tutorial/clip.mp4 に置いてください（原稿にはファイル名だけを書きます）` |
+| `.mp4` でない（`.mov`・`.webm`・`.m4v`・`.avi`・`.mkv`） | 🔴 | `→ ffmpeg -i clip.mov -c:v libx264 -pix_fmt yuv420p -c:a aac -movflags +faststart clip.mp4 で書き出し、![…](clip.mp4) にしてください` |
+| URL の動画（`![…](https://….mp4)`） | 🔴 | `→ Web 上の動画は、ポスター画像と @qr:URL・リンクで案内してください（例: ![…](poster.jpg) と [動画を見る](https://…)）` |
+| 行の途中の動画 | 🔴 | `→ 動画は 1 行に 1 つ、前後を空行にして段落として置いてください` |
+| `poster=` の画像が無い | 🔴 | `→ images/12-tutorial/clip.jpg に置くか、poster= を外して最初のこまから作らせてください（ffmpeg が要ります）` |
+| `poster=` が無く、ffmpeg も無い | 🔴 | `→ poster=clip.jpg のようにポスター画像を書くか、vs doctor --fix で ffmpeg を入れてください` |
+| `url=` が `https://`・`http://` で始まらない | 🔴 | `→ url=https://example.com/videos/clip のように書いてください` |
+| 代わりの文（`[ ]`）が空 | 🟡 | `→ ![動画の中身を一文で](clip.mp4) のように書いてください（再生できない読者と読み上げに使います）` |
+| `url=` が無い | 🟡 | `→ url=https://… を書くと、PDF と Kindle ではリンク、入稿用 PDF では QR コードで動画へ案内できます` |
+| 符号化が H.264 でない（ffprobe があるとき） | 🟡 | `→ 多くのリーダーで再生できる H.264 で書き出してください（ffmpeg -i clip.mp4 -c:v libx264 -pix_fmt yuv420p -c:a copy clip-h264.mp4）`。HEVC だけは文面を変え、「Apple Books だけで再生できます」と添える |
+| ポスター画像と動画の縦横比が違う（ffprobe があるとき・2% を超える差） | 🟡 | `→ ポスター画像を動画と同じ縦横比（16:9）にしてください。違うと、再生を始めたときに枠の大きさが変わります` |
+| 固定レイアウトのページで、キャプション（`** 題 **`）を付けた | 🟡 | §2.3（組まずに落とす） |
+| リフローの本で `align=top` などや `x=`・`y=` を書いた | 🟡 | §2.3（無視する） |
+
+- §0 では HEVC を 💡 にしていたが、原稿の場所を指す指摘は 🟡 にそろえる決まり（`terminal-output-notes.md` の「🔴・🟡・💡 は「原稿の場所を指すか」で選ぶ」。build と preflight で同じものを出す）に合わせて 🟡 にした。**ユーザーの確認待ち**（§8 の 5）。
+- `vs lint` は、`{…}` の `poster=`・`url=` の値をスペルチェックと修正にかけない（画像の属性と同じく、記法として外す）。
+
+### 6.2 大きさ
+
+- **EPUB が 100 MB を超えたら 🟡**（段 `generate epub` の後。上限は定数）。文面は大きい順に 5 本までの動画と大きさを並べ、直し方に圧縮の例を示す。
+
+  ```
+  🟡 EPUB が 100 MB を超えました（132.4 MB。Kobo の上限は 100 MB です）
+      videos/30-umi/wave.mp4（48.2 MB）・videos/20-yoru/stars.mp4（31.0 MB）・…
+      → 大きい動画を、ffmpeg -i wave.mp4 -c:v libx264 -crf 28 -preset slow -c:a aac -b:a 96k wave-small.mp4 で縮めてください
+  ```
+
+- 動画 1 本ごとの大きさの一覧は `--log` で出す（既定の出力には出さない。100 MB を超えたときだけ上の 🟡 に載る）。
+- Kindle と PDF には動画が入らないので、大きさの検査はクリーン EPUB だけにする。
 
 ## 7. 段階ごとの完了の条件
 
-**小段階のおおまかな並び**（S10 の最初に表にする）:
-
-1. S10-1 記法と契約 HTML と、リフローの `epub`・`pdf`・`kindle` の置き換え（本書は動画を使わないので、基準と同じ）。ビルドなしで HTML を比べる道具で確かめる（`v2-migration-plan.md` §3.6）。
-2. S10-2 入稿用 PDF の QR コードと、導出をやめる条件（リフローの本の「動画があれば `BuildPlan#derive_print?` を偽に」）。
-3. S10-3 固定レイアウトのページの動画の箱と、固定レイアウトの EPUB への同梱。
-4. S10-4 ポスター画像の切り出し・形式の検査・大きさの知らせ・`vs doctor` の ffmpeg（`v2-migration-plan.md` §5.7）。
-5. S10-5 雛形（`scaffolds/picture_book/` に動画のページを 1 つ足すか、見本の本を別に置くかは、この仕様書で決める）と完了の確かめ。基準を r7 に上げ、動画のある見本を足す。
+| 小段階 | 作るもの | 完了の条件 |
+| :--- | :--- | :--- |
+| S10-1 記法とリフローの置き換え | `![…](x.mp4){…}` の前処理（`figure.vs-video` の契約 HTML・`videos/<章>/` の解決・番号「動画 3-1」と相互参照）・`Guards::VideoCheck` の 🔴 と前処理の 🟡（ffprobe の要るものを除く）・PDF と Kindle の置き換え・クリーン EPUB の同梱・`build_copy.rb`・`vs rename`・`vs delete` の `videos/<章>/` の追随・`vs lint` の属性の除外 | 動画のある見本の章（scratchpad）で、4 つの出力先の紙面と EPUB を確かめる（EPUBCheck のエラー・警告 0・Apple Books で再生・Kindle Previewer で変換のエラー無し）。動画のない本（本書・N1）は基準と同じ（ビルドなしで HTML を比べる道具。`v2-migration-plan.md` §3.6） |
+| S10-2 入稿用 PDF | QR の添え方（`img.vs-video-qr` と、組み直しの `--css`）・`derive_print?` の条件 | 動画のある見本で、入稿用 PDF に QR が出て、閲覧用 PDF には出ない。QR を読み取ると `url=` に行く。動画のない本の入稿用 PDF は導出のまま |
+| S10-3 固定レイアウト | `@page video=`（絵の枠の動画）・ページの中の動画（位置と `height=`。§9.1 から回したもの）・固定レイアウトの EPUB への同梱・絵本の入稿用 PDF の右下の QR | 動画のページのある絵本（scratchpad）で、固定レイアウトの EPUB を Apple Books で再生し、PDF・入稿用 PDF・Kindle（PDF のページの画像）の紙面を確かめる |
+| S10-4 ポスター画像と検査 | ffmpeg の切り出し（`GeneratedAssetCache`）・ffprobe の検査（符号化・縦横比）・EPUB の大きさの 🟡・`vs doctor` と `vs upgrade` の ffmpeg | ffmpeg のある機械と無い機械（`PATH` から外す）の両方で、§5.1 の 3 つの道と §6 の文面を確かめる |
+| S10-5 見本と完了 | 動画の見本（§8 の 2）・本書の記法の章への記述（章立てを書く前に見せる）・基準を r7 へ | `rake test`・`rake test:layout`・`test:release` が通る。r7 の作成 |
 
 ## 8. 論点（未決）
 
@@ -146,6 +230,11 @@
 | 1 | `@page video=…`（ページいっぱいの動画） | 済み（2026-12-12） | §2.3（作る。`@spread video=` は作らない） |
 | 2 | 動画の見本を雛形に足すか、別の見本の本にするか | S10-5 | 雛形は `vs new` で著者の手元に写るので、大きさ（`v2-migration-plan.md` §2.4 の 11） |
 | 3 | 図番号・置き場・記法の名前・絵本の QR の置き場 | 済み（2026-12-12） | §2.4 |
+| 4 | リフローの EPUB を Vivliostyle CLI が梱包するとき、`.mp4` を同梱するか | S10-1 の最初 | 拾わなければ、EPUB の後処理（`Epub::Opf`）で manifest と中身に足す |
+| 5 | HEVC の指摘を 🟡 にするか（§0 は 💡） | §4〜§6 の了承のとき | 原稿の場所を指す指摘は 🟡（§6.1） |
+| 6 | ページいっぱいの動画の上に `.bottom` の文字の箱を置くと、再生の操作のボタンが箱に隠れる | S10-3 | Apple Books で確かめる。隠れるなら、動画のページの文字の箱に `pointer-events: none` を付けるか、🟡 で `.top` を勧める |
+| 7 | 著者に見える文面と見た目（「動画を見る」「▶ 動画を見る」・再生の印・QR の置き方） | §4〜§6 の了承のとき（見た目は S10-1・S10-2 の紙面で） | 決めて進め、了承は後で得る（`v2-migration-plan.md` §4.1） |
+| 8 | 入稿用 PDF だけ QR のぶん紙面が伸び、閲覧用 PDF とページがずれる | S10-2 | 目次・索引・相互参照のページ番号が入稿用の組みの中で合うかを確かめる。ずれを避けたいなら、閲覧用 PDF にも QR の場所を空けておく（`visibility: hidden`）。紙面を見て選ぶ |
 
 ## 9. 文字の箱と動画の幅・高さ（2026-12-12・ユーザーと決めた。S10 の前に S9 の直しとして入れる）
 
