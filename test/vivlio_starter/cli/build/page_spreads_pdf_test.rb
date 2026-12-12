@@ -92,6 +92,48 @@ module VivlioStarter
           end
         end
 
+        # height=20% の .top の箱は、200pt 四方のページの上から 12〜52pt。1 ページ目は 4 行目が 52pt を越え、
+        # 2 ページ目は 2 行で収まる。3 ページ目は高さを書いていない箱なので、伸びるとみて見ない
+        def test_should_warn_on_text_that_spills_out_of_a_box_with_a_written_height
+          skip 'pdftotext が未導入のためスキップ' unless Common.external_command_available?('pdftotext')
+
+          in_dir do |dir|
+            box = ":::{.text .top height=20%}\nabc\n:::\n"
+            set = page_set(['10-mori', "@page\n\n#{box}\n@page\n\n#{box}\n@page\n\n:::{.text .top}\nabc\n:::\n"])
+            lines = [%w[abc def ghi jkl], %w[abc def], %w[abc def ghi jkl]]
+            styles = ['--vs-height: 20%', '--vs-height: 20%', nil]
+            pdf = in_pdf_dir(dir, lines, styles, classes: 'vs-text top')
+
+            warnings = []
+            findings = Common.stub(:log_warn, ->(message, detail:) { warnings << [message, detail] }) do
+              PageSpreads.check_overflow!([], pdf:, page_set: set, vertical: false)
+            end
+
+            assert_equal [['contents/10-mori.md:3 - 1 ページ目の文字が、height=20% の箱からはみ出しています',
+                           '→ 文を短くするか、height=20% を大きくして（外せば中身に合わせて伸びます）、箱に収めてください']],
+                         warnings
+            assert(findings.all?(&:warn?))
+          end
+        end
+
+        # 縦書きの width=20% の右の箱は、左右 144〜184pt。行は左へ並ぶので、箱の中で始まって左の端を越えた
+        # 塊を見る（1 ページ目は 100pt から、2 ページ目は 150pt から並ぶ）
+        def test_should_warn_on_vertical_text_that_spills_left_of_a_box_with_a_written_width
+          skip 'pdftotext が未導入のためスキップ' unless Common.external_command_available?('pdftotext')
+
+          in_dir do |dir|
+            box = ":::{.text width=20%}\nabc\n:::\n"
+            set = page_set(['10-mori', "@page\n\n#{box}\n@page\n\n#{box}"])
+            pdf = in_pdf_dir(dir, [%w[abcdefghijklm], %w[abc]], ['--vs-width: 20%'] * 2, classes: 'vs-text', xs: [100, 150])
+
+            findings = Common.stub(:log_warn, nil) do
+              PageSpreads.check_overflow!([], pdf:, page_set: set, vertical: true)
+            end
+
+            assert_equal ['1 ページ目の文字が、width=20% の箱からはみ出しています'], findings.map(&:message)
+          end
+        end
+
         def test_should_not_check_overflow_when_the_pages_do_not_line_up
           skip 'pdftotext が未導入のためスキップ' unless Common.external_command_available?('pdftotext')
 
@@ -147,6 +189,27 @@ module VivlioStarter
         end
 
         # @param pages [Array<Array(String, Numeric)>] ページごとの [字, 基線の高さ（pt）]
+        # ページの HTML（箱 1 つ）と、その字を 14pt おきの行で描いた PDF を pdf/ に書く
+        def in_pdf_dir(dir, lines, styles, classes:, xs: [20] * lines.size)
+          pdf_dir = File.join(dir, Common::BUILD_PDF_DIR)
+          FileUtils.mkdir_p(pdf_dir)
+          lines.zip(styles).each.with_index(1) do |(texts, style), number|
+            style_attr = style ? %( style="#{style}") : ''
+            File.write(File.join(pdf_dir, format(PageSpreads::PAGE_FILE, number)),
+                       %(<html><body data-vs-page="#{number}"><div class="#{classes}"#{style_attr}>) +
+                       %(<p>#{texts.join(' ')}</p></div></body></html>))
+          end
+          path = File.join(pdf_dir, '_sections.pdf')
+          Prawn::Fonts::AFM.hide_m17n_warning = true
+          Prawn::Document.generate(path, page_size: [200, 200], margin: 0) do |pdf|
+            lines.zip(xs).each_with_index do |(texts, x), index|
+              pdf.start_new_page unless index.zero?
+              texts.each_with_index { |text, row| pdf.draw_text text, at: [x, 180 - (14 * row)], size: 12 }
+            end
+          end
+          path
+        end
+
         def make_pdf(path, pages)
           Prawn::Fonts::AFM.hide_m17n_warning = true
           Prawn::Document.generate(path, page_size: [200, 200], margin: 0) do |pdf|

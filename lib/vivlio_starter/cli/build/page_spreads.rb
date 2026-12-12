@@ -19,7 +19,7 @@
 # PDF を組む段（S9-3）がここから引くもの:
 #   - 組む順のページの HTML（page_htmls）。原稿から決めるので、--no-clean で残った前のビルドのページを拾わない
 #   - しおり（add_outline!。title= を書いたページ）と、見開きで開く指定（apply_page_layout!）
-#   - 文字のあふれの検査（check_overflow!。段 check text overflow）
+#   - 文字のあふれの検査（紙面と、書いた高さ・幅の箱。check_overflow!。段 check text overflow）
 #
 # 単章のビルド（vs build 21）は、そのファイルのページだけを書く。ページの番号と見開きの左右は
 # 本全体で決まるので、読むのはいつも全部の原稿である（読むだけなら速い）。
@@ -44,6 +44,16 @@ module VivlioStarter
         PAGE_FILE = 'page-%03d.html'
         # ページの HTML が読む CSS の入口の種類（Css::EntryWriter）
         CSS_KIND = 'fixed-page'
+        # base/fixed.css・base/fixed-vertical.css の、名前の位置の値（ページに対する割合）。
+        # 書いた高さ・幅の箱がページのどこに置かれるかを、ここで同じように求める
+        HORIZONTAL_LEFT = { 'left' => 0.06, 'right' => 0.52 }.freeze
+        HORIZONTAL_WIDTH = { 'left' => 0.42, 'right' => 0.42 }.freeze
+        BOX_MARGIN = 0.06
+        VERTICAL_SIDE = 0.08
+        DEFAULT_LEFT = 0.08
+        DEFAULT_WIDTH = 0.84
+        # 字の形（descender・ルビ・約物の張り出し）と箱の内側の余白の誤差として許す長さ（pt）
+        BOX_TOLERANCE = 1.0
 
         module_function
 
@@ -129,15 +139,17 @@ module VivlioStarter
           FileUtils.rm_f([patch, written].compact)
         end
 
-        # 文字が紙面からあふれたページを 🟡 で示す（picture-book-spec.md §2.3・§10 の論点 8）。
-        # 箱の外に出た行は紙面で切られ、PDF の字に出てこない。そこで、ページの HTML の箱の字と、
+        # 文字が紙面からあふれたページと、書いた高さ・幅の箱からはみ出したページを 🟡 で示す
+        # （picture-book-spec.md §2.3・§10 の論点 8・video-spec.md §9）。
+        # 紙面の外に出た行は切られ、PDF の字に出てこない。そこで、ページの HTML の箱の字と、
         # PDF のそのページの字を、字ごとの数で突き合わせる（順は見ない。ルビも両方に入る）。
         # 端で切れかけた行は PDF に残るので、字の位置が仕上がり線の外にあることで見る。
+        # 箱の外に出た字は紙面に残るので、位置で見る（box_overflow_finding）。
         # HTML は pdf/ の写しを読む（techbook 後処理の絵文字の画像化・外字の図形化の後で、PDF と同じ字になる）
         # @param pdf [String] 本文だけの PDF（表紙を綴じる前）
         # @return [Array<FixedPages::Finding>] 出した 🟡
         def check_overflow!(entries = [], pdf: File.join(Common::BUILD_PDF_DIR, '_sections.pdf'),
-                            page_set: FixedPages::PageSet.load)
+                            page_set: FixedPages::PageSet.load, vertical: Common.traits.vertical?)
           htmls = page_htmls(Common::BUILD_PDF_DIR, entries, page_set:)
           pages = pdf_pages(pdf)
           if pages.size != htmls.size
@@ -146,19 +158,23 @@ module VivlioStarter
           end
 
           findings = htmls.zip(pages).filter_map do |path, page|
-            overflow_finding(path, page, page_set)
+            doc = Nokogiri::HTML5(File.read(path, encoding: 'utf-8'))
+            number = doc.at('body')&.[]('data-vs-page').to_i
+            sheet = page_set.sheets.find { it.number == number } or next
+            overflow_finding(doc, page, sheet) || box_overflow_finding(doc, page, sheet, vertical:)
           end
           report!(findings)
           findings
         end
 
-        # PDF の各ページの字と、仕上がり線の外にある語の数（pdftotext -bbox の座標は CropBox の左上が原点）
-        # @return [Array<Hash>] { text:, outside: }
+        # PDF の各ページの字と、仕上がり線の外にある語の数と、字の塊（pdftotext -bbox-layout の block）。
+        # pdftotext の座標は CropBox の左上が原点
+        # @return [Array<Hash>] { text:, outside:, blocks: [[左, 上, 右, 下], …], trim: [左, 上, 右, 下] or nil }
         def pdf_pages(pdf)
           return [] unless File.exist?(pdf)
 
           boxes = page_boxes(pdf)
-          xml, status = Open3.capture2('pdftotext', '-bbox', pdf, '-')
+          xml, status = Open3.capture2('pdftotext', '-bbox-layout', pdf, '-')
           return [] unless status.success?
 
           doc = Nokogiri::XML(xml)
@@ -167,7 +183,7 @@ module VivlioStarter
             trim = boxes[index]
             words = page.css('word')
             outside = trim ? words.count { |word| outside_trim?(word, trim) } : 0
-            { text: words.map(&:text).join, outside: }
+            { text: words.map(&:text).join, outside:, blocks: page.css('block').map { bbox(it) }, trim: }
           end
         end
 
@@ -185,23 +201,98 @@ module VivlioStarter
 
         # 0.5pt までは字の形（ルビ・句読点の張り出し）の誤差として許す
         def outside_trim?(word, (left, top, right, bottom))
-          x_min, y_min, x_max, y_max = %w[xMin yMin xMax yMax].map { word[it].to_f }
+          x_min, y_min, x_max, y_max = bbox(word)
           x_min < left - 0.5 || y_min < top - 0.5 || x_max > right + 0.5 || y_max > bottom + 0.5
         end
 
-        def overflow_finding(path, page, page_set)
-          doc = Nokogiri::HTML5(File.read(path, encoding: 'utf-8'))
+        def bbox(node) = %w[xMin yMin xMax yMax].map { node[it].to_f }
+
+        def overflow_finding(doc, page, sheet)
           missing = missing_chars(doc.css('.vs-text, .vs-colophon').map(&:text).join, page[:text])
           return if missing.zero? && page[:outside].zero?
 
-          number = doc.at('body')&.[]('data-vs-page').to_i
-          source = page_set.sheets.find { it.number == number }&.page or return
           cut = missing.positive? ? "#{missing} 字が切れています" : '端で切れかけた行があります'
           FixedPages::Finding.new(
-            severity: :warn, file: source.file, line: source.line,
-            message: "#{number} ページ目の文字が、紙面からあふれています（#{cut}）",
-            detail: '→ 文を短くするか、箱の位置（:::{.text .top} や y=10%）・幅（w=90%）を変えて、紙面に収めてください'
+            severity: :warn, file: sheet.page.file, line: sheet.page.line,
+            message: "#{sheet.number} ページ目の文字が、紙面からあふれています（#{cut}）",
+            detail: '→ 文を短くするか、箱の位置（:::{.text .top} や y=10%）・幅（width=90%）を変えて、紙面に収めてください'
           )
+        end
+
+        # 書いた高さ（横書き）・幅（縦書き）に文字が収まらず、箱の外へはみ出したページ（video-spec.md §9）。
+        # はみ出した行は箱の中の行に続いて並ぶので、pdftotext が同じ塊（block）にまとめる。
+        # 箱の中で始まる塊が、行の進む向き（横書きは下・縦書きは左）へ箱の端を越えていれば、はみ出しとみる。
+        # 高さ・幅を書いていない箱は中身に合わせて伸びるので見ない
+        def box_overflow_finding(doc, page, sheet, vertical:)
+          return unless page[:trim]
+
+          constrained = doc.css('.vs-text').filter_map { constrained_box(it, vertical:) }
+          spilled = constrained.find do |box|
+            rect = to_points(box[:rect], page[:trim])
+            page[:blocks].any? { spills?(it, rect, vertical:) }
+          end
+          return unless spilled
+
+          written = "#{spilled[:key]}=#{spilled[:value]}"
+          source = FixedPages::Renderer.boxes_on(sheet).find { it.public_send(spilled[:key]) == spilled[:value] }
+          FixedPages::Finding.new(
+            severity: :warn, file: sheet.page.file, line: source&.line || sheet.page.line,
+            message: "#{sheet.number} ページ目の文字が、#{written} の箱からはみ出しています",
+            detail: "→ 文を短くするか、#{written} を大きくして（外せば中身に合わせて伸びます）、箱に収めてください"
+          )
+        end
+
+        # 行の進む向きの長さを書いた箱と、そのページの中の四角（割合。縦書きは縦に区切らない）
+        # @return [Hash, nil] { key: :height, value: '20%', rect: [左, 上, 右, 下] }
+        def constrained_box(div, vertical:)
+          vars = div['style'].to_s.scan(/--vs-([a-z]+):\s*([\d.]+)%/).to_h { |name, value| [name, value] }
+          classes = div['class'].to_s.split
+          key = vertical ? 'width' : 'height'
+          return unless vars[key]
+
+          size = vars[key].to_f / 100
+          x = vars['x']&.then { it.to_f / 100 }
+          rect = vertical ? vertical_rect(classes, x, size) : horizontal_rect(classes, x, vars, size)
+          { key: key.to_sym, value: "#{vars[key]}%", rect: }
+        end
+
+        def horizontal_rect(classes, x, vars, height)
+          side = (classes & HORIZONTAL_LEFT.keys).first
+          left = x || HORIZONTAL_LEFT.fetch(side, DEFAULT_LEFT)
+          width = vars['width'] ? vars['width'].to_f / 100 : HORIZONTAL_WIDTH.fetch(side, DEFAULT_WIDTH)
+          top = if vars['y'] then vars['y'].to_f / 100
+                elsif classes.include?('top') then BOX_MARGIN
+                elsif classes.include?('center') then 0.5 - (height / 2)
+                else 1 - BOX_MARGIN - height
+                end
+          [left, top, left + width, top + height]
+        end
+
+        def vertical_rect(classes, x, width)
+          left = if x then x
+                 elsif classes.include?('left') then VERTICAL_SIDE
+                 elsif classes.include?('center') then 0.5 - (width / 2)
+                 else 1 - VERTICAL_SIDE - width
+                 end
+          [left, -Float::INFINITY, left + width, Float::INFINITY]
+        end
+
+        # 割合の四角を、pdftotext の座標（pt）に直す
+        def to_points((left, top, right, bottom), (trim_left, trim_top, trim_right, trim_bottom))
+          width = trim_right - trim_left
+          height = trim_bottom - trim_top
+          scale = ->(ratio, origin, length) { ratio.finite? ? origin + (ratio * length) : ratio }
+          [scale.(left, trim_left, width), scale.(top, trim_top, height),
+           scale.(right, trim_left, width), scale.(bottom, trim_top, height)]
+        end
+
+        # 塊が箱の中で始まり、行の進む向きへ箱の端を越えているか
+        def spills?((x_min, y_min, x_max, y_max), (left, top, right, bottom), vertical:)
+          if vertical
+            x_max.between?(left, right + BOX_TOLERANCE) && y_min < bottom && y_max > top && x_min < left - BOX_TOLERANCE
+          else
+            y_min.between?(top - BOX_TOLERANCE, bottom) && x_min < right && x_max > left && y_max > bottom + BOX_TOLERANCE
+          end
         end
 
         # HTML にあって PDF に無い字の数。比べるのは文字と数字だけ（約物・空白は、組版で形や数が変わる）

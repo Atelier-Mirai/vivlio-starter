@@ -171,7 +171,7 @@ S1 で、保証するクラスの全数の表を `lib/vivlio_starter/cli/html_co
 ```html
 <body class="vs-fixed vs-page-picture" data-vs-page="3">
   <div class="vs-page-art"><img class="vs-page-image" src="images/p01.jpg" alt="…"></div>
-  <div class="vs-text bottom" style="--vs-x: 10%; --vs-y: 70%; --vs-w: 80%"><p>…</p></div>
+  <div class="vs-text bottom" style="--vs-x: 10%; --vs-y: 70%; --vs-width: 80%"><p>…</p></div>
 </body>
 ```
 
@@ -179,7 +179,7 @@ S1 で、保証するクラスの全数の表を `lib/vivlio_starter/cli/html_co
 | :--- | :--- |
 | `body.vs-fixed` と、ページの種類のクラス | `vs-page-picture`（絵のあるページ）・`vs-page-text`（文字だけ）・`vs-page-spread-left`・`vs-page-spread-right`・`vs-page-colophon`・`vs-page-blank` |
 | `div.vs-page-art > img.vs-page-image` | ページいっぱいの絵。見開きでは、同じ画像を左右のページが半分ずつ見せる（`vs-page-art` が幅 200% の絵を切る） |
-| `div.vs-text` | 文字の箱。名前の位置はクラス（`top`・`bottom`・`center`・`left`・`right`）、割合は `style` の `--vs-x`・`--vs-y`・`--vs-w` |
+| `div.vs-text` | 文字の箱。名前の位置はクラス（`top`・`bottom`・`center`・`left`・`right`）、割合は `style` の `--vs-x`・`--vs-y`・`--vs-width`・`--vs-height`（2026-12-12 に `--vs-w` から改めた。`video-spec.md` §9） |
 | `head` の `viewport` | `width=<px>, height=<px>`（判型を 96dpi の px に直した値。`picture-book-spec.md` §4.1） |
 | `figure.vs-video` | 動画（S10。`video-spec.md`）。位置の決め方は文字の箱と同じ |
 

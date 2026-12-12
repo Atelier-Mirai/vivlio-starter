@@ -8,7 +8,7 @@
 #
 #   <body class="vs-fixed vs-page-picture" data-vs-page="3">
 #     <div class="vs-page-art"><img class="vs-page-image" src="…" alt="…"></div>
-#     <div class="vs-text bottom" style="--vs-x: 10%; --vs-y: 70%; --vs-w: 80%"><p>…</p></div>
+#     <div class="vs-text bottom" style="--vs-x: 10%; --vs-y: 70%; --vs-width: 80%"><p>…</p></div>
 #   </body>
 #
 # 位置の名前のクラスと割合の変数を、ここでそろえる（base/fixed.css が 1 つの規則で読めるように）:
@@ -104,7 +104,8 @@ module VivlioStarter
             classes -= Manuscript::HORIZONTAL_NAMES if box.x || page.spread?
             classes -= Manuscript::VERTICAL_NAMES if box.y
             classes << 'center' if page.kind == :text && unplaced?(box)
-            style = { '--vs-x' => box.x, '--vs-y' => box.y, '--vs-w' => box.w }.compact.map { |name, value| "#{name}: #{value}" }
+            style = { '--vs-x' => box.x, '--vs-y' => box.y, '--vs-width' => box.width, '--vs-height' => box.height }
+                    .compact.map { |name, value| "#{name}: #{value}" }
             attrs = %(class="#{['vs-text', *classes].join(' ')}")
             attrs += %( style="#{style.join('; ')}") unless style.empty?
             "<div #{attrs}>#{inner}</div>"

@@ -9,7 +9,7 @@
 #   @page image=images/p01.jpg alt="…"   … 絵のページ（属性なしなら文字だけのページ）
 #   @spread image=… alt="…"              … 見開きの 2 ページ
 #   @page colophon / @page blank         … 奥付・白いページ
-#   :::{.text .bottom x=10% y=70% w=80%} … 文字の箱（区切りの後の、箱に入れない段落は既定の箱へ）
+#   :::{.text .bottom x=10% y=70% width=80%} … 文字の箱（区切りの後の、箱に入れない段落は既定の箱へ）
 #
 # ページの文字で使えるのは段落と行内の記法だけ（§2.3）。見出し・箇条書き・表・コード・数式・脚注・
 # 囲みは、ブロックごと落として 🟡 で示す。あふれても次のページへ送れない小さな箱だからである。
@@ -25,8 +25,9 @@ module VivlioStarter
     module Build
       module FixedPages
         # 文字の箱。id はファイルの中の通し番号（VFM に通した HTML から中身を引き当てる鍵）。
-        # x・y・w は原稿の割合の字面（'10%'）で、無ければ nil
-        Box = Data.define(:id, :classes, :x, :y, :w, :markdown, :line)
+        # x・y・width・height は原稿の割合の字面（'10%'）で、無ければ nil。SVG の <rect> と同じ組
+        # （video-spec.md §9。縦書きの箱では height が行の長さ）
+        Box = Data.define(:id, :classes, :x, :y, :width, :height, :markdown, :line)
 
         # ページ。kind は :picture・:text・:spread・:colophon・:blank。file は原稿のファイル名（10-mori.md）
         Page = Data.define(:kind, :image, :alt, :fit, :title, :boxes, :file, :line) do
@@ -54,7 +55,7 @@ module VivlioStarter
 
           CONTAINER_OPEN = /\A(:{3,})\s*\{([^}]*)\}\s*\z/
           CONTAINER_CLOSE = /\A:{3,}\s*\z/
-          BOX_KEYS = %w[x y w].freeze
+          BOX_KEYS = %w[x y width height].freeze
           PERCENT = /\A\d+(?:\.\d+)?%\z/
           VERTICAL_NAMES = %w[top center bottom].freeze
           HORIZONTAL_NAMES = %w[left right].freeze
@@ -265,17 +266,21 @@ module VivlioStarter
             tokens.each do |token|
               if (name = token[/\A\.([\w-]+)\z/, 1])
                 classes << name
-              elsif (key, value = token.match(/\A(x|y|w)=(.*)\z/)&.captures)
+              elsif (key, value = token.match(/\A([a-z]+)=(.*)\z/)&.captures) && BOX_KEYS.include?(key)
                 values[key] = box_value(key, value, lineno)
+              elsif token.start_with?('w=')
+                # S9-2 の名前。画像・動画の width= にそろえて改めた（video-spec.md §9）
+                error(lineno, "文字の箱の幅は w= でなく width= と書きます（#{token}）",
+                      "→ #{token} を width=#{token.delete_prefix('w=')} に書き換えてください")
               else
                 error(lineno, "文字の箱の「#{token}」は読めません",
-                      '→ 位置は .top・.bottom・.center・.left・.right か、x=10% y=70% w=80% のように書いてください')
+                      '→ 位置は .top・.bottom・.center・.left・.right か、x=10% y=70% width=80% のように書いてください')
               end
             end
             check_names(classes, lineno)
             @box_count += 1
-            { id: "b#{@box_count}", classes:, x: values['x'], y: values['y'], w: values['w'], lines: [], line: lineno,
-              block_open: false, skipping: false }
+            { id: "b#{@box_count}", classes:, x: values['x'], y: values['y'], width: values['width'],
+              height: values['height'], lines: [], line: lineno, block_open: false, skipping: false }
           end
 
           def box_value(key, value, lineno)
@@ -298,7 +303,7 @@ module VivlioStarter
           end
 
           def build_box(hash)
-            Box.new(id: hash[:id], classes: hash[:classes], x: hash[:x], y: hash[:y], w: hash[:w],
+            Box.new(id: hash[:id], classes: hash[:classes], **hash.slice(:x, :y, :width, :height),
                     markdown: hash[:lines].join("\n").gsub(/\n{3,}/, "\n\n").strip, line: hash[:line])
           end
 

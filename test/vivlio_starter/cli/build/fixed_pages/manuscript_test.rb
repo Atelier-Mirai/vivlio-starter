@@ -31,7 +31,7 @@ module VivlioStarter
               まるくんは あるきました。
               :::
 
-              :::{.text .right x=55% y=10% w=35% .mybox}
+              :::{.text .right x=55% y=10% width=35% height=20% .mybox}
               「だれか いますか」
               :::
 
@@ -59,7 +59,7 @@ module VivlioStarter
             assert_equal 2, spread.page_count
             assert_pattern do
               spread.boxes => [{ classes: %w[left bottom], x: nil, markdown: 'まるくんは あるきました。', line: 8 },
-                               { classes: %w[right mybox], x: '55%', y: '10%', w: '35%', line: 12 }]
+                               { classes: %w[right mybox], x: '55%', y: '10%', width: '35%', height: '20%', line: 12 }]
             end
             assert_equal spread.boxes.map(&:id).uniq.size, 2, '箱の id はファイルの中で重ならない'
             assert_empty pages[3].boxes
@@ -73,7 +73,7 @@ module VivlioStarter
               @page blank image=images/p01.jpg
               @page cover
 
-              :::{.text .top .bottom x=10 #id}
+              :::{.text .top .bottom x=10 #id w=80%}
               ことば
               :::
             MD
@@ -87,10 +87,12 @@ module VivlioStarter
                           [5, '@page の後の「cover」は読めません'],
                           [7, 'x=10 は読めません'],
                           [7, '文字の箱の「#id」は読めません'],
+                          [7, '文字の箱の幅は w= でなく width= と書きます（w=80%）'],
                           [7, '文字の箱の位置 .top と .bottom は一緒に使えません']],
                          findings.map { [it.line, it.message] }
             assert_equal '→ x=10% のように、ページの幅・高さに対する割合（0〜100%）で書いてください',
                          findings[6].detail
+            assert_equal '→ w=80% を width=80% に書き換えてください', findings[8].detail
           end
 
           def test_should_drop_unsupported_notations_and_point_at_their_lines

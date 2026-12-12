@@ -8,7 +8,7 @@
 
    位置の決め方:
      - 箱の既定は、ページの下に幅いっぱい。名前のクラス（.top・.center・.bottom・.left・.right）で
-       置き場を変える。割合（--vs-x・--vs-y・--vs-w）を書いた箱は、割合が名前に勝つ
+       置き場を変える。割合（--vs-x・--vs-y・--vs-width・--vs-height）を書いた箱は、割合が名前に勝つ
        （[style*="--vs-…"] の規則を後に置き、同じ詳細度で勝たせる）
      - 名前と割合のどちらでも書けるよう、vs が HTML をそろえる（見開きの .left・.right は
        ページを選ぶのに使って外し、y= を書いた箱からは縦の名前を外す。FixedPages::Renderer）
@@ -146,9 +146,15 @@ figure.vs-video[style*="--vs-y"] {
   transform: none;
 }
 
-.vs-text[style*="--vs-w"],
-figure.vs-video[style*="--vs-w"] {
-  width: var(--vs-w);
+.vs-text[style*="--vs-width"],
+figure.vs-video[style*="--vs-width"] {
+  width: var(--vs-width);
+}
+
+/* 高さ（video-spec.md §9）。書かなければ中身に合わせて伸びる。書いた高さに文字が収まらないと
+   箱の外へはみ出して見え、vs build の check text overflow が 🟡 で示す */
+.vs-text[style*="--vs-height"] {
+  height: var(--vs-height);
 }
 
 /* --- 奥付 ----------------------------------------------------------------- */

@@ -255,7 +255,7 @@ Minitest・DI スタブ（外部ツールは実行しない）。定番の検証
 
 - **ページの文字は段落と行内の記法だけ。** 箱の中身は、前処理の短い並び（`MarkdownPreprocessor::FIXED_LAYOUT_STEPS`）→ VFM → 後処理の短い並び（`PostProcessCommands::FIXED_LAYOUT_STEPS`）に通る。どちらも全部の段の表から名前で選ぶので、**行内の記法（【D】）を足せば、絵本のページにも自動で届く**。前処理・後処理の段を足したとき、それが行内の記法の段なら、固定レイアウトの並びにも名前を足す。
 - **ブロックの記法は届かない。** 見出し・箇条書き・表・コード・数式・脚注・囲みは、`Manuscript` がブロックごと落として 🟡 で示す（あふれても次のページへ送れない箱だから）。ブロックの記法を足したら、`Manuscript::UNSUPPORTED_BLOCKS` に形を足す（足さないと、記法の字がそのまま箱に組まれる）。
-- **ページの属性と位置。** `@page` の属性は `Manuscript::PAGE_KEYS`、箱の属性は `BOX_KEYS` と位置の名前。読めないものは 🔴（書き間違いを黙って読み飛ばすと、壊れたページが組み上がる）。位置は名前のクラスと `style` の `--vs-x`・`--vs-y`・`--vs-w` で渡し、`stylesheets/base/fixed.css` が読む。箱でない素材（動画の `figure.vs-video`。S10）も同じ位置の規則に載せる。
+- **ページの属性と位置。** `@page` の属性は `Manuscript::PAGE_KEYS`、箱の属性は `BOX_KEYS` と位置の名前。読めないものは 🔴（書き間違いを黙って読み飛ばすと、壊れたページが組み上がる）。位置は名前のクラスと `style` の `--vs-x`・`--vs-y`・`--vs-width`・`--vs-height` で渡し、`stylesheets/base/fixed.css` が読む。箱でない素材（動画の `figure.vs-video`。S10）も同じ位置の規則に載せる。
 - **指摘の重さ。** 組んだ紙面が壊れるもの（見開きの奇数始まり・絵のファイルが無い・読めない属性）は 🔴 で `Guards::FixedPageCheck` が止める。紙面は壊れないもの（`alt` が無い・縦横比・使えない記法）は 🟡 で段が出す。指摘を作るのはどちらも `FixedPages::PageSet` で、二度出さない。
 - **ページの外へ出る素材と塗り足し。** 入稿用 PDF では、絵の枠（`.vs-page-art`）だけが `--vs-bleed` の幅で塗り足しへ広がる（vs が入稿用の組みでだけ Vivliostyle に渡す。`picture-book-spec.md` §5.3）。塗り足しまで届かせたい素材を足すなら同じ変数を読み、文字の箱のように仕上がりの内側に置くものは body の割合のままにする。
 - **あふれは組んだ後で見る。** 箱の中の文字は、組んだ PDF の字とページの HTML の字を突き合わせる段 `check text overflow`（`PageSpreads.check_overflow!`）が見る。字を画像や図形に置き換える段（techbook 後処理・外字）を足しても、比べるのは `pdf/` の写しなので食い違わない。字を PDF に出さずに飾る記法を足すなら、`.vs-text` の中の字の数がずれないかを確かめる。

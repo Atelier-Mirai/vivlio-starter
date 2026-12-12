@@ -541,7 +541,7 @@ module VivlioStarter
           src = <<~MD
             @page image=images/p01.jpg alt="森の入り口" title="森へ"
 
-            :::{.text .right x=10% y=70% w=80%}
+            :::{.text .right x=10% y=70% width=80%}
             {森|もり}の おくに
             :::
 

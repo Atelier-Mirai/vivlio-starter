@@ -46,7 +46,7 @@ module VivlioStarter
               ひだり
               :::
 
-              :::{.text .right x=10% y=70% w=80% .mybox}
+              :::{.text .right x=10% y=70% width=80% height=15% .mybox}
               みぎ
               :::
 
@@ -60,7 +60,7 @@ module VivlioStarter
             assert_equal 'vs-fixed vs-page-spread-left', left.at('body')['class']
             assert_equal [%w[vs-text top], %w[vs-text bottom]], left.css('div.vs-text').map { it['class'].split }
             assert_equal ['vs-text mybox'], right.css('div.vs-text').map { it['class'] }, '割合を書いた箱から .right を外す'
-            assert_equal '--vs-x: 10%; --vs-y: 70%; --vs-w: 80%', right.at('div.vs-text')['style']
+            assert_equal '--vs-x: 10%; --vs-y: 70%; --vs-width: 80%; --vs-height: 15%', right.at('div.vs-text')['style']
             assert_nil right.at('body')['data-vs-title'], '見開きの題は先のページにだけ付ける'
             assert_equal ['mybox'], HtmlContract.unclassified_classes(right).to_a, '著者が足したクラスだけが表に無い'
           end
