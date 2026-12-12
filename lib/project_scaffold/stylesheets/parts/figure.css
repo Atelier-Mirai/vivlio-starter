@@ -158,6 +158,54 @@ figure.vs-mermaid img.vs-mermaid {
   height: auto;
 }
 
+/* 動画（`![…](clip.mp4){poster=… url=…}` → figure.vs-video・video-spec.md §3・§4）。
+   クリーン EPUB は <video> のまま、PDF はポスター画像（url= があれば a.vs-video-link で包む）、
+   Kindle はポスター画像と字のリンク（p.vs-video-link）に置き換わる。幅と配置は画像の図と同じ
+   （style="width: …"・align-*）。ポスター画像には画像と同じ枠が付く（上の figure :is(img, svg)） */
+figure.vs-video {
+  break-inside: avoid;
+}
+
+figure.vs-video video,
+figure.vs-video img.vs-video-poster {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
+figure.vs-video[style*="width"] video,
+figure.vs-video[style*="width"] img.vs-video-poster,
+figure.vs-video[style*="width"] a.vs-video-link {
+  width: 100%;
+}
+
+/* 閲覧用 PDF の再生の印（▶）。押せば url= の動画へ行くことを示す。url= の無い動画（押しても
+   何も起きない）は a で包まれないので付かない。入稿用 PDF の印の扱いは S10-2 で決める。
+   寸法と位置は物理方向で書く（縦書きの本でも、印はポスター画像の真ん中に置く） */
+figure.vs-video a.vs-video-link {
+  position: relative;
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+}
+
+figure.vs-video a.vs-video-link::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 16mm;
+  height: 16mm;
+  transform: translate(-50%, -50%);
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='47' fill='black' fill-opacity='.55' stroke='white' stroke-width='4'/%3E%3Cpath d='M40 30 L72 50 L40 70 Z' fill='white'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+/* Kindle の字のリンク「▶ 動画を見る」。キャプションと同じく中央に置く */
+figure.vs-video p.vs-video-link {
+  margin-block: 0.25lh 0;
+  text-align: center;
+}
+
 /* 図中文字（図内注釈リスト） */
 figure ul {
   position: absolute;
