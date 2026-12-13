@@ -7,7 +7,7 @@
 #   Build::VideoReplacement（video-spec.md §4.1）
 #   - PDF（閲覧用・入稿用）: <video> をポスター画像へ。url= があれば a.vs-video-link で包み、
 #     QR コード（img.vs-video-qr）をリンクの中に置く（CSS が右下に重ねる）。小さいポスター画像では
-#     リンクの後に置く（CSS がポスター画像の下に出す）
+#     図に .vs-video-qr-beside を付けてリンクの後に置く（CSS が図の横に並べる）
 #   - Kindle: ポスター画像と、字のリンク「▶ 動画を見る」。画像はリンクにしない
 #   - キャプションと図の属性はそのまま
 # ================================================================
@@ -55,21 +55,30 @@ module VivlioStarter
         assert_equal ['images/qr/abc.svg', 'https://example.com/v?a=1&b=2'], [qr['src'], qr['alt']]
       end
 
-      # 白い四角（23mm 角）がポスター画像の面積の 4 分の 1 を超えるときは、QR をリンクの後（ポスター画像の下）に
-      # 置く。版面 162mm の本で、1280×720 のポスター画像を幅 80%・50% なら重ね、30% なら下に出す
-      def test_should_move_qr_code_below_a_small_poster
-        placements = ['80%', '50%', '30%', '50mm', '640px', nil].map do |width|
-          html = width ? FIGURE.sub('style="width: 80%"', %(style="width: #{width}")) : FIGURE.sub(' style="width: 80%"', '')
-          doc = parse(html)
-          Build::VideoReplacement.for_pdf!(doc, qr: ->(_) { 'images/qr/abc.svg' }, text_width_mm: 162.0)
-          doc.at_css('a.vs-video-link > img.vs-video-qr') ? :over : :below
-        end
+      # 白い四角（23mm 角）がポスター画像の面積の 4 分の 1 を超えるときは、図に .vs-video-qr-beside を付け、QR を
+      # リンクの後に置く（CSS が図の横に並べる）。版面 162mm の本で、1280×720 のポスター画像を幅 80%・50% なら
+      # 重ね、30% なら横に並べる
+      def test_should_put_qr_code_beside_a_small_poster
+        placements = ['80%', '50%', '30%', '50mm', '640px'].map { placement(FIGURE.sub('80%', it)) }
 
-        assert_equal %i[over over below below over over], placements,
+        assert_equal %i[over over beside beside over], placements,
                      '50mm 幅は 28mm 高で白い四角が 4 割を覆う。640px は約 169mm で、版面の幅まで縮む'
-        doc = parse(FIGURE.sub('style="width: 80%"', 'style="width: 30%"'))
-        Build::VideoReplacement.for_pdf!(doc, qr: ->(_) { 'images/qr/abc.svg' }, text_width_mm: 162.0)
-        assert_equal %w[a img figcaption], doc.at_css('figure').element_children.map(&:name)
+        doc = replace(FIGURE.sub('80%', '30%'))
+        figure = doc.at_css('figure')
+        assert_equal %w[a img figcaption], figure.element_children.map(&:name)
+        assert_equal 'vs-video align-center vs-video-qr-beside', figure['class']
+      end
+
+      # 横に QR のぶん（25mm）を足して版面に収まらなければ重ねる。幅を書いていない左寄せの図は版面の幅いっぱい、
+      # 右寄せ・中央の図はポスター画像の幅に縮む
+      def test_should_overlay_qr_code_on_a_small_poster_without_room_beside
+        small = %(width="160" height="90")
+        unsized = FIGURE.sub(' style="width: 80%"', '').sub('width="1280" height="720"', small)
+        placements = [unsized.sub(' align-center', ''), unsized, unsized.sub('align-center', 'align-right'),
+                      FIGURE.sub('80%', '90%').sub('width="1280" height="720"', 'width="1280" height="100"')]
+                     .map { placement(it) }
+
+        assert_equal %i[over beside beside over], placements, '160px は約 42mm 幅・24mm 高。90% の細長い画像（146mm 幅・11mm 高）は 146mm＋25mm で版面を超える'
       end
 
       def test_should_overlay_qr_code_when_the_poster_size_is_unknown
@@ -118,6 +127,17 @@ module VivlioStarter
       end
 
       private
+
+      def replace(html)
+        parse(html).tap { Build::VideoReplacement.for_pdf!(it, qr: ->(_) { 'images/qr/abc.svg' }, text_width_mm: 162.0) }
+      end
+
+      def placement(html)
+        figure = replace(html).at_css('figure')
+        return :beside if figure['class'].include?('vs-video-qr-beside') && figure.at_css('> img.vs-video-qr')
+
+        figure.at_css('a.vs-video-link > img.vs-video-qr') ? :over : :unknown
+      end
 
       def parse(body) = PostProcessCommands::HtmlParser.parse_html_document("<html><body>#{body}</body></html>")
     end

@@ -163,6 +163,7 @@ figure.vs-mermaid img.vs-mermaid {
    Kindle はポスター画像と字のリンク（p.vs-video-link）に置き換わる。幅と配置は画像の図と同じ
    （style="width: …"・align-*）。ポスター画像には画像と同じ枠が付く（上の figure :is(img, svg)） */
 figure.vs-video {
+  position: relative;
   break-inside: avoid;
 }
 
@@ -183,11 +184,14 @@ figure.vs-video[style*="width"] a.vs-video-link {
    閲覧用 PDF はポスター画像を押せばリンクで飛べ、紙に刷る入稿用 PDF は QR で動画へ行ける。
    二つの PDF は同じ紙面になる。url= の無い動画は a で包まれず、QR も付かない。
    - ふつうは、ポスター画像の右下に白い地をつけて重ねる（QR がリンクの中にある）。
-   - ポスター画像が小さく、QR が絵の大半を覆うときは、ポスター画像の下に置く（QR がリンクの後に
-     ある）。どちらにするかは vs が紙面での大きさから決める（Build::VideoReplacement.for_pdf!）。
+   - ポスター画像が小さく、QR が絵の大半を覆うときは、図の横に並べる（図に .vs-video-qr-beside が付き、
+     QR がリンクの後にある）。図の横に QR のぶんの余白をとり、その中のポスター画像の上の端にそろえて
+     置く。右寄せの図は左、ほかは右。回り込む本文は余白ごと避ける。
+   どちらにするかは、vs が紙面での大きさと横の空きから決める（Build::VideoReplacement.for_pdf!）。
    QR の画像は周りに余白を持たないので、白い地（padding）で読み取りに要る余白（4 マスほど）をとる。
-   18mm 角に余白 2.5mm で、白い四角は 23mm 角（VideoReplacement::QR_BADGE_MM と合わせる）。
-   重ねる位置は物理方向で書く（縦書きの本でも、QR はポスター画像の右下に置く） */
+   QR は 18mm 角、白い四角は 23mm 角、図の横の余白は 25mm（VideoReplacement の QR_BADGE_MM・QR_GAP_MM と
+   合わせる）。全体の box-sizing: border-box（base/reset.css）を外し、幅が QR とポスター画像を指すようにする。
+   位置は物理方向で書く（縦書きの本でも、QR はポスター画像の右下か横に置く） */
 figure.vs-video a.vs-video-link {
   position: relative;
   display: block;
@@ -196,6 +200,7 @@ figure.vs-video a.vs-video-link {
 }
 
 figure.vs-video img.vs-video-qr {
+  box-sizing: content-box;
   width: 18mm;
   height: auto;
   padding: 2.5mm;
@@ -209,9 +214,25 @@ figure.vs-video a.vs-video-link > img.vs-video-qr {
   bottom: 2mm;
 }
 
-figure.vs-video > img.vs-video-qr {
-  display: block;
-  margin-inline: auto;
+figure.vs-video.vs-video-qr-beside {
+  box-sizing: content-box;
+  padding-right: 25mm;
+}
+
+figure.vs-video.vs-video-qr-beside > img.vs-video-qr {
+  position: absolute;
+  top: 0;
+  right: 0;
+}
+
+figure.vs-video.vs-video-qr-beside.align-right {
+  padding-right: 0;
+  padding-left: 25mm;
+}
+
+figure.vs-video.vs-video-qr-beside.align-right > img.vs-video-qr {
+  right: auto;
+  left: 0;
 }
 
 /* Kindle の字のリンク「▶ 動画を見る」。キャプションと同じく中央に置く */

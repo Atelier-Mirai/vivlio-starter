@@ -30,8 +30,12 @@ module VivlioStarter
 
         # QR コードの白い四角の辺（18mm 角＋白い余白 2.5mm×2。parts/figure.css と合わせる）
         QR_BADGE_MM = 23.0
-        # 白い四角がポスター画像の面積のこの割合を超える小さいポスター画像は、QR を重ねずに下に出す
+        # 白い四角がポスター画像の面積のこの割合を超える小さいポスター画像は、QR を重ねずに図の横に並べる
         QR_OVERLAY_MAX_AREA = 0.25
+        # 小さいポスター画像の横に並べる QR と、ポスター画像との間（parts/figure.css の余白 25mm − 23mm）
+        QR_GAP_MM = 2.0
+        # QR を横に並べる図に付けるクラス。図の横に QR のぶんの余白をとる（parts/figure.css）
+        QR_BESIDE_CLASS = 'vs-video-qr-beside'
         # CSS の px（1/96 in）を mm に直す
         MM_PER_PX = 25.4 / 96
 
@@ -40,7 +44,9 @@ module VivlioStarter
         # なり、入稿用 PDF は閲覧用 PDF から導出できる（video-spec.md §4.1・§12。2026-12-13 ユーザーと決定）。
         #
         # 重ねるときは QR をリンクの中に置き、位置の基準をポスター画像の箱（a.vs-video-link）にする。
-        # ポスター画像が小さく、QR が絵の大半を覆うときは、リンクの後（ポスター画像の下）に置く。
+        # ポスター画像が小さく、QR が絵の大半を覆うときは、図に .vs-video-qr-beside を付けて QR をリンクの後に
+        # 置き、CSS が図の横（右寄せの図は左、ほかは右）の余白に並べる。横に空きが無ければ（幅を書いていない
+        # 左寄せの図など）重ねる。
         # どちらにするかは CSS では決められない（Vivliostyle はコンテナクエリを解さない）ので、ここで
         # ポスター画像の紙面での大きさを見積もって決め、CSS は要素の並びで書き分ける
         # @param doc [Nokogiri::HTML5::Document] 1 ページの HTML（破壊的に書き換える）
@@ -55,7 +61,9 @@ module VivlioStarter
             code = src ? %(<img class="vs-video-qr" src="#{h(src)}" alt="#{h(url)}">) : ''
             link = ->(inner) { %(<a class="vs-video-link" href="#{h(url)}">#{inner}</a>) }
             size = poster_size_mm(video, text_width_mm)
-            video.replace(qr_fits_on?(size) ? link.(poster + code) : link.(poster) + code)
+            beside = !qr_fits_on?(size) && room_beside?(video.parent, size, text_width_mm)
+            video.parent['class'] = "#{video.parent['class']} #{QR_BESIDE_CLASS}".strip if beside
+            video.replace(beside ? link.(poster) + code : link.(poster + code))
           end
         end
 
@@ -84,6 +92,15 @@ module VivlioStarter
           return true unless size
 
           QR_BADGE_MM**2 <= size.inject(:*) * QR_OVERLAY_MAX_AREA
+        end
+
+        # 図の横に、QR のぶんの余白（白い四角と間の 2mm）を足しても版面に収まるか。幅を書いていない図は、
+        # 左寄せなら版面の幅いっぱいなので収まらない（中央・右寄せの図はポスター画像の幅に縮む）
+        def room_beside?(figure, size, text_width_mm)
+          classes = figure['class'].to_s.split
+          shrinks = figure['style'].to_s.match?(/\bwidth:/) || classes.intersect?(%w[align-center align-right])
+          figure_width = shrinks ? size[0] : text_width_mm
+          figure_width + QR_BADGE_MM + QR_GAP_MM <= text_width_mm
         end
 
         # @param doc [Nokogiri::HTML5::Document] 1 ページの HTML（破壊的に書き換える）
