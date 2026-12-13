@@ -12,7 +12,7 @@
        （[style*="--vs-…"] の規則を後に置き、同じ詳細度で勝たせる）
      - 名前と割合のどちらでも書けるよう、vs が HTML をそろえる（見開きの .left・.right は
        ページを選ぶのに使って外し、y= を書いた箱からは縦の名前を外す。FixedPages::Renderer）
-     - 動画（figure.vs-video。S10）にも同じ位置の規則を当てる
+     - ページの中の動画（figure.vs-video）は、下の「動画」の規則で置く（video-spec.md §2.3）
 
    塗り足し（入稿用 PDF。picture-book-spec.md §5.3）:
      - 入稿用の組みでだけ、vs が Vivliostyle に :root { --vs-bleed: 3mm } を渡す（PrintPdfCommandRunner）。
@@ -85,8 +85,7 @@ body.vs-page-spread-right .vs-page-art {
 
 /* --- 文字の箱 ------------------------------------------------------------- */
 
-.vs-text,
-figure.vs-video {
+.vs-text {
   position: absolute;
   box-sizing: border-box;
   margin: 0;
@@ -101,53 +100,45 @@ figure.vs-video {
 }
 
 /* 縦の名前 */
-.vs-text.top,
-figure.vs-video.top {
+.vs-text.top {
   top: 6%;
   bottom: auto;
 }
 
-.vs-text.center,
-figure.vs-video.center {
+.vs-text.center {
   top: 50%;
   bottom: auto;
   transform: translateY(-50%);
 }
 
-.vs-text.bottom,
-figure.vs-video.bottom {
+.vs-text.bottom {
   top: auto;
   bottom: 6%;
 }
 
 /* 横の名前（見開きでない 1 枚のページで、左右の半分に置く） */
-.vs-text.left,
-figure.vs-video.left {
+.vs-text.left {
   left: 6%;
   width: 42%;
 }
 
-.vs-text.right,
-figure.vs-video.right {
+.vs-text.right {
   left: 52%;
   width: 42%;
 }
 
 /* 割合。名前の規則の後に置き、同じ詳細度で勝たせる */
-.vs-text[style*="--vs-x"],
-figure.vs-video[style*="--vs-x"] {
+.vs-text[style*="--vs-x"] {
   left: var(--vs-x);
 }
 
-.vs-text[style*="--vs-y"],
-figure.vs-video[style*="--vs-y"] {
+.vs-text[style*="--vs-y"] {
   top: var(--vs-y);
   bottom: auto;
   transform: none;
 }
 
-.vs-text[style*="--vs-width"],
-figure.vs-video[style*="--vs-width"] {
+.vs-text[style*="--vs-width"] {
   width: var(--vs-width);
 }
 
@@ -155,6 +146,150 @@ figure.vs-video[style*="--vs-width"] {
    箱の外へはみ出して見え、vs build の check text overflow が 🟡 で示す */
 .vs-text[style*="--vs-height"] {
   height: var(--vs-height);
+}
+
+/* --- 動画（video-spec.md §2.3） -------------------------------------------- */
+
+/* ページいっぱいの動画（@page video=）。絵と同じ枠に敷く。PDF ではポスター画像（img.vs-page-image）に
+   置き換わり、url= があれば画像がリンクになる（Build::VideoReplacement） */
+.vs-page-video,
+.vs-page-art > .vs-video-link {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.vs-fit-contain .vs-page-video {
+  object-fit: contain;
+}
+
+.vs-page-video .vs-video-fallback {
+  margin: 0;
+  height: 100%;
+}
+
+/* ページいっぱいの動画の QR コード（PDF だけ。閲覧用・入稿用とも同じ紙面）。白い地の四角（18mm の符号と
+   2.5mm の余白）を、仕上がり線から 5mm 内側の右下の隅に置く。body は仕上がりの大きさなので、
+   塗り足しのある入稿用の組みでも同じ位置になる。文字の箱より後に書かれ、箱の上に重なる */
+a.vs-page-qr {
+  position: absolute;
+  right: 5mm;
+  bottom: 5mm;
+  display: block;
+  line-height: 0;
+}
+
+/* ページの中の動画。align= の 3×3（縦の名前 .top・.center・.bottom と、横の名前 .left・.right。
+   横の真ん中は名前なし）と、割合（--vs-x・--vs-y・--vs-width・--vs-height）で置く。
+   既定はページの真ん中に、ページの幅の半分。端からの余白は文字の箱の名前の位置と同じ 6%。
+   真ん中へ寄せるずらしは、縦と横を別の変数に持って 1 つの transform にまとめる */
+figure.vs-video {
+  --vs-shift-x: -50%;
+  --vs-shift-y: 0%;
+  position: absolute;
+  box-sizing: border-box;
+  margin: 0;
+  top: auto;
+  bottom: auto;
+  left: 50%;
+  width: 50%;
+  transform: translate(var(--vs-shift-x), var(--vs-shift-y));
+}
+
+figure.vs-video.top {
+  top: 6%;
+}
+
+figure.vs-video.center {
+  --vs-shift-y: -50%;
+  top: 50%;
+}
+
+figure.vs-video.bottom {
+  bottom: 6%;
+}
+
+figure.vs-video.left {
+  --vs-shift-x: 0%;
+  left: 6%;
+}
+
+figure.vs-video.right {
+  --vs-shift-x: 0%;
+  left: auto;
+  right: 6%;
+}
+
+/* 割合。名前の規則の後に置き、同じ詳細度で勝たせる */
+figure.vs-video[style*="--vs-x"] {
+  --vs-shift-x: 0%;
+  left: var(--vs-x);
+  right: auto;
+}
+
+figure.vs-video[style*="--vs-y"] {
+  --vs-shift-y: 0%;
+  top: var(--vs-y);
+  bottom: auto;
+}
+
+figure.vs-video[style*="--vs-width"] {
+  width: var(--vs-width);
+}
+
+/* 中身（EPUB の動画・PDF のポスター画像とリンク）は図の幅いっぱい。高さは縦横の比から決まる */
+figure.vs-video > video,
+figure.vs-video > a.vs-video-link,
+figure.vs-video .vs-video-poster {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+/* 高さを書いた動画（video-spec.md §9）。幅も書いたら、その四角の中に縦横の比を保って収める。
+   高さだけなら、幅は縦横の比から決まる */
+figure.vs-video[style*="--vs-height"] {
+  height: var(--vs-height);
+}
+
+figure.vs-video[style*="--vs-height"] > video,
+figure.vs-video[style*="--vs-height"] > a.vs-video-link,
+figure.vs-video[style*="--vs-height"] .vs-video-poster {
+  height: 100%;
+  object-fit: contain;
+}
+
+figure.vs-video[style*="--vs-height"]:not([style*="--vs-width"]) {
+  width: auto;
+}
+
+figure.vs-video[style*="--vs-height"]:not([style*="--vs-width"]) > video,
+figure.vs-video[style*="--vs-height"]:not([style*="--vs-width"]) > a.vs-video-link,
+figure.vs-video[style*="--vs-height"]:not([style*="--vs-width"]) .vs-video-poster {
+  width: auto;
+}
+
+/* PDF の QR コード（url= のある動画）。リフローの本（parts/figure.css）と同じ大きさで、ポスター画像の右下に
+   重ねる。絵本のページは版面の幅を持たないので、小さいポスター画像でも横には並べない */
+figure.vs-video a.vs-video-link {
+  position: relative;
+}
+
+figure.vs-video img.vs-video-qr,
+a.vs-page-qr > img.vs-video-qr {
+  box-sizing: content-box;
+  width: 18mm;
+  height: auto;
+  padding: 2.5mm;
+  background: white;
+  border: none;
+}
+
+figure.vs-video a.vs-video-link > img.vs-video-qr {
+  position: absolute;
+  right: 2mm;
+  bottom: 2mm;
 }
 
 /* --- 奥付 ----------------------------------------------------------------- */
