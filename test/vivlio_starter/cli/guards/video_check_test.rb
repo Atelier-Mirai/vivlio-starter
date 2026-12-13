@@ -7,7 +7,7 @@
 #   Guards::VideoCheck（動画の書き方の 🔴。video-spec.md §6.1）
 #   - 動画・ポスター画像が無い・.mp4 でない・URL の動画・行の途中・url= の形・ポスター画像の無い動画
 #   - 置き場どおりの動画は通す（ほかの章の動画は videos/<章>/ からのパス）
-#   - 固定レイアウトの本では何もしない（S10-3）
+#   - 固定レイアウトの本（絵本）は、ページいっぱいの動画とページの中の動画を同じ文面で見る（S10-3）
 # ================================================================
 
 require 'test_helper'
@@ -60,8 +60,23 @@ module VivlioStarter
                       '![…](clip.mp4) にしてください'], violations[3].detail
       end
 
-      def test_should_say_nothing_about_a_fixed_layout_book
-        assert_empty check("![古い形](clip.mov)\n", layout: 'fixed')
+      def test_should_check_page_videos_and_videos_on_a_page_in_a_fixed_layout_book
+        violations = check(<<~MD, layout: 'fixed')
+          @page video=clip.mp4 poster=clip.jpg alt="手順"
+
+          @page video=lost.mp4 poster=clip.jpg
+
+          @page image=images/12-tutorial/clip.jpg alt="絵"
+
+          ![古い形](clip.mov){poster=clip.jpg}
+
+          ![ポスターを書いていない](clip.mp4){align=top-right}
+        MD
+
+        assert_equal ['contents/12-tutorial.md:3 - 動画 lost.mp4 が見つかりません',
+                      'contents/12-tutorial.md:7 - 動画 clip.mov は .mp4 でないので、本に入れられません',
+                      'contents/12-tutorial.md:9 - 動画 clip.mp4 にポスター画像がありません'],
+                     violations.map(&:message)
       end
 
       private

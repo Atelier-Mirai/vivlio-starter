@@ -24,7 +24,7 @@ module VivlioStarter
           B5 = [182.0, 257.0].freeze
           # B5 の縦（182:257）と、その見開き（364:257）に合う寸法
           SIZES = { 'images/p01.jpg' => [1820, 2570], 'images/spread.jpg' => [3640, 2570],
-                    'images/wide.jpg' => [1600, 1200] }.freeze
+                    'images/wide.jpg' => [1600, 1200], 'images/10-mori/hop.jpg' => [1920, 1080] }.freeze
 
           def test_should_number_sheets_across_files_with_spread_sides
             set = page_set(['10-mori', "@page image=images/p01.jpg alt=\"a\"\n\n@spread image=images/spread.jpg alt=\"b\"\n"],
@@ -63,15 +63,31 @@ module VivlioStarter
             assert_match(/1600×2259px/, set.warnings.last.detail)
           end
 
+          def test_should_warn_about_videos_without_url_alt_or_a_fitting_poster
+            set = page_set(['10-mori', "@page video=hop.mp4 poster=hop.jpg\n\n" \
+                                       "@page video=hop.mp4 poster=hop.jpg url=https://example.com/hop alt=\"a\" fit=contain\n\n" \
+                                       "![とり](bird.mp4){poster=bird.jpg url=https://example.com/bird}\n\n" \
+                                       "![さかな](fish.mp4){poster=fish.jpg}\n"])
+
+            assert_equal [['contents/10-mori.md:1', '動画 hop.mp4 には url= がないので、PDF と Kindle ではポスター画像だけになります'],
+                          ['contents/10-mori.md:1', '動画に alt がありません: hop.mp4'],
+                          ['contents/10-mori.md:1', '動画 hop.mp4 の縦横比がページと合いません（ポスター画像 1920×1080px・182×257mm）'],
+                          ['contents/10-mori.md:7', '動画 fish.mp4 には url= がないので、PDF と Kindle ではポスター画像だけになります']],
+                         set.warnings.map { [it.location, it.message] }, 'fit=contain のページいっぱいの動画は縦横比を見ない'
+
+            quiet = page_set(['10-mori', "@page video=hop.mp4 poster=hop.jpg alt=\"a\" fit=contain\n"], url_used: false)
+            assert_empty quiet.findings, 'クリーン EPUB だけなら url= が無くても知らせない'
+          end
+
           private
 
-          def page_set(*sources, writing_mode: :horizontal)
+          def page_set(*sources, writing_mode: :horizontal, url_used: true)
             Dir.mktmpdir('vs-page-set') do |dir|
               Dir.chdir(dir) do
-                FileUtils.mkdir_p('images')
+                FileUtils.mkdir_p(%w[images images/10-mori])
                 SIZES.each_key { File.write(it, '') }
                 return PageSet.new(sources, traits: BookTraits.new(writing_mode:, layout: :fixed), page_mm: B5,
-                                            image_size: ->(path) { SIZES[path] })
+                                            image_size: ->(path) { SIZES[path] }, url_used:)
               end
             end
           end

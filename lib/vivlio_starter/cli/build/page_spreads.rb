@@ -346,8 +346,13 @@ module VivlioStarter
         def write_page(sheet, box_html, page_mm, colophon)
           prefix = Common.asset_prefix
           image = sheet.page.image && (FixedPages::PageSet.resolve_image(sheet.page.image) || sheet.page.image)
+          # 動画の置き場は、リフローの本と同じく原稿のファイルの名前で決まる（videos/<章>/・images/<章>/）
+          chapter = File.basename(sheet.page.file, '.md')
+          video_tag = lambda do |video, **opts|
+            PreProcessCommands::VideoTransformer.video_html(video, chapter:, image_size: Common.method(:image_size), **opts)
+          end
           html = FixedPages::Renderer.render(
-            sheet, box_html:, page_mm:, colophon:,
+            sheet, box_html:, page_mm:, colophon:, video_tag:,
                    css_href: "#{prefix}#{Css::EntryWriter.path_for(CSS_KIND)}",
                    lang: Common.book_language, book_title: CreateCommands.extract_title_and_subtitle.first,
                    image_src: image && "#{prefix}#{image}"

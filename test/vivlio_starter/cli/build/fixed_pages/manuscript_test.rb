@@ -8,6 +8,8 @@
 #   - ページの区切り（@page・@spread・colophon・blank）と属性（image・alt・fit・title）
 #   - 文字の箱（:::{.text …}）と、箱に入れない段落の既定の箱
 #   - 🔴（読めない属性・位置）と 🟡（使えない記法・最初の @page の前の文字）の行の番号
+#   - 動画: ページいっぱいの動画（@page video=）とページの中の動画（1 行。align= の 3×3・割合）、
+#     見開き・絵との組み合わせの 🔴、箱の中・行の途中・キャプションの 🟡（video-spec.md §2.3）
 # ================================================================
 
 require 'test_helper'
@@ -153,6 +155,69 @@ module VivlioStarter
             pages, = parse("@pagebreak\n\n@page\n\nことば\n")
 
             assert_equal %i[text], pages.map(&:kind)
+          end
+
+          def test_should_read_a_page_video_and_videos_placed_on_a_page
+            pages, findings = parse(<<~MD)
+              @page video=hop.mp4 poster=hop.jpg url=example.com/videos/hop alt="池を跳ぶうさぎ" fit=contain
+
+              :::{.text .bottom}
+              ぴょーん！
+              :::
+
+              @page image=images/p02.jpg alt="森"
+
+              ![とり](bird.mp4){poster=bird.jpg width=45% height=30% align=right-top}
+
+              ![さかな](fish.mp4){poster=fish.jpg x=10% y=70%}
+
+              ![かえる](frog.mp4){poster=frog.jpg align=middle}
+            MD
+
+            hop, forest = pages
+            assert_equal [:picture, 'hop.mp4', 'hop.jpg', 'https://example.com/videos/hop', '池を跳ぶうさぎ', true],
+                         [hop.kind, hop.video.src, hop.video.poster, hop.video.url, hop.video.alt, hop.contain?]
+            assert_equal ['ぴょーん！'], hop.boxes.map(&:markdown)
+            assert_nil forest.video
+            assert_equal [['bird.mp4', %w[top right], nil, nil, '45%', '30%'], ['fish.mp4', %w[center center], '10%', '70%', nil, nil],
+                          ['frog.mp4', %w[center center], nil, nil, nil, nil]],
+                         forest.videos.map { [it.video.src, it.align, it.x, it.y, it.width, it.height] }
+            assert_empty forest.boxes, '動画の行は既定の箱に入れない'
+            assert_equal [[13, :warn, '動画 frog.mp4 の align=middle は読めません（ページの真ん中に置きます）']],
+                         findings.map { [it.line, it.severity, it.message] }
+          end
+
+          def test_should_stop_videos_on_a_spread_or_with_a_picture_and_drop_misplaced_videos
+            _, findings = parse(<<~MD)
+              @spread video=wave.mp4 poster=wave.jpg
+
+              @page image=images/p01.jpg video=hop.mp4
+
+              @page poster=hop.jpg
+
+              ** うたう とり **
+              ![とり](bird.mp4){poster=bird.jpg width=45}
+
+              :::{.text .top}
+              ![とり](bird.mp4){poster=bird.jpg}
+              :::
+
+              とりが ![とり](bird.mp4) うたう
+
+              @page blank
+
+              ![とり](bird.mp4){poster=bird.jpg}
+            MD
+
+            assert_equal [[1, :error, '@spread に動画は置けません'],
+                          [3, :error, '@page に image= と video= を一緒に書けません'],
+                          [5, :error, 'poster= は動画のページに書きます'],
+                          [7, :warn, '絵本のページの動画には、キャプションを付けられません（組まずに落とします）'],
+                          [8, :error, 'width=45 は読めません'],
+                          [11, :warn, '文字の箱の中には動画を置けません（組まずに落とします）'],
+                          [14, :warn, '動画は行の途中に置けません（組まずに落とします）'],
+                          [18, :warn, '白いページの後の動画は組みません']],
+                         findings.map { [it.line, it.severity, it.message] }
           end
 
           private

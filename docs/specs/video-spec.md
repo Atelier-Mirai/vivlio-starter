@@ -143,8 +143,8 @@
 | 出力先 | リフローの本 | 固定レイアウトの本（絵本） |
 | :--- | :--- | :--- |
 | `epub` | 置き換えない（`<video>` と代わりの表示のまま）。動画のファイルを同梱する | 置き換えない。動画のファイルを同梱する（`Epub::FixedPackage` は `video/mp4` を知っている） |
-| `pdf` | `<video>` を、ポスター画像（`img.vs-video-poster`）に置き換える。`url=` があれば画像を `a.vs-video-link` で包み、右下に `url=` の QR コード（`img.vs-video-qr`。白い地つき・18mm 角）を重ねる（2026-12-13 に再生の印から改めた。§12） | ページいっぱいの動画は、ポスター画像を絵（`img.vs-page-image`）として敷く。ページの中の動画は、リフローと同じ |
-| `print_pdf` | `pdf` と同じ紙面（閲覧用 PDF から導出する） | ページいっぱいの動画は、ページの右下の隅に 18mm 角の QR（白い地。仕上がり線から 5mm 内側。§2.4 の 4）。ページの中の動画は、リフローと同じ（S10-3 で、閲覧用 PDF と同じ紙面にするかを決める） |
+| `pdf` | `<video>` を、ポスター画像（`img.vs-video-poster`）に置き換える。`url=` があれば画像を `a.vs-video-link` で包み、右下に `url=` の QR コード（`img.vs-video-qr`。白い地つき・18mm 角）を重ねる（2026-12-13 に再生の印から改めた。§12） | ページいっぱいの動画は、ポスター画像を絵（`img.vs-page-image`）として敷き、`url=` があればページの右下の隅に 18mm 角の QR（`a.vs-page-qr`。白い地。仕上がり線から 5mm 内側。§2.4 の 4）。ページの中の動画は、リフローと同じく右下に重ねる（横には並べない。§13） |
+| `print_pdf` | `pdf` と同じ紙面（閲覧用 PDF から導出する） | `pdf` と同じ紙面（絵本は塗り足しのために組み直す。§13） |
 | `kindle` | `<video>` を、ポスター画像と、その下の 1 行のリンク「▶ 動画を見る」（`url=` があるとき）に置き換える | なし（閲覧用 PDF のページを画像にするので、ポスター画像が PDF の紙面のまま届く。リンクは §0 の B の確かめで決める） |
 
 - **Kindle は画像そのものをリンクにしない。** Kindle の端末では、画像を押すと拡大の表示になり、リンクに飛ばないことがある。字のリンクにする（PDF は画像を押せばリンクに飛ぶので、画像を包む）。
@@ -364,3 +364,32 @@ S10-1 の 🔴・🟡 の文面をユーザーに見せた際に、次の 5 点�
 - **CSS**（`parts/figure.css`）。横に並べる図に `.vs-video-qr-beside` を付け、QR をリンクの後に置く。図は `box-sizing: content-box` で `padding-right: 25mm`（右寄せの図は `padding-left`）をとり、QR は図の中に `position: absolute`（右上・右寄せは左上）。余白は図の箱の一部なので、`align=left`・`align=right` の図（回り込みの `float`）に流れる本文は QR を避ける。中央の図は、ポスター画像と QR がまとめて中央に寄る。横に並べた QR はリンクで包まない（ポスター画像を押せば飛べる）。`HtmlContract` に `vs-video-qr-beside` を足した。
 - **QR の大きさを直した。** `base/reset.css` が全要素に `box-sizing: border-box` を掛けているため、`width: 18mm; padding: 2.5mm` の QR は白い四角が 18mm、QR そのものが 13mm になっていた。QR に `box-sizing: content-box` を付け、QR 18mm・白い四角 23mm にした（§12.2 の値のとおり）。
 - 写しの本で、幅 80%・50% と、幅 30% の左寄せ（`align` なし）・中央・右寄せ・`align=left` を、回り込む本文つきで組んだ。80% と 50% は重なり、30% はどれも横に並び、回り込む本文は QR を避けた。横に並べた 4 つの QR を 300dpi の画像にして Core Image で読み取ると、どれも `url=` のとおりだった。
+
+## 13. S10-3 の実装の記録（2026-12-13）
+
+### 13.1 作ったもの
+
+- **原稿の読み取り**（`FixedPages::Manuscript`）。`@page` の属性に `video=`・`poster=`・`url=` を足した（`Page#video`。種類は絵のページと同じ `:picture`）。文字の箱の外に 1 行で書いた `![…](x.mp4){…}` は、ページの中の動画（`Page#videos`。`FixedPages::PageVideo` に `align=` の [縦, 横] と、文字の箱と同じ割合の `x=`・`y=`・`width=`・`height=`）として読む。`url=` の `https://` の補い・`align=` の読み方（`parse_align`）は、リフローの本の `VideoTransformer` と同じものを使う。
+  - 🔴: `@spread video=`（見開きの動画は作らない）・`image=` と `video=` を一緒に書いた・`video=` の無い `poster=`・`url=`・`colophon`・`blank` に `video=`・割合でない `x=`・`y=`・`width=`・`height=`（文字の箱と同じ文面）。
+  - 🟡: 読めない `align=`（ページの真ん中に置く）・動画の前の行のキャプション（`** 題 **`。組まずに落とす）・文字の箱の中の動画・行の途中の動画・奥付と白いページの後の動画（どれも組まずに落とす）。
+- **ファイルの検査**（`Guards::VideoCheck`）。固定レイアウトの本でも、ページいっぱいの動画とページの中の動画を、リフローの本と同じ文面の 🔴 で止める（動画・ポスター画像が無い・`.mp4` でない・URL の動画・`url=` の形）。置き場はリフローの本と同じ `videos/<章>/`・`images/<章>/`（`poster=images/10-hiru/hop.jpg` と本のルートから書いてもよい。絵本の `image=` の書き方と同じ）。
+- **ページの 🟡**（`FixedPages::PageSet`）。`url=` が無い（閲覧用 PDF・入稿用 PDF・Kindle を作るときだけ。リフローの本と同じ文面）・ページいっぱいの動画に `alt=` が無い（絵のページと同じく、Kindle の画像のページの代替テキストになるため）・ページいっぱいの動画のポスター画像の縦横比がページと 3% を超えて違う（`fit=contain` なら見ない。16:9 の動画を縦長のページに敷くと、左右が大きく切れる）。
+- **ページの HTML**（`FixedPages::Renderer`）。ページいっぱいの動画は `<div class="vs-page-art"><video class="vs-page-video" …>` で、代わりの表示の画像は `img.vs-page-image`。ページの中の動画は `figure.vs-video` に、縦の名前（`.top`・`.center`・`.bottom`）と横の名前（`.left`・`.right`。横の真ん中は名前なし）と割合の変数を付け、文字の箱より前に置く（箱の字が動画に隠れないように）。`x=` を書いた動画は横の名前を、`y=` を書いた動画は縦の名前を外す（文字の箱と同じ）。`<video>` の中身は、リフローの図と同じ `VideoTransformer.video_html`（`figure_html` から分けた）が書く。
+- **CSS**（`base/fixed.css`）。今まで文字の箱の規則を共有していた `figure.vs-video` を分け、動画の規則を足した。既定はページの真ん中にページの幅の半分（`width: 50%`）。端からの余白は文字の箱と同じ 6%。真ん中へ寄せるずらしは縦と横を別の変数（`--vs-shift-x`・`--vs-shift-y`）に持ち、1 つの `transform` にまとめる。`height=` を書いた動画は、`width=` もあればその四角に縦横の比を保って収め（`object-fit: contain`）、`height=` だけなら幅は比から決まる（§9.1 から回したもの）。QR の大きさはリフローの本（`parts/figure.css`。固定レイアウトの入口は読まない）と同じ値を写した。
+- **PDF**（`VideoReplacement.for_pdf!`）。ページの中の動画は、リフローの本と同じくポスター画像の右下に QR を重ねる。絵本のページは版面の幅を持たないので、小さいポスター画像でも横には並べない（`PdfBuilder.video_text_width_mm` は固定レイアウトの本で nil）。ページいっぱいの動画は、ポスター画像を絵（`img.vs-page-image`）として敷き、`url=` があれば絵をリンクにして、`body` の最後に `a.vs-video-link.vs-page-qr` の QR を置く。CSS が仕上がり線から 5mm 内側の右下の隅に、白い四角 23mm 角で置く（§2.4 の 4）。閲覧用 PDF と入稿用 PDF は同じ紙面（§12 の決定に合わせた。§4.1 の表の「S10-3 で決める」はこれで済み）。
+- **固定レイアウトの EPUB**（`Epub::FixedFlow.stage_page_videos!`）。`<video>` の `src` の動画はそのまま入れ、`poster` は絵と同じく WebP にする。Kindle は閲覧用 PDF のページを画像にするので、動画を入れない（変えていない）。
+- `HtmlContract` に `vs-page-video`（固定レイアウトの契約）と `vs-page-qr`（PDF の置き換え）を足した。
+
+### 13.2 確かめ
+
+雛形の絵本の写し（scratchpad）の 10-hiru.md に、ページの中の動画 3 本（`width=40% align=top-right`・`x=8% y=8% height=12%`・`width=30% align=center-left`）と、ページいっぱいの動画のページ 2 枚（ページを覆う形で `url=` と `.bottom` の文字の箱・`fit=contain` で `url=` なしと `.top` の箱）を足し、`targets: pdf, print_pdf, epub, kindle` で組んだ。
+
+- 閲覧用 PDF と入稿用 PDF は同じ紙面（入稿用はトンボと塗り足しだけが違う）。ページの中の動画は書いた位置に出て、QR がポスター画像の右下に重なる。ページいっぱいの動画の QR は、仕上がり線から右 5.1mm・下 5.0mm、白い四角 22.9mm（300dpi の画像で測った）。4 つの QR を Core Image で読み取ると、どれも `url=` のとおりだった。
+- 🟡 は `url=` の無い 2 本と、ページを覆う 16:9 の動画の縦横比の 3 件。
+- クリーン EPUB・Kindle の EPUB とも EPUBCheck のエラー・警告 0。クリーン EPUB に `videos/10-hiru/count.mp4`（`video/mp4`）とポスター画像の WebP が入り、Kindle の EPUB には動画が入らない。
+- `rake test` 5058 件が通る。
+
+### 13.3 残り
+
+- Apple Books で、固定レイアウトの EPUB の動画が再生できるか（ページいっぱいの動画・ページの中の動画）と、§8 の 6（`.bottom` の文字の箱が再生の操作のボタンを隠すか）を、ユーザーが確かめる。
+- ページいっぱいの動画の QR は、`.bottom` の文字の箱（既定でページの幅の 84%）の右下の角に重なる。写しの本では字には掛からなかったが、行が長いと最後の字が隠れうる。

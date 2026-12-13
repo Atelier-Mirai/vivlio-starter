@@ -8,6 +8,8 @@
 #   - body のページの種類のクラス・data-vs-page・題は先の 1 枚だけ・判型を 96dpi にした viewport
 #   - 位置のそろえ方: 見開きの .left・.right はページ選びに使って外す・割合を書いた箱から名前を外す
 #   - 出たクラスは HtmlContract の表にある（著者が足したクラスを除く）
+#   - 動画: ページいっぱいの動画は絵の枠に video.vs-page-video、ページの中の動画は figure.vs-video に
+#     align= の名前と割合の変数（video-spec.md §2.3・§3）
 # ================================================================
 
 require 'test_helper'
@@ -105,6 +107,31 @@ module VivlioStarter
             assert_equal ['vs-text'], picture.css('div.vs-text').map { it['class'] }
           end
 
+          def test_should_render_a_page_video_in_the_art_frame_and_place_videos_on_the_page
+            doc = render(sheet_of(<<~MD))
+              @page video=hop.mp4 poster=hop.jpg url=https://example.com/hop alt="うさぎ" fit=contain
+
+              ![とり](bird.mp4){poster=bird.jpg width=45% align=top-right}
+
+              ![さかな](fish.mp4){poster=fish.jpg x=10% y=70% height=20% align=bottom-left}
+
+              ![かえる](frog.mp4){poster=frog.jpg align=left}
+
+              ぴょーん！
+            MD
+
+            assert_equal 'vs-fixed vs-page-picture', doc.at('body')['class']
+            art = doc.at('div.vs-page-art.vs-fit-contain > video.vs-page-video')
+            assert_equal ['hop.mp4', 'https://example.com/hop'], [art['src'], art['data-vs-url']]
+            assert_equal 'vs-page-image', art.at('p.vs-video-fallback > img')['class']
+            assert_equal [['vs-video top right', '--vs-width: 45%'], ['vs-video', '--vs-x: 10%; --vs-y: 70%; --vs-height: 20%'],
+                          ['vs-video center left', nil]],
+                         doc.css('figure').map { [it['class'], it['style']] }, '横の真ん中は名前なし・割合を書いた向きの名前は外す'
+            assert_equal %w[bird.mp4 fish.mp4 frog.mp4], doc.css('figure.vs-video > video').map { it['src'] }
+            assert_equal %w[div figure figure figure div], doc.at('body').element_children.map(&:name), '動画は文字の箱より前'
+            assert_empty HtmlContract.unclassified_classes(doc)
+          end
+
           private
 
           def page_of(text) = Manuscript.parse(text, file: '10-mori.md').first.first
@@ -113,8 +140,15 @@ module VivlioStarter
           # 箱の中身は、VFM に通した後の形を手で書く（箱の Markdown を <p> にしただけ）
           def render(sheet, image_src: nil, colophon: nil)
             box_html = sheet.page.boxes.to_h { [it.id, "<p>#{it.markdown}</p>"] }
+            # <video> の中身は VideoTransformer の形を短く写す（ここで見るのは置き場とクラス）
+            video_tag = lambda do |video, video_class:, fallback_class:|
+              klass = video_class ? %( class="#{video_class}") : ''
+              img_class = fallback_class ? %( class="#{fallback_class}") : ''
+              url = video.url ? %( data-vs-url="#{video.url}") : ''
+              %(<video#{klass} src="#{video.src}"#{url} controls><p class="vs-video-fallback"><img#{img_class} src="#{video.poster}" alt=""></p></video>)
+            end
             html = Renderer.render(sheet, box_html:, page_mm: B5, css_href: 'entry-fixed-page.css', lang: 'ja',
-                                          book_title: '本の題', image_src:, colophon:)
+                                          book_title: '本の題', image_src:, colophon:, video_tag:)
             Nokogiri::HTML5(html)
           end
         end

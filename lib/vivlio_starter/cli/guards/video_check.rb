@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative '../pre_process/video_transformer'
+require_relative '../build/fixed_pages/page_set'
 require_relative 'manuscript_scope'
 
 module VivlioStarter
@@ -11,7 +12,9 @@ module VivlioStarter
       # どれも黙って組むと、PDF に空の枠が残るか、EPUB に再生できない動画が入る。
       #
       # 🟡（url= が無い・読めない align=・絵本だけの属性）は前処理の段が出す
-      # （MarkdownPreprocessor#validate_videos!）。固定レイアウトの本の動画は S10-3 で扱う。
+      # （MarkdownPreprocessor#validate_videos!）。固定レイアウトの本（絵本）は、ページいっぱいの動画
+      # （@page video=）とページの中の動画を FixedPages::PageSet の読み取りから拾い、同じ文面で見る
+      # （🟡 は build page spreads の段が出す。video-spec.md §2.3）。
       class VideoCheck < BaseCheck
         include ManuscriptScope
 
@@ -19,7 +22,7 @@ module VivlioStarter
 
         # @return [Array<Violation>]
         def validate
-          return [] if Common.traits.fixed?
+          return validate_fixed if Common.traits.fixed?
 
           markdown_files.flat_map do |path|
             chapter = File.basename(path, '.md')
@@ -32,6 +35,20 @@ module VivlioStarter
         end
 
         private
+
+        # 絵本のページの動画。組む原稿のものだけを見る（ページの番号のために読むのは全部の原稿）
+        def validate_fixed
+          paths = markdown_files.to_h { [File.basename(it), it] }
+          Build::FixedPages::PageSet.load(url_used: false).pages.flat_map do |page|
+            path = paths[page.file] or next []
+
+            [page.video, *page.videos.map(&:video)].compact.flat_map do |video|
+              problems(video, File.basename(page.file, '.md')).map do |message, detail|
+                error("#{path}:#{video.line} - #{message}", detail: [detail])
+              end
+            end
+          end
+        end
 
         # @return [Array<Array(String, String)>] [見出し, 直し方]
         def problems(video, chapter)

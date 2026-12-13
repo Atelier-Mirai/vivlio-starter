@@ -10,6 +10,8 @@
 #     図に .vs-video-qr-beside を付けてリンクの後に置く（CSS が図の横に並べる）
 #   - Kindle: ポスター画像と、字のリンク「▶ 動画を見る」。画像はリンクにしない
 #   - キャプションと図の属性はそのまま
+#   - 絵本のページいっぱいの動画（video.vs-page-video）: PDF ではポスター画像を絵（img.vs-page-image）に敷き、
+#     url= があれば絵をリンクにして、body の最後に QR コード（a.vs-page-qr）を置く
 # ================================================================
 
 require 'test_helper'
@@ -120,6 +122,27 @@ module VivlioStarter
         link = figure.at_css('p.vs-video-link > a')
         assert_equal ['▶ 動画を見る', 'https://example.com/v?a=1&b=2'], [link.text, link['href']]
         assert_equal %w[img p figcaption], figure.element_children.map(&:name)
+      end
+
+      def test_should_lay_the_poster_of_a_page_video_as_the_picture_and_put_qr_code_in_the_page_corner
+        doc = parse(<<~HTML)
+          <div class="vs-page-art vs-fit-contain"><video class="vs-page-video" src="videos/10-a/hop.mp4" poster="images/10-a/hop.jpg" width="1920" height="1080" controls data-vs-url="https://example.com/hop" aria-label="うさぎ">
+          <p class="vs-video-fallback"><img class="vs-page-image" src="images/10-a/hop.jpg" alt="うさぎ"></p>
+          </video></div>
+          <div class="vs-text bottom"><p>ぴょーん！</p></div>
+        HTML
+
+        assert_equal 1, Build::VideoReplacement.for_pdf!(doc, qr: ->(_) { 'images/qr/hop.svg' })
+        image = doc.at_css('div.vs-page-art > a.vs-video-link > img.vs-page-image')
+        assert_equal ['images/10-a/hop.jpg', 'うさぎ'], [image['src'], image['alt']]
+        assert_nil doc.at_css('video')
+        qr = doc.at_css('body > a.vs-video-link.vs-page-qr:last-child')
+        assert_equal ['https://example.com/hop', 'images/qr/hop.svg'], [qr['href'], qr.at_css('img.vs-video-qr')['src']]
+
+        plain = parse(%(<div class="vs-page-art"><video class="vs-page-video" src="v.mp4" poster="p.jpg" controls></video></div>))
+        Build::VideoReplacement.for_pdf!(plain, qr: ->(_) { 'images/qr/x.svg' })
+        assert_equal %w[img], plain.at_css('div.vs-page-art').element_children.map(&:name), 'url= が無ければリンクも QR も付けない'
+        assert_nil plain.at_css('.vs-page-qr')
       end
 
       def test_should_count_zero_on_pages_without_videos

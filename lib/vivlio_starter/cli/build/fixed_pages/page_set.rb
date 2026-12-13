@@ -11,6 +11,9 @@
 #   🔴 絵のファイルが無い                       … 絵の無いページが組み上がる
 #   🟡 絵に alt が無い                          … 読み上げと Kindle の画像のページの代替テキストになる
 #   🟡 絵の縦横比がページと 3% を超えて違う     … ページを覆うように切ると、絵の端が欠ける
+#   🟡 動画（video-spec.md §2.3・§6.1）         … url= が無い（PDF・Kindle を作るときだけ）・ページいっぱいの
+#                                                  動画の alt が無い・ポスター画像の縦横比がページと違う
+#   動画のファイルとポスター画像の有無（🔴）は Guards::VideoCheck が、リフローの本と同じ文面で見る。
 #
 # 原稿の読み取りの指摘（Manuscript）もここに集める。build と preflight と Guards が同じ一覧を読む。
 # ================================================================
@@ -35,15 +38,23 @@ module VivlioStarter
 
           # 本のページを読む。catalog.yml が無ければ contents/ の名前の順
           # @param image_size [#call] 画像の寸法を返す（テストで差し替える）
+          # @param url_used [Boolean] url= が紙面に出る出力先（閲覧用 PDF・入稿用 PDF・Kindle）を作るか。
+          #   クリーン EPUB だけなら動画が再生できるので、url= が無くても知らせない
           def self.load(contents_dir: Common::CONTENTS_DIR, traits: Common.traits, page_mm: current_page_mm,
-                        image_size: Common.method(:image_size))
+                        image_size: Common.method(:image_size), url_used: url_used?)
             order = CatalogLoader.book_order
             order = Dir[File.join(contents_dir, '*.md')].map { File.basename(it, '.md') }.reject { it.start_with?('_') }.sort if order.empty?
             sources = order.filter_map do |basename|
               path = File.join(contents_dir, "#{basename}.md")
               [basename, File.read(path, encoding: 'utf-8')] if File.file?(path)
             end
-            new(sources, traits:, page_mm:, image_size:)
+            new(sources, traits:, page_mm:, image_size:, url_used:)
+          end
+
+          # リフローの本の前処理（MarkdownPreprocessor#validate_videos!）と同じ判定
+          def self.url_used?
+            targets = BuildPlan.current.targets
+            targets.pdf || targets.print_pdf || targets.kindle
           end
 
           # 絵のパス（本のルートからの相対）。書いたとおりに無ければ images/ の下を見る。無ければ nil
@@ -58,10 +69,11 @@ module VivlioStarter
           end
 
           # @param sources [Array(String, String)] [basename, 原稿の全文] を本の順に
-          def initialize(sources, traits:, page_mm:, image_size:)
+          def initialize(sources, traits:, page_mm:, image_size:, url_used: true)
             @traits = traits
             @page_mm = page_mm
             @image_size = image_size
+            @url_used = url_used
             @pages = []
             @findings = []
             sources.each do |basename, text|
@@ -70,7 +82,10 @@ module VivlioStarter
               @findings.concat(findings)
             end
             @sheets = number_sheets
-            @pages.each { check_image(it) }
+            @pages.each do |page|
+              check_image(page)
+              check_videos(page)
+            end
           end
 
           # 原稿のファイル（10-mori.md）の紙のページ
@@ -143,6 +158,47 @@ module VivlioStarter
             warning(page, "絵の縦横比が#{page.spread? ? '見開き' : 'ページ'}と合いません（絵 #{width}×#{height}px・#{paper}）",
                     "→ 絵を #{width}×#{fitted}px（幅はそのままで高さを合わせた大きさ）に作り直すか、" \
                     '切らずに収めるなら fit=contain を付けてください（今はページを覆うように、絵の端が切れます）')
+          end
+
+          # 動画の 🟡（video-spec.md §2.3・§6.1）。ファイルの有無の 🔴 は Guards::VideoCheck
+          def check_videos(page)
+            if (video = page.video)
+              name = File.basename(video.src)
+              check_video_url(video, page.line, page)
+              if video.alt.strip.empty?
+                warning(page, "動画に alt がありません: #{name}",
+                        "→ @page video=#{video.src} alt=\"池を跳び越えるうさぎ\" のように、動画の説明を書いてください" \
+                        '（読み上げと、Kindle の画像のページの代替テキストに使われます）')
+              end
+              poster = video.poster && video.poster_path(File.basename(page.file, '.md'))
+              check_poster_aspect(page, name, poster) if poster && File.file?(poster)
+            end
+            page.videos.each { check_video_url(it.video, it.line, page) }
+          end
+
+          def check_video_url(video, line, page)
+            return if video.url || !@url_used
+
+            name = File.basename(video.src)
+            @findings << Finding.new(severity: :warn, file: page.file, line:,
+                                     message: "動画 #{name} には url= がないので、PDF と Kindle ではポスター画像だけになります",
+                                     detail: "→ url=https://example.com/videos/#{File.basename(name, '.*')} のように、Web 上の同じ動画の場所を書いてください")
+          end
+
+          # ページいっぱいの動画は、絵と同じくページを覆うように切る。動画の縦横比はポスター画像で見る
+          # （ポスター画像は動画のこまと同じ縦横比。違えば S10-4 の検査が 🟡 で示す）
+          def check_poster_aspect(page, name, path)
+            return if page.contain? || @page_mm.any?(&:nil?)
+
+            width, height = @image_size.call(path)
+            return unless width && height
+
+            page_ratio = @page_mm[0] / @page_mm[1]
+            return if ((width.to_f / height) / page_ratio - 1).abs <= ASPECT_TOLERANCE
+
+            warning(page, "動画 #{name} の縦横比がページと合いません（ポスター画像 #{width}×#{height}px・" \
+                          "#{format_mm(@page_mm[0])}×#{format_mm(@page_mm[1])}mm）",
+                    '→ 切らずにページへ収めるなら fit=contain を付けてください（今はページを覆うように、動画の端が切れます）')
           end
 
           def format_mm(value) = value.round(1).then { it == it.to_i ? it.to_i.to_s : it.to_s }

@@ -16,7 +16,7 @@ module VivlioStarter
         def validate
           return [] unless Common.traits.fixed?
 
-          Build::FixedPages::PageSet.load.errors.map do |finding|
+          Build::FixedPages::PageSet.load(url_used: false).errors.map do |finding|
             error("#{finding.location} - #{finding.message}", detail: [finding.detail])
           end
         end

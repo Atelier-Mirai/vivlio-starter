@@ -140,13 +140,15 @@ module VivlioStarter
             author series release-info publication-info info-list copyright powered-by disclaimer trademark twemoji-credit]],
         [:generated_page, :guaranteed, :target, %w[vs-index-item vs-index-items vs-index-refs]],
         [:new_part, :guaranteed, :contract, %w[tcy sesame vs-full-page vs-video vs-open-bracket]],
-        # 動画の代わりの表示（契約 HTML）と、PDF・Kindle の置き換えで現れるポスター画像・リンク・入稿用 PDF の QR コード（video-spec.md §3・§4）
+        # 動画の代わりの表示（契約 HTML）と、PDF・Kindle の置き換えで現れるポスター画像・リンク・PDF の QR コード
+        # （絵本のページいっぱいの動画の QR は vs-page-qr。video-spec.md §3・§4）
         [:new_part, :guaranteed, :contract, %w[vs-video-fallback]],
-        [:new_part, :guaranteed, :target, %w[vs-video-poster vs-video-link vs-video-qr vs-video-qr-beside]],
-        # 固定レイアウト（絵本）の 1 ページ 1 枚の HTML（theme-contract-spec.md §2.7）。位置の名前は文字の箱に付く
+        [:new_part, :guaranteed, :target, %w[vs-video-poster vs-video-link vs-video-qr vs-video-qr-beside vs-page-qr]],
+        # 固定レイアウト（絵本）の 1 ページ 1 枚の HTML（theme-contract-spec.md §2.7）。位置の名前は文字の箱と
+        # ページの中の動画（figure.vs-video）に付く。ページいっぱいの動画は vs-page-video（video-spec.md §3）
         [:fixed_page, :guaranteed, :contract,
          %w[vs-page-picture vs-page-text vs-page-spread-left vs-page-spread-right vs-page-colophon vs-page-blank
-            vs-page-art vs-page-image vs-fit-contain vs-text top bottom center left right vs-colophon]]
+            vs-page-art vs-page-image vs-page-video vs-fit-contain vs-text top bottom center left right vs-colophon]]
       ].freeze
 
       CLASSES = GROUPS.each_with_object({}) do |(category, level, stage, names), table|

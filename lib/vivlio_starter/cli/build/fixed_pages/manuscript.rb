@@ -8,6 +8,8 @@
 #
 #   @page image=images/p01.jpg alt="…"   … 絵のページ（属性なしなら文字だけのページ）
 #   @spread image=… alt="…"              … 見開きの 2 ページ
+#   @page video=hop.mp4 poster=hop.jpg url=… alt="…" … ページいっぱいの動画（video-spec.md §2.3）
+#   ![…](bird.mp4){poster=… width=45% align=top-right} … ページの中の動画（文字の箱の外に 1 行で）
 #   @page colophon / @page blank         … 奥付・白いページ
 #   :::{.text .bottom x=10% y=70% width=80%} … 文字の箱（区切りの後の、箱に入れない段落は既定の箱へ）
 #
@@ -19,6 +21,7 @@
 # ================================================================
 
 require_relative '../../masking'
+require_relative '../../pre_process/video_transformer'
 
 module VivlioStarter
   module CLI
@@ -29,8 +32,14 @@ module VivlioStarter
         # （video-spec.md §9。縦書きの箱では height が行の長さ）
         Box = Data.define(:id, :classes, :x, :y, :width, :height, :markdown, :line)
 
-        # ページ。kind は :picture・:text・:spread・:colophon・:blank。file は原稿のファイル名（10-mori.md）
-        Page = Data.define(:kind, :image, :alt, :fit, :title, :boxes, :file, :line) do
+        # ページの中に置く動画（video-spec.md §2.3）。video は PreProcessCommands::VideoTransformer::Video。
+        # x・y・width・height は文字の箱と同じ割合の字面（無ければ nil）。align は [縦, 横]（書かなければ真ん中）
+        PageVideo = Data.define(:video, :align, :x, :y, :width, :height, :line)
+
+        # ページ。kind は :picture・:text・:spread・:colophon・:blank。file は原稿のファイル名（10-mori.md）。
+        # video はページいっぱいの動画（@page video=。VideoTransformer::Video）で、絵の枠に敷く（kind は :picture）。
+        # videos はページの中に置く動画（PageVideo）
+        Page = Data.define(:kind, :image, :video, :videos, :alt, :fit, :title, :boxes, :file, :line) do
           def spread? = kind == :spread
           def page_count = spread? ? 2 : 1
           def contain? = fit == 'contain'
@@ -49,7 +58,14 @@ module VivlioStarter
           DIRECTIVE = /\A@(page|spread)(?=\s|\z)(.*)\z/
           # 属性の 1 つ: key="…"・key=値・名前だけ
           ATTRIBUTE = /\G\s*(?:([A-Za-z_][\w-]*)=(?:"([^"]*)"|(\S+))|(\S+))/
-          PAGE_KEYS = %w[image alt fit title].freeze
+          PAGE_KEYS = %w[image video poster url alt fit title].freeze
+          Video = PreProcessCommands::VideoTransformer
+          # ページの中の動画は、1 行にそれだけを書く（video-spec.md §2.3）
+          VIDEO_LINE = /\A\s*#{Video::VIDEO_NOTATION}\s*\z/
+          # 動画の前の行のキャプション（`** 題 **`）。絵本のページでは組まない
+          CAPTION_LINE = /\A\*\*\s+.+\s+\*\*\s*\z/
+          # ページの中の動画の、割合で書く属性（文字の箱の x・y・width・height と同じ）
+          VIDEO_PERCENT_KEYS = %w[x y width height].freeze
           PAGE_WORDS = %w[colophon blank].freeze
           FIT_VALUES = %w[cover contain].freeze
 
@@ -120,6 +136,8 @@ module VivlioStarter
               read_box_line(line, lineno)
             elsif (open = line.match(CONTAINER_OPEN))
               open_container(open, lineno)
+            elsif (video = line.match(VIDEO_LINE))
+              add_video(video, lineno)
             else
               add_text(loose_box(line, lineno), line, lineno)
             end
@@ -159,8 +177,18 @@ module VivlioStarter
             finish_page
             attrs, words = read_attributes(directive, rest, lineno)
             kind = page_kind(directive, attrs, words, lineno)
-            @page = { kind:, image: attrs['image'], alt: attrs['alt'], fit: attrs['fit'] || 'cover',
-                      title: attrs['title'], boxes: [], line: lineno }
+            @page = { kind:, image: attrs['image'], video: page_video(attrs, lineno), videos: [], alt: attrs['alt'],
+                      fit: attrs['fit'] || 'cover', title: attrs['title'], boxes: [], line: lineno }
+          end
+
+          # @page video=… の動画。ファイルとポスター画像の有無は Guards::VideoCheck が見る
+          def page_video(attrs, lineno)
+            src = attrs['video']
+            return nil unless src
+
+            Video::Video.new(alt: attrs['alt'].to_s, src:, ext: File.extname(src).delete_prefix('.'), poster: attrs['poster'],
+                             url: Video.complete_url(attrs['url']), width: nil, align: nil, classes: [], fixed_keys: [],
+                             line: lineno, standalone: true)
           end
 
           def finish_page
@@ -169,10 +197,16 @@ module VivlioStarter
             return unless @page
 
             boxes = @page[:boxes].reject { it[:lines].join.strip.empty? }
-            if %i[colophon blank].include?(@page[:kind]) && boxes.any?
-              warning(boxes.first[:line], "#{@page[:kind] == :colophon ? '奥付' : '白いページ'}の後の文字は組みません",
+            special = { colophon: '奥付', blank: '白いページ' }[@page[:kind]]
+            if special && boxes.any?
+              warning(boxes.first[:line], "#{special}の後の文字は組みません",
                       '→ 文字を載せるなら、@page の後に書いてください（奥付の中身は book.yml から作ります）')
               boxes = []
+            end
+            if special && @page[:videos].any?
+              warning(@page[:videos].first.line, "#{special}の後の動画は組みません",
+                      '→ 動画を載せるなら、@page の後に書いてください')
+              @page[:videos] = []
             end
             @pages << Page.new(**@page.except(:boxes), boxes: boxes.map { build_box(it) }, file: @file)
             @page = nil
@@ -190,7 +224,7 @@ module VivlioStarter
                 attrs[key] = quoted || bare
               else
                 error(lineno, "@#{directive} の属性 #{key}= は使えません",
-                      "→ 使える属性は image=・alt=・fit=・title= です（例: @#{directive} image=images/p01.jpg alt=\"…\"）")
+                      "→ 使える属性は image=・video=・poster=・url=・alt=・fit=・title= です（例: @#{directive} image=images/p01.jpg alt=\"…\"）")
               end
             end
             check_fit(attrs['fit'], lineno)
@@ -210,22 +244,42 @@ module VivlioStarter
               error(lineno, "@#{directive} の後の「#{word}」は読めません",
                     '→ 奥付は @page colophon、白いページは @page blank と書きます。絵は image=… のように = でつなぎます')
             end
+            check_video_keys(directive, attrs, lineno)
             return spread_kind(attrs, lineno) if directive == 'spread'
 
             special = words & PAGE_WORDS
             if special.size > 1
               error(lineno, '@page に colophon と blank を一緒に書けません', '→ どちらか一方にしてください')
-            elsif special.any? && attrs['image']
-              error(lineno, "@page #{special.first} に絵は付けられません",
-                    "→ image= を外すか、絵のページにするなら #{special.first} を外してください")
+            elsif special.any? && (attrs['image'] || attrs['video'])
+              key = attrs['image'] ? 'image' : 'video'
+              error(lineno, "@page #{special.first} に#{key == 'image' ? '絵' : '動画'}は付けられません",
+                    "→ #{key}= を外すか、#{key == 'image' ? '絵' : '動画'}のページにするなら #{special.first} を外してください")
             end
             return special.first.to_sym if special.any?
 
-            attrs['image'] ? :picture : :text
+            attrs['image'] || attrs['video'] ? :picture : :text
           end
 
+          # 動画の属性の組み合わせ（video-spec.md §2.3）。見開きの動画は作らない（再生の操作のボタンが綴じ目に
+          # 掛かる）。絵と動画は同じ枠に敷くので、どちらか一方
+          def check_video_keys(directive, attrs, lineno)
+            if directive == 'spread' && attrs['video']
+              error(lineno, '@spread に動画は置けません',
+                    '→ 動画は @page video=… で、見開きでない 1 ページに置いてください（見開きの動画は、再生のボタンが綴じ目に掛かります）')
+            elsif attrs['image'] && attrs['video']
+              error(lineno, "@#{directive} に image= と video= を一緒に書けません",
+                    '→ 動画のページは image= を外し、video=… poster=… と書いてください（poster= の画像が、PDF と Kindle のページの絵になります）')
+            end
+            orphans = %w[poster url].select { attrs[it] }
+            return if attrs['video'] || orphans.empty?
+
+            error(lineno, "#{orphans.map { "#{it}=" }.join('・')} は動画のページに書きます",
+                  "→ @page video=clip.mp4 #{orphans.map { "#{it}=…" }.join(' ')} のように、video= と一緒に書いてください")
+          end
+
+          # 動画を書いた見開きは、check_video_keys が見開きの動画として止める（同じ行に 2 つ出さない）
           def spread_kind(attrs, lineno)
-            unless attrs['image']
+            unless attrs['image'] || attrs['video']
               error(lineno, '@spread に見開きの絵がありません',
                     '→ @spread image=images/p02-03.jpg alt="…" のように、2 ページぶんの絵を書いてください')
             end
@@ -307,6 +361,32 @@ module VivlioStarter
                     markdown: hash[:lines].join("\n").gsub(/\n{3,}/, "\n\n").strip, line: hash[:line])
           end
 
+          # --- ページの中の動画 ---------------------------------------------
+
+          def add_video(match, lineno)
+            video = Video.build_video(match, line: lineno, standalone: true)
+            values = Video.read_attributes(match[:attrs])[:values]
+            drop_caption(lineno)
+            placed = VIDEO_PERCENT_KEYS.to_h { [it.to_sym, values[it] && box_value(it, values[it], lineno)] }
+            align = Video.parse_align(video.align)
+            if video.align && !align
+              warning(lineno, "動画 #{File.basename(video.src)} の align=#{video.align} は読めません（ページの真ん中に置きます）",
+                      '→ 位置は align=top-right のように、縦（top・center・bottom）と横（left・center・right）を 1 語ずつ書いてください')
+            end
+            @page[:videos] << PageVideo.new(video:, align: align || %w[center center], line: lineno, **placed)
+          end
+
+          # 動画の前の行のキャプション（`** 題 **`）は組まない。絵本のページは見出し・図表と同じく番号を持たない
+          # （video-spec.md §2.3）。既定の箱に入った行を取り除いて 🟡
+          def drop_caption(lineno)
+            previous = @text.lines[lineno - 2]&.chomp
+            return unless lineno > 1 && previous&.match?(CAPTION_LINE) && @loose && @loose[:lines].last == previous
+
+            @loose[:lines].pop
+            warning(lineno - 1, '絵本のページの動画には、キャプションを付けられません（組まずに落とします）',
+                    '→ 動画の前の ** … ** の行を外してください（絵本のページの動画には、番号もキャプションも付きません）')
+          end
+
           # --- 箱の中の文字 -------------------------------------------------
 
           # ブロック（空行で区切った塊）の最初の行で、使えない記法かを見る。使えなければ塊ごと落とす
@@ -321,6 +401,10 @@ module VivlioStarter
             end
             return if box[:skipping]
 
+            if line.match?(VIDEO_LINE)
+              return warning(lineno, '文字の箱の中には動画を置けません（組まずに落とします）',
+                             '→ 動画は ::: の外に、1 行で書いてください（位置は align=top-right や x=・y= で書きます）')
+            end
             unless box[:block_open]
               box[:block_open] = true
               name = UNSUPPORTED_BLOCKS.find { |_, pattern| line.match?(pattern) }&.first
@@ -334,6 +418,11 @@ module VivlioStarter
           end
 
           def strip_inline(line, lineno)
+            if line.match?(Video::VIDEO_NOTATION)
+              warning(lineno, '動画は行の途中に置けません（組まずに落とします）',
+                      '→ 動画は 1 行に 1 つ、文字の箱の外に書いてください')
+              line = line.gsub(Video::VIDEO_NOTATION, '')
+            end
             UNSUPPORTED_INLINE.reduce(line) do |text, (name, pattern)|
               next text unless text.match?(pattern)
 

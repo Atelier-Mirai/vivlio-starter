@@ -10,7 +10,7 @@
 #   2. リフローの EPUB と同じ段で、平らな CSS・変換（vs-epub の印）・本全体の段を当てる
 #   3. 文字を組む書体を、使った字だけの部分集合にして同梱する（Epub::FixedFonts）
 #   4. 絵を WebP にする（長辺 2048px。見開きの絵は 2 ページぶんなので 4096px。§4.2）。
-#      CSS が url() で指す素材を写す
+#      CSS が url() で指す素材を写す。動画（video-spec.md §4.1）はファイルをそのまま入れ、ポスター画像は絵と同じく WebP にする
 #   5. ページを XHTML にし、表紙（output.epub.embed）と一緒に梱包する（Epub::FixedPackage）
 #
 # 表紙はページの並びに入れない（§5.4）。表紙の画像を cover-image として持つだけで、読書アプリが
@@ -73,6 +73,7 @@ module VivlioStarter
           # --- Phase: 書体と素材 ---
           Epub::FixedFonts.embed!(root, pages, source: method(:source_path))
           stage_page_images!(root, pages)
+          stage_page_videos!(root, pages)
           stage_css_assets!(root, pages)
           cover = stage_cover!(root, embed: Common.epub_embed?)
 
@@ -130,6 +131,32 @@ module VivlioStarter
             end
             File.write(page, updated, encoding: 'utf-8') unless updated == html
           end
+        end
+
+        # ページの動画（ページいっぱいの動画と、ページの中の動画）の src と poster を写す。動画のファイルは
+        # 縮めずにそのまま入れる（大きさの 🟡 は report_size）。ポスター画像は絵と同じく WebP にする
+        def stage_page_videos!(root, pages)
+          pages.each do |page|
+            html = File.read(page, encoding: 'utf-8')
+            next unless html.include?('<video')
+
+            updated = html.gsub(/<video\b[^>]*>/) do |tag|
+              tag.gsub(/\s(src|poster)="([^"]+)"/) do
+                name, src = Regexp.last_match.captures
+                rel = CGI.unescapeHTML(src)
+                staged = name == 'src' ? stage_video(root, rel) : stage_image(root, rel, PAGE_IMAGE_MAX_EDGE)
+                %( #{name}="#{CGI.escapeHTML(staged)}")
+              end
+            end
+            File.write(page, updated, encoding: 'utf-8') unless updated == html
+          end
+        end
+
+        # @return [String] パッケージの中の位置（本のルートからと同じ videos/<章>/…）
+        def stage_video(root, rel)
+          source = source_path(rel)
+          copy_into(root, rel, source) if File.file?(source) && !File.exist?(File.join(root, rel))
+          rel
         end
 
         # @return [String] パッケージの中の位置

@@ -11,6 +11,10 @@
 #   - Kindle: ポスター画像と、その下の字のリンク「▶ 動画を見る」。Kindle の端末は画像を押すと
 #     拡大の表示になり、リンクに飛ばないことがあるので、画像はリンクにしない
 #
+#   絵本のページいっぱいの動画（video.vs-page-video）は、PDF でポスター画像を絵（img.vs-page-image）として敷き、
+#   url= があれば絵をリンクにして、ページの右下の隅に QR コードを置く（video-spec.md §2.4 の 4）。
+#   固定レイアウトの Kindle は閲覧用 PDF のページを画像にするので、Kindle の置き換えは要らない。
+#
 #   クリーン EPUB は置き換えない（<video> の中の代わりの表示は契約 HTML が持つ）。
 #   置き換えた紙面のクラス（vs-video-poster・vs-video-link・vs-video-qr）は契約 HTML の保証に載せる（HtmlContract）。
 # ================================================================
@@ -54,7 +58,7 @@ module VivlioStarter
         # @param text_width_mm [Float, nil] 版面の幅（% の幅を mm に直す）。nil なら大きさを見積もらずに重ねる
         # @return [Integer] 置き換えた動画の数
         def for_pdf!(doc, qr: nil, text_width_mm: nil)
-          each_video(doc) do |video, poster, url|
+          replaced = each_video(doc) do |video, poster, url|
             next video.replace(poster) unless url
 
             src = qr&.call(url)
@@ -65,6 +69,25 @@ module VivlioStarter
             video.parent['class'] = "#{video.parent['class']} #{QR_BESIDE_CLASS}".strip if beside
             video.replace(beside ? link.(poster) + code : link.(poster + code))
           end
+          replaced + page_videos_for_pdf!(doc, qr:)
+        end
+
+        # 絵本のページいっぱいの動画（@page video=）。ポスター画像を絵の枠に敷き、QR コードは body の最後に
+        # 置いて、CSS がページの右下の隅に置く（base/fixed.css の a.vs-page-qr）
+        # @return [Integer] 置き換えた動画の数
+        def page_videos_for_pdf!(doc, qr:)
+          videos = doc.css('video.vs-page-video')
+          videos.each do |video|
+            url = video['data-vs-url']
+            image = %(<img class="vs-page-image" src="#{h(video['poster'])}" alt="#{h(video['aria-label'])}">)
+            video.replace(url ? %(<a class="vs-video-link" href="#{h(url)}">#{image}</a>) : image)
+            src = url && qr&.call(url)
+            next unless src
+
+            doc.at('body').add_child(%(<a class="vs-video-link vs-page-qr" href="#{h(url)}">) +
+                                     %(<img class="vs-video-qr" src="#{h(src)}" alt="#{h(url)}"></a>))
+          end
+          videos.size
         end
 
         # ポスター画像の紙面での [幅, 高さ]（mm）。図の style の幅（%・px・mm など）か、書いていなければ

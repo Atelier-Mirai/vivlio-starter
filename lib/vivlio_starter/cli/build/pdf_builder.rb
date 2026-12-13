@@ -227,8 +227,11 @@ module VivlioStarter
         end
 
         # 版面の幅（mm）。動画のポスター画像の紙面での大きさを見積もり、QR を重ねるか下に出すかを決める
-        # （VideoReplacement.for_pdf!）。読めなければ nil で、どの動画にも重ねる
+        # （VideoReplacement.for_pdf!）。読めなければ nil で、どの動画にも重ねる。絵本のページは版面を持たない
+        # （動画の幅はページに対する割合）ので nil
         def video_text_width_mm
+          return nil if Common.traits.fixed?
+
           settings = PreProcessCommands::BookSettingsCss
           settings.text_area_width_mm(settings.build_page_cfg(Common::CONFIG))
         rescue StandardError

@@ -181,21 +181,33 @@ module VivlioStarter
         end
 
         def figure_html(video, chapter:, image_size:)
+          <<~HTML
+            <figure#{figure_class(video)}#{figure_style(video)}>
+            #{video_html(video, chapter:, image_size:)}
+            </figure>
+          HTML
+        end
+
+        # 契約 HTML の <video> と、その中の代わりの表示（video-spec.md §3）。リフローの図と、絵本のページ
+        # （FixedPages::Renderer。ページいっぱいの動画は video_class: 'vs-page-video'）が同じものを書く
+        # @param video_class [String, nil] <video> のクラス
+        # @param fallback_class [String, nil] 代わりの表示の <img> のクラス（ページいっぱいの動画は vs-page-image）
+        # @return [String]
+        def video_html(video, chapter:, image_size:, video_class: nil, fallback_class: nil)
           prefix = Common.asset_prefix
           poster = "#{prefix}#{video.poster_path(chapter)}"
           alt = CGI.escapeHTML(video.alt)
           size = image_size.call(video.poster_path(chapter))
-          video_attrs = [%(src="#{prefix}#{video.video_path(chapter)}"), %(poster="#{poster}"),
-                         (%(width="#{size[0]}" height="#{size[1]}") if size), 'controls',
+          video_attrs = [(%(class="#{video_class}") if video_class), %(src="#{prefix}#{video.video_path(chapter)}"),
+                         %(poster="#{poster}"), (%(width="#{size[0]}" height="#{size[1]}") if size), 'controls',
                          (%(data-vs-url="#{CGI.escapeHTML(video.url)}") if video.url),
                          (%(aria-label="#{alt}") unless alt.strip.empty?)].compact
+          img_class = fallback_class ? %( class="#{fallback_class}") : ''
           link = video.url ? %( <a href="#{CGI.escapeHTML(video.url)}">#{FALLBACK_LINK_TEXT}</a>) : ''
-          <<~HTML
-            <figure#{figure_class(video)}#{figure_style(video)}>
+          <<~HTML.chomp
             <video #{video_attrs.join(' ')}>
-            <p class="vs-video-fallback"><img src="#{poster}" alt="#{alt}">#{link}</p>
+            <p class="vs-video-fallback"><img#{img_class} src="#{poster}" alt="#{alt}">#{link}</p>
             </video>
-            </figure>
           HTML
         end
 
