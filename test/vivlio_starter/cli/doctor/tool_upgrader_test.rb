@@ -121,6 +121,22 @@ module VivlioStarter
           refute_includes plan.updates.map(&:label), 'kindle-previewer'
         end
 
+        # ffmpeg は動画のある本だけが使う（video-spec.md §5.2）。入っていなければ計画に載せず
+        # （再診断の --fix で入れない）、入っていれば他の formula と同じく更新する
+        def test_should_upgrade_ffmpeg_only_when_installed
+          plan = DoctorCommands.stub(:pdf_plugin_installed?, false) { ToolUpgrader.build_plan(stub_deps(capture: capture_map)) }
+        
+          assert_nil plan.entries.find { it.label == 'ffmpeg' }
+          assert plan.settled?, '入っていない ffmpeg を「未導入」にしない'
+        
+          brew_outdated = { formulae: [{ name: 'ffmpeg', installed_versions: ['7.1'], current_version: '8.0' }], casks: [] }.to_json
+          capture = capture_map(brew_outdated:, brew_list: "#{BREW_LIST_ALL}ffmpeg 7.1\n")
+          plan = DoctorCommands.stub(:pdf_plugin_installed?, false) { ToolUpgrader.build_plan(stub_deps(capture:)) }
+        
+          assert_pattern { plan.entries.find { it.label == 'ffmpeg' } => { kind: :brew, action: :upgrade, current: '7.1', latest: '8.0' } }
+          assert_equal %w[ffmpeg], ToolUpgrader.brew_install_packages(%w[ffmpeg]), 'vs doctor --fix は TOOLS の formula で入れる'
+        end
+        
         # 版を固定して指定したパッケージは、上流に新版が出ても更新対象にしない。
         #
         # 実測（2026-08-12）: `textlint-rule-no-doubled-conjunction@3.0.0` と固定して

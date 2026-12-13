@@ -9,10 +9,14 @@
 #   - url= の https:// の補完・align= の縦横 1 語ずつの読み方（リフローの本は横の語だけ）
 #   - 行にそれだけが書かれた .mp4 の動画を figure.vs-video にする（パス・ポスター画像の大きさ・
 #     url= の代わりの表示・幅と配置・著者のクラス）
+#   - ffmpeg があれば、ポスター画像を最初のこまから切り出し、.mp4 でない動画と H.264 でない動画を変換する（S10-4）
+#   - ポスター画像と動画の縦横比の 🟡・vs doctor が見る ffmpeg の要り方（S10-4）
 # ================================================================
 
 require_relative '../../../test_helper'
 require 'vivlio_starter/cli/pre_process/video_transformer'
+require 'tmpdir'
+require_relative '../../support/fake_video_tools'
 
 class VideoTransformerTest < Minitest::Test
   VT = VivlioStarter::CLI::PreProcessCommands::VideoTransformer
@@ -152,7 +156,8 @@ class VideoTransformerTest < Minitest::Test
       ```
     MD
 
-    assert_equal content, VT.transform(content, chapter: '12-tutorial', image_size: ->(_) { flunk '呼ばない' })
+    assert_equal content, VT.transform(content, chapter: '12-tutorial', image_size: ->(_) { flunk '呼ばない' },
+                                                tools: FakeVideoTools.new(available: false))
   end
 
   def test_should_omit_size_url_link_and_style_when_unknown
@@ -162,5 +167,98 @@ class VideoTransformerTest < Minitest::Test
     refute_includes out, 'width='
     refute_includes out, 'data-vs-url'
     assert_includes out, %(alt="操作"></p>), 'url= が無ければ代わりの表示にリンクを書かない'
+  end
+
+  def test_should_extract_the_first_frame_and_convert_with_ffmpeg
+    tools = FakeVideoTools.new(probes: { 'videos/12-tutorial/hevc.mp4' => FakeVideoTools.probe('hevc', 1920, 1080) })
+    in_book do
+      %w[videos/12-tutorial/a.mp4 videos/12-tutorial/b.mov videos/12-tutorial/hevc.mp4
+         images/12-tutorial/b.jpg images/12-tutorial/hevc.jpg].each { File.write(it, it) }
+      sizes = []
+      out = VT.transform(<<~MD, chapter: '12-tutorial', image_size: ->(path) { sizes << path; [1920, 1080] }, tools:)
+        ![ポスターなし](a.mp4)
+
+        ![古い形](b.mov){poster=b.jpg}
+
+        ![HEVC](hevc.mp4){poster=hevc.jpg}
+      MD
+      posters = out.scan(/poster="([^"]+)"/).flatten
+      srcs = out.scan(/<video src="([^"]+)"/).flatten
+
+      assert_match %r{\Aimages/video/12-tutorial/\h{16}\.jpg\z}, posters[0], '切り出したポスター画像は html/ からの相対'
+      assert_equal %w[../../../../images/12-tutorial/b.jpg ../../../../images/12-tutorial/hevc.jpg], posters[1, 2]
+      assert_equal '../../../../videos/12-tutorial/a.mp4', srcs[0], 'H.264 の .mp4 はそのまま'
+      assert_match %r{\Avideos/converted/12-tutorial/b-\h{16}\.mp4\z}, srcs[1]
+      assert_match %r{\Avideos/converted/12-tutorial/hevc-\h{16}\.mp4\z}, srcs[2]
+      assert_path_exists File.join(Common::BUILD_HTML_DIR, posters[0])
+      assert_path_exists File.join(Common::BUILD_HTML_DIR, srcs[1])
+      assert_equal File.join(Common::BUILD_HTML_DIR, posters[0]), sizes[0], '大きさは切り出したポスター画像で測る'
+      assert_equal %w[videos/12-tutorial/a.mp4], tools.extracted
+      assert_equal %w[videos/12-tutorial/b.mov videos/12-tutorial/hevc.mp4], tools.converted
+
+      FileUtils.rm_rf(Common::BUILD_HTML_DIR)
+      VT.transform("![ポスターなし](a.mp4)\n\n![古い形](b.mov){poster=b.jpg}\n", chapter: '12-tutorial',
+                   image_size: ->(_) { nil }, tools:)
+
+      assert_equal 1, tools.extracted.size, 'キャッシュにあれば、組み直しても切り出さない'
+      assert_equal 2, tools.converted.size, 'キャッシュにあれば、組み直しても変換しない'
+      assert_path_exists File.join(Common::BUILD_HTML_DIR, posters[0]), 'キャッシュからワークスペースへ写す'
+    end
+  end
+
+  def test_should_raise_when_ffmpeg_fails
+    in_book do
+      File.write('videos/12-tutorial/a.mp4', 'a')
+
+      error = assert_raises(VivlioStarter::CLI::PreProcessCommands::VideoAssets::Error) do
+        VT.transform("![a](a.mp4)\n", chapter: '12-tutorial', image_size: ->(_) { nil },
+                                      tools: FakeVideoTools.new(succeed: false))
+      end
+      assert_equal 'ffmpeg で videos/12-tutorial/a.mp4 の最初のこまを切り出せませんでした', error.message
+    end
+  end
+
+  def test_should_warn_when_the_poster_and_the_video_differ_in_aspect_ratio
+    in_book do
+      %w[videos/12-tutorial/a.mp4 images/12-tutorial/a.jpg images/12-tutorial/b.jpg].each { File.write(it, '') }
+      File.write('videos/12-tutorial/b.mp4', '')
+      sizes = { 'images/12-tutorial/a.jpg' => [1200, 900], 'images/12-tutorial/b.jpg' => [1910, 1080] }
+      text = "![a](a.mp4){poster=a.jpg url=x.com/a}\n\n![b](b.mp4){poster=b.jpg url=x.com/b}\n\n![c](c.mp4){poster=c.jpg url=x.com/c}\n"
+      found = VT.warnings(text, chapter: '12-tutorial', tools: FakeVideoTools.new, image_size: ->(path) { sizes[path] })
+
+      assert_equal [{ line: 1, message: '動画 a.mp4 とポスター画像 a.jpg の縦横比が違います（動画 1920×1080px・ポスター画像 1200×900px）',
+                      detail: '→ ポスター画像を動画と同じ縦横比（16:9）にしてください。違うと、再生を始めたときに枠の大きさが変わります' }],
+                   found, '2% 以内（b）とファイルの無いもの（c）は知らせない'
+      assert_empty VT.warnings(text, chapter: '12-tutorial', tools: FakeVideoTools.new(available: false),
+                                     image_size: ->(path) { sizes[path] }), 'ffprobe が無ければ見ない'
+      assert_empty VT.warnings(text, tools: FakeVideoTools.new, image_size: ->(path) { sizes[path] }), '章を渡さなければ見ない'
+    end
+  end
+
+  def test_should_name_the_aspect_ratio_or_fall_back_to_pixels
+    assert_equal '16:9', VT.ratio_label(1920, 1080)
+    assert_equal '9:16', VT.ratio_label(1080, 1920)
+    assert_equal '4:3', VT.ratio_label(640, 480)
+    assert_equal '1366×768', VT.ratio_label(1366, 768)
+  end
+
+  def test_should_tell_how_much_a_book_needs_ffmpeg
+    assert_equal :none, VT.ffmpeg_demand(["本文だけ\n", "![絵](a.png)\n![Web](https://example.com/a.mp4)\n"])
+    assert_equal :optional, VT.ffmpeg_demand(["![a](a.mp4){poster=a.jpg}\n",
+                                              "@page video=b.mp4 poster=b.jpg alt=\"b\"\n"])
+    assert_equal :required, VT.ffmpeg_demand(["![a](a.mp4)\n"]), 'ポスター画像を書いていない'
+    assert_equal :required, VT.ffmpeg_demand(["![a](a.mov){poster=a.jpg}\n"]), '.mp4 でない'
+    assert_equal :required, VT.ffmpeg_demand(["@page video=b.mp4 alt=\"b\"\n"]), '絵本のページいっぱいの動画'
+  end
+
+  private
+
+  def in_book
+    Dir.mktmpdir('vs-video-transformer') do |dir|
+      Dir.chdir(dir) do
+        FileUtils.mkdir_p(%w[videos/12-tutorial images/12-tutorial])
+        yield
+      end
+    end
   end
 end

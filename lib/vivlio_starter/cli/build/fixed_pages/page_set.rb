@@ -12,7 +12,8 @@
 #   🟡 絵に alt が無い                          … 読み上げと Kindle の画像のページの代替テキストになる
 #   🟡 絵の縦横比がページと 3% を超えて違う     … ページを覆うように切ると、絵の端が欠ける
 #   🟡 動画（video-spec.md §2.3・§6.1）         … url= が無い（PDF・Kindle を作るときだけ）・ページいっぱいの
-#                                                  動画の alt が無い・ポスター画像の縦横比がページと違う
+#                                                  動画の alt が無い・動画の縦横比がページと違う（ポスター画像が
+#                                                  無ければ ffprobe で測る）・ポスター画像と動画の縦横比が違う
 #   動画のファイルとポスター画像の有無（🔴）は Guards::VideoCheck が、リフローの本と同じ文面で見る。
 #
 # 原稿の読み取りの指摘（Manuscript）もここに集める。build と preflight と Guards が同じ一覧を読む。
@@ -41,14 +42,15 @@ module VivlioStarter
           # @param url_used [Boolean] url= が紙面に出る出力先（閲覧用 PDF・入稿用 PDF・Kindle）を作るか。
           #   クリーン EPUB だけなら動画が再生できるので、url= が無くても知らせない
           def self.load(contents_dir: Common::CONTENTS_DIR, traits: Common.traits, page_mm: current_page_mm,
-                        image_size: Common.method(:image_size), url_used: url_used?)
+                        image_size: Common.method(:image_size), url_used: url_used?,
+                        video_tools: PreProcessCommands::VideoTools.current)
             order = CatalogLoader.book_order
             order = Dir[File.join(contents_dir, '*.md')].map { File.basename(it, '.md') }.reject { it.start_with?('_') }.sort if order.empty?
             sources = order.filter_map do |basename|
               path = File.join(contents_dir, "#{basename}.md")
               [basename, File.read(path, encoding: 'utf-8')] if File.file?(path)
             end
-            new(sources, traits:, page_mm:, image_size:, url_used:)
+            new(sources, traits:, page_mm:, image_size:, url_used:, video_tools:)
           end
 
           # リフローの本の前処理（MarkdownPreprocessor#validate_videos!）と同じ判定
@@ -69,7 +71,10 @@ module VivlioStarter
           end
 
           # @param sources [Array(String, String)] [basename, 原稿の全文] を本の順に
-          def initialize(sources, traits:, page_mm:, image_size:, url_used: true)
+          # @param video_tools [PreProcessCommands::VideoTools] ffprobe（動画の縦横比。テストで差し替える）
+          def initialize(sources, traits:, page_mm:, image_size:, url_used: true,
+                         video_tools: PreProcessCommands::VideoTools.current)
+            @video_tools = video_tools
             @traits = traits
             @page_mm = page_mm
             @image_size = image_size
@@ -170,10 +175,30 @@ module VivlioStarter
                         "→ @page video=#{video.src} alt=\"池を跳び越えるうさぎ\" のように、動画の説明を書いてください" \
                         '（読み上げと、Kindle の画像のページの代替テキストに使われます）')
               end
-              poster = video.poster && video.poster_path(File.basename(page.file, '.md'))
-              check_poster_aspect(page, name, poster) if poster && File.file?(poster)
+              check_page_aspect(page, name, video_size(video, page))
             end
             page.videos.each { check_video_url(it.video, it.line, page) }
+            [(page.video && [page.video, page.line]), *page.videos.map { [it.video, it.line] }].compact.each do |video, line|
+              aspect = PreProcessCommands::VideoTransformer.poster_aspect_warning(
+                video, chapter_of(page), tools: @video_tools, image_size: @image_size
+              )
+              @findings << Finding.new(severity: :warn, file: page.file, line:, **aspect) if aspect
+            end
+          end
+
+          def chapter_of(page) = File.basename(page.file, '.md')
+
+          # 動画の画面の大きさ。ポスター画像を書いていればその画素数（ポスター画像は動画のこまと同じ縦横比。
+          # 違えば VideoTransformer.poster_aspect_warning が示す）、書いていなければ ffprobe で動画を測る
+          # @return [Array(Integer, Integer), nil]
+          def video_size(video, page)
+            if video.poster
+              poster = video.poster_path(chapter_of(page))
+              return File.file?(poster) ? @image_size.call(poster) : nil
+            end
+            path = video.video_path(chapter_of(page))
+            probe = @video_tools.available? && File.file?(path) && @video_tools.probe(path)
+            probe ? [probe.width, probe.height] : nil
           end
 
           def check_video_url(video, line, page)
@@ -185,22 +210,23 @@ module VivlioStarter
                                      detail: "→ url=https://example.com/videos/#{File.basename(name, '.*')} のように、Web 上の同じ動画の場所を書いてください")
           end
 
-          # ページいっぱいの動画は、絵と同じくページを覆うように切る。動画の縦横比はポスター画像で見る
-          # （ポスター画像は動画のこまと同じ縦横比。違えば S10-4 の検査が 🟡 で示す）
-          def check_poster_aspect(page, name, path)
-            return if page.contain? || @page_mm.any?(&:nil?)
-
-            width, height = @image_size.call(path)
-            return unless width && height
-
+          # ページいっぱいの動画は、絵と同じくページを覆うように切る。動画の縦横比は、ポスター画像を書いていれば
+          # その画素数（ポスター画像と動画の違いは VideoTransformer.poster_aspect_warning が示す）、書いていなければ
+          # ffprobe で測った動画の画素数で見る
+          # @param size [Array(Integer, Integer), nil] video_size の値
+          def check_page_aspect(page, name, size)
+            return if page.contain? || @page_mm.any?(&:nil?) || size.nil?
+          
+            width, height = size
             page_ratio = @page_mm[0] / @page_mm[1]
             return if ((width.to_f / height) / page_ratio - 1).abs <= ASPECT_TOLERANCE
-
-            warning(page, "動画 #{name} の縦横比がページと合いません（ポスター画像 #{width}×#{height}px・" \
+          
+            source = page.video.poster ? "ポスター画像" : "動画"
+            warning(page, "動画 #{name} の縦横比がページと合いません（#{source} #{width}×#{height}px・" \
                           "#{format_mm(@page_mm[0])}×#{format_mm(@page_mm[1])}mm）",
-                    '→ 切らずにページへ収めるなら fit=contain を付けてください（今はページを覆うように、動画の端が切れます）')
+                    "→ 切らずにページへ収めるなら fit=contain を付けてください（今はページを覆うように、動画の端が切れます）")
           end
-
+          
           def format_mm(value) = value.round(1).then { it == it.to_i ? it.to_i.to_s : it.to_s }
 
           def error(page, message, detail) = @findings << Finding.new(severity: :error, file: page.file, line: page.line, message:, detail:)

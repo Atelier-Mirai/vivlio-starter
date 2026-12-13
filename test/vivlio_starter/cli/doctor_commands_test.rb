@@ -414,6 +414,26 @@ module VivlioStarter
         end
       end
 
+      # ffmpeg は原稿に動画がある本でだけ見る（video-spec.md §5.2）。動画の無い本では何も言わない。
+      # ポスター画像を書いていない動画か .mp4 でない動画があれば不足に数え、どれも poster= のある .mp4 なら 🟡
+      def test_should_diagnose_ffmpeg_only_for_a_book_with_videos
+        results = %i[none required optional].to_h do |demand|
+          errors = []
+          warns = []
+          with_host_os('linux') do
+            with_stubs(ocr_test_stubs(errors:, warns:, plugin_installed: false) +
+                       [[DoctorCommands, :ffmpeg_demand, demand], [DoctorCommands, :ffmpeg_ok?, false]]) do
+              capture_io { DoctorCommands.execute_doctor(options_context) }
+            end
+          end
+          [demand, (errors + warns).grep(/ffmpeg/)]
+        end
+
+        assert_empty results[:none], '動画の無い本では ffmpeg について何も出さない'
+        assert_equal ['ffmpeg: 見つかりません（ポスター画像を書いていない動画か、.mp4 でない動画があります）'], results[:required]
+        assert_equal ['ffmpeg が入っていないので、動画の符号化と、ポスター画像との縦横比を検査しません'], results[:optional]
+      end
+      
       # 中断ビルド等で壊れた Vivliostyle Chrome（残骸 zip・Framework 欠落）を
       # --fix で掃除し、健全な版は保持することを検証する。
       def test_doctor_repairs_broken_vivliostyle_chrome_on_fix

@@ -22,6 +22,7 @@ require_relative 'epub/opf'
 require_relative 'epub/kpf'
 require_relative 'epub/fixed_flow'
 require_relative 'epub/fixed_image_flow'
+require_relative 'epub/size_report'
 
 module VivlioStarter
   module CLI
@@ -174,6 +175,9 @@ module VivlioStarter
 
           # --- Phase: EPUB identifier 安定化 ---
           Epub::Opf.stabilize_epub_identifier!(target_name) if File.exist?(target_name)
+
+          # --- Phase: 動画の大きさ（クリーン EPUB のみ。動画が無ければ何も出さない・video-spec.md §6.2） ---
+          Epub::SizeReport.report(target_name) if !to_kpf && File.exist?(target_name)
 
           # --- Phase: Kindle は KPF へ変換（§1-7） ---
           # 中間物（entries/config/資産コピー）は消費者 dir 内にあり final clean が

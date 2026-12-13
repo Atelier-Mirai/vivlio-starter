@@ -11,6 +11,7 @@
 #     置き換え（transform）が同じものを使う。原稿の字面だけを見て、ファイルの有無は見ない
 #   - キャプションと番号（「動画 3-1」）は付けない。全章の前処理の後に CrossReferenceProcessor が、
 #     showcase の図と同じく `<figure class="vs-video"` の行へ差し込む
+#   - ポスター画像の切り出しと、.mp4 でない動画・H.264 でない動画の変換は VideoAssets が ffmpeg で行う（S10-4）
 #   - 動画の行は、画像のパスを直す段（ImagePathNormalizer）より前に HTML にする。後だと `.mp4` を
 #     画像として images/<章>/ から探し、「画像が見つかりません」と代わりの画像にされる
 #
@@ -24,6 +25,7 @@ require 'cgi'
 require_relative '../common'
 require_relative '../masking'
 require_relative 'markdown_utils'
+require_relative 'video_assets'
 
 module VivlioStarter
   module CLI
@@ -47,10 +49,15 @@ module VivlioStarter
         VERTICAL_ALIGNS = %w[top center bottom].freeze
         HORIZONTAL_ALIGNS = %w[left center right].freeze
         FIXED_ONLY_KEYS = %w[x y height].freeze
+        # 絵本のページの行（@page video=… poster=…）。属性は ATTRIBUTE で読む
+        PAGE_VIDEO_LINE = /^[ \t]*@page\b([^\n]*\bvideo=[^\n]*)$/
         # url= の値がドメイン名で始まるか（`example.com/clip`）。そうなら https:// を補う
         BARE_DOMAIN = %r{\A(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}(?=[/?#:]|\z)}i
         # 画像の幅（CrossReferenceProcessor::IMAGE_WIDTH と同じ書き方。単位のない数は px）
         WIDTH_VALUE = /\A\d+(?:\.\d+)?(?:%|mm|cm|Q|in|pt|px|em|rem)?\z/
+
+        # ポスター画像と動画の縦横比の差が、これを超えたら知らせる（video-spec.md §6.1）
+        POSTER_ASPECT_TOLERANCE = 0.02
 
         # 代わりの表示のリンクの文面（video-spec.md §3。2026-12-12 ユーザー了承）
         FALLBACK_LINK_TEXT = '動画を見る'
@@ -110,8 +117,11 @@ module VivlioStarter
         # @param text [String] 原稿の全文
         # @param url_used [Boolean] url= が紙面に出る出力先（閲覧用 PDF・入稿用 PDF・Kindle）を作るか。
         #   クリーン EPUB だけなら動画が再生できるので、url= が無くても知らせない
+        # @param chapter [String, nil] 章のファイル名の拡張子を除いた部分。渡すと、ポスター画像と動画の
+        #   縦横比も見る（ファイルを読むので、ffprobe があるときだけ）
+        # @param tools [VideoTools] ffmpeg・ffprobe（テストで差し替える）
         # @return [Array<Hash>] { line:, message:, detail: }
-        def warnings(text, url_used: true)
+        def warnings(text, url_used: true, chapter: nil, tools: VideoTools.current, image_size: Common.method(:image_size))
           scan(text).select(&:standalone).flat_map do |video|
             name = File.basename(video.src)
             found = []
@@ -128,27 +138,91 @@ module VivlioStarter
               found << { line: video.line, message: "動画 #{name} の #{keys} は、絵本のページでだけ使えます（無視します）",
                          detail: '→ 配置は align=left・center・right で書いてください' }
             end
+            aspect = chapter && poster_aspect_warning(video, chapter, tools:, image_size:)
+            found << { line: video.line, **aspect } if aspect
             found
           end
         end
 
-        # 行にそれだけが書かれた .mp4 の動画を figure.vs-video にする。ほかの形（行の途中・ほかの入れ物・URL）は
-        # Guards::VideoCheck が組む前に止めるので、ここでは触らない
+        # ポスター画像と動画の縦横比が 2% を超えて違えば 🟡（video-spec.md §6.1）。違うと、再生を始めたときに
+        # 枠の大きさが変わる。ffprobe が無いとき・ファイルが無いとき（🔴 は Guards::VideoCheck）は見ない。
+        # 絵本の動画（FixedPages::PageSet）も同じものを使う
+        # @return [Hash, nil] { message:, detail: }
+        def poster_aspect_warning(video, chapter, tools:, image_size:)
+          return nil unless video.poster && !video.remote? && tools.available?
+
+          video_path = video.video_path(chapter)
+          poster_path = video.poster_path(chapter)
+          return nil unless File.file?(video_path) && File.file?(poster_path)
+
+          probe = tools.probe(video_path)
+          poster = image_size.call(poster_path)
+          return nil unless probe && poster
+
+          ratio = (poster[0].to_f / poster[1]) / (probe.width.to_f / probe.height)
+          return nil if (ratio - 1).abs <= POSTER_ASPECT_TOLERANCE
+
+          { message: "動画 #{File.basename(video.src)} とポスター画像 #{File.basename(video.poster)} の縦横比が違います" \
+                     "（動画 #{probe.width}×#{probe.height}px・ポスター画像 #{poster[0]}×#{poster[1]}px）",
+            detail: "→ ポスター画像を動画と同じ縦横比（#{ratio_label(probe.width, probe.height)}）にしてください。" \
+                    '違うと、再生を始めたときに枠の大きさが変わります' }
+        end
+
+        # 16:9 のような比。約分しても大きい数になる大きさ（1366×768 は 683:384）は、画素数のまま示す
+        def ratio_label(width, height)
+          divisor = width.gcd(height)
+          w = width / divisor
+          h = height / divisor
+          [w, h].max <= 32 ? "#{w}:#{h}" : "#{width}×#{height}"
+        end
+
+        # 行にそれだけが書かれた動画を figure.vs-video にする。ほかの形（行の途中・URL）と、ffmpeg が無いのに
+        # 要る動画（.mp4 でない・ポスター画像を書いていない）は Guards::VideoCheck が組む前に止めるので、
+        # ここでは触らない
         # @param content [String] 前処理の途中の Markdown
         # @param chapter [String] 章のファイル名の拡張子を除いた部分（12-tutorial）
         # @param image_size [#call] 画像の画素の大きさを返す（テストで差し替える）
-        def transform(content, chapter:, image_size: Common.method(:image_size))
+        # @param tools [VideoTools] ffmpeg・ffprobe（テストで差し替える）
+        def transform(content, chapter:, image_size: Common.method(:image_size), tools: VideoTools.current)
           protected_text, spans = MarkdownUtils.extract_code_spans(content)
           replaced = protected_text.lines.map do |line|
             match = line.chomp.strip.match(/\A#{VIDEO_NOTATION}\z/o)
             next line unless match
 
             video = build_video(match, line: 0, standalone: true)
-            next line unless video.mp4? && !video.remote? && video.poster
+            next line unless buildable?(video, tools)
 
-            figure_html(video, chapter:, image_size:)
+            figure_html(video, chapter:, image_size:, tools:)
           end
           MarkdownUtils.restore_code_spans(replaced.join, spans)
+        end
+
+        # 原稿が ffmpeg をどれだけ要るか（video-spec.md §5.2。vs doctor が本を組まずに見る）。
+        #   :required … ポスター画像を書いていない動画か、.mp4 でない動画がある（無ければ組めない）
+        #   :optional … 動画はあるが、どれも poster= のある .mp4（無ければ符号化と縦横比を検査しない）
+        #   :none     … 動画が無い（ffmpeg について何も言わない）
+        # 絵本のページいっぱいの動画（@page video=…）も数える
+        # @param texts [Array<String>] 原稿の全文の並び
+        # @return [Symbol]
+        def ffmpeg_demand(texts)
+          videos = texts.flat_map do |text|
+            pages = text.scan(PAGE_VIDEO_LINE).flatten.filter_map do |attrs|
+              values = read_attributes(attrs)[:values]
+              values['video'] && [values['video'], values['poster']]
+            end
+            scan(text).reject(&:remote?).map { [it.src, it.poster] } + pages
+          end
+          return :none if videos.empty?
+
+          needs = videos.any? { |src, poster| !poster || !File.extname(src).casecmp?(".#{VIDEO_EXTENSION}") }
+          needs ? :required : :optional
+        end
+
+        # 組める動画か。.mp4 でない入れ物と、ポスター画像の切り出しには ffmpeg が要る
+        def buildable?(video, tools)
+          return false if video.remote?
+
+          (video.mp4? && video.poster) || tools.available?
         end
 
         # --- 内部 -----------------------------------------------------------
@@ -180,10 +254,10 @@ module VivlioStarter
           { values:, classes: }
         end
 
-        def figure_html(video, chapter:, image_size:)
+        def figure_html(video, chapter:, image_size:, tools:)
           <<~HTML
             <figure#{figure_class(video)}#{figure_style(video)}>
-            #{video_html(video, chapter:, image_size:)}
+            #{video_html(video, chapter:, image_size:, tools:)}
             </figure>
           HTML
         end
@@ -192,13 +266,15 @@ module VivlioStarter
         # （FixedPages::Renderer。ページいっぱいの動画は video_class: 'vs-page-video'）が同じものを書く
         # @param video_class [String, nil] <video> のクラス
         # @param fallback_class [String, nil] 代わりの表示の <img> のクラス（ページいっぱいの動画は vs-page-image）
+        # @param tools [VideoTools] ffmpeg・ffprobe（変換とポスター画像の切り出し。VideoAssets）
         # @return [String]
-        def video_html(video, chapter:, image_size:, video_class: nil, fallback_class: nil)
-          prefix = Common.asset_prefix
-          poster = "#{prefix}#{video.poster_path(chapter)}"
+        # @raise [VideoAssets::Error] ffmpeg が要るのに無い・ffmpeg が失敗した
+        def video_html(video, chapter:, image_size:, video_class: nil, fallback_class: nil, tools: VideoTools.current)
+          assets = VideoAssets.resolve(video, chapter, tools:)
+          poster = assets.poster
           alt = CGI.escapeHTML(video.alt)
-          size = image_size.call(video.poster_path(chapter))
-          video_attrs = [(%(class="#{video_class}") if video_class), %(src="#{prefix}#{video.video_path(chapter)}"),
+          size = image_size.call(assets.poster_file)
+          video_attrs = [(%(class="#{video_class}") if video_class), %(src="#{assets.src}"),
                          %(poster="#{poster}"), (%(width="#{size[0]}" height="#{size[1]}") if size), 'controls',
                          (%(data-vs-url="#{CGI.escapeHTML(video.url)}") if video.url),
                          (%(aria-label="#{alt}") unless alt.strip.empty?)].compact

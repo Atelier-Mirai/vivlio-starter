@@ -8,13 +8,15 @@
 #   picture-book-spec.md §2.2・§4.3）
 #   - 原稿のファイルをまたいで番号を振る。見開きの先のページは、左綴じなら左・右綴じなら右
 #   - 🔴 見開きの奇数始まり・絵のファイルが無い / 🟡 alt が無い・縦横比が合わない（fit=contain は見ない）
-# 画像の寸法は差し替え（magick を走らせない）。
+#   - 動画の 🟡（url=・alt=・ページとの縦横比。ポスター画像が無ければ ffprobe で測る・ポスター画像と動画の縦横比）
+# 画像の寸法と ffmpeg は差し替え（magick と ffprobe を走らせない）。
 # ================================================================
 
 require 'test_helper'
 require 'tmpdir'
 require 'fileutils'
 require 'vivlio_starter/cli/loader'
+require_relative '../../../support/fake_video_tools'
 
 module VivlioStarter
   module CLI
@@ -79,15 +81,31 @@ module VivlioStarter
             assert_empty quiet.findings, 'クリーン EPUB だけなら url= が無くても知らせない'
           end
 
+def test_should_measure_a_page_video_without_a_poster_and_compare_a_poster_with_its_video
+  tools = FakeVideoTools.new(probes: { 'videos/10-mori/tall.mp4' => FakeVideoTools.probe('h264', 1820, 2570),
+                                       'videos/10-mori/wide.mp4' => FakeVideoTools.probe('h264', 1920, 1080),
+                                       'videos/10-mori/hop.mp4' => FakeVideoTools.probe('h264', 1440, 1080) })
+  set = page_set(['10-mori', "@page video=tall.mp4 url=x.com/t alt=\"t\"\n\n" \
+                             "@page video=wide.mp4 url=x.com/w alt=\"w\"\n\n" \
+                             "@page video=hop.mp4 poster=hop.jpg url=x.com/h alt=\"h\" fit=contain\n"],
+                 video_tools: tools)
+
+  assert_equal [['contents/10-mori.md:3', '動画 wide.mp4 の縦横比がページと合いません（動画 1920×1080px・182×257mm）'],
+                ['contents/10-mori.md:5', '動画 hop.mp4 とポスター画像 hop.jpg の縦横比が違います（動画 1440×1080px・' \
+                                         'ポスター画像 1920×1080px）']],
+               set.warnings.map { [it.location, it.message] }, 'ポスター画像が無ければ、ffprobe で測った動画で見る'
+end
+
           private
 
-          def page_set(*sources, writing_mode: :horizontal, url_used: true)
+          def page_set(*sources, writing_mode: :horizontal, url_used: true, video_tools: FakeVideoTools.new(available: false))
             Dir.mktmpdir('vs-page-set') do |dir|
               Dir.chdir(dir) do
-                FileUtils.mkdir_p(%w[images images/10-mori])
+                FileUtils.mkdir_p(%w[images images/10-mori videos/10-mori])
                 SIZES.each_key { File.write(it, '') }
+                %w[tall wide hop].each { File.write("videos/10-mori/#{it}.mp4", '') }
                 return PageSet.new(sources, traits: BookTraits.new(writing_mode:, layout: :fixed), page_mm: B5,
-                                            image_size: ->(path) { SIZES[path] }, url_used:)
+                                            image_size: ->(path) { SIZES[path] }, url_used:, video_tools:)
               end
             end
           end

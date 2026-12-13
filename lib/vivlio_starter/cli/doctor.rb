@@ -34,6 +34,7 @@
 #   - mathjax (mathjax-full): 数式の SVG 化（npm パッケージ）
 #   - waifu2x-ncnn-vulkan: AI 画像拡大（オプション）
 #   - kindlepreviewer (Kindle Previewer 4): Kindle(KPF) 変換（任意・targets: kindle 用）
+#   - ffmpeg / ffprobe: 動画のポスター画像の切り出し・.mp4 への変換・検査（原稿に動画がある本だけ。video-spec.md §5.2）
 #   - Google Fonts 用 SSL 証明書 (macOS): Web フォント取得
 #
 # 自動インストール:
@@ -69,6 +70,7 @@ require_relative 'doctor/config_salvager'
 require_relative 'doctor/tool_upgrader'
 require_relative 'build/targets'
 require_relative 'lint/code_language_guesser'
+require_relative 'pre_process/video_transformer'
 
 module VivlioStarter
   module CLI
@@ -117,6 +119,8 @@ module VivlioStarter
       KINDLE_PREVIEWER_APP = 'kindle-previewer-app'
       KINDLE_PREVIEWER_CASK = 'kindle-previewer'
       ROSETTA = 'rosetta'
+      # 動画の道具（ffmpeg と ffprobe。Homebrew の formula は ToolUpgrader::TOOLS の ffmpeg）
+      FFMPEG = 'ffmpeg'
 
       # 壊れて見える Chrome のキャッシュでも、これより新しいものは取得・展開の途中とみなして削除しない（秒）。
       # Chrome の取得と展開は数分で終わるので、10 分あれば別の本のビルドの途中のものを消さない
@@ -145,7 +149,8 @@ module VivlioStarter
       # 機能チェック（--version 実起動）でのバージョン確認フラグ。既定は --version。
       # poppler 系（pdfinfo / pdftoppm / pdftotext）は --version を解さず -v が正しい
       # （実測 exit 差。--version では exit 1 になり「見つかりません」と誤報する）。
-      VERSION_ARGS = { 'pdfinfo' => '-v', 'pdftoppm' => '-v', 'pdftotext' => '-v' }.freeze
+      VERSION_ARGS = { 'pdfinfo' => '-v', 'pdftoppm' => '-v', 'pdftotext' => '-v', 'ffmpeg' => '-version',
+                       'ffprobe' => '-version' }.freeze
 
       # Enhanced Mode プラグインの gem 名（Pdf::PLUGIN_GEM_NAME と同値。
       # provider.rb は pdf/reader 等の重い require を伴うため doctor からは参照しない）
@@ -331,6 +336,24 @@ module VivlioStarter
           end
         end
 
+        # ffmpeg（動画）は、原稿に動画がある本でだけ見る（video-spec.md §5.2）。動画の無い本では何も出さず、
+        # --fix も入れない（Homebrew の ffmpeg は依存が多い）。ポスター画像を書いていない動画か .mp4 でない動画が
+        # あれば、無いと組めないので不足に数える。どれも poster= のある .mp4 なら、検査を飛ばすことを 🟡 で示す
+        video_demand = ffmpeg_demand
+        unless video_demand == :none
+          if ffmpeg_ok?
+            report_ok('✅ ffmpeg: OK', options)
+          elsif video_demand == :required
+            Common.log_error('ffmpeg: 見つかりません（ポスター画像を書いていない動画か、.mp4 でない動画があります）')
+            missing << FFMPEG
+          elsif options[:fix] && is_macos
+            missing << FFMPEG
+          else
+            Common.log_warn('ffmpeg が入っていないので、動画の符号化と、ポスター画像との縦横比を検査しません',
+                            detail: '→ vs doctor --fix で入れてください')
+          end
+        end
+        
         os_family = detect_os_family(os)
         waifu2x_install_root = nil
         if options[:fix] && missing.include?('waifu2x')
@@ -545,6 +568,7 @@ module VivlioStarter
                end
           still_missing << label unless ok
         end
+        still_missing << FFMPEG if missing.include?(FFMPEG) && !ffmpeg_ok?
         still_missing << 'ssl-certificates' if is_macos && ssl_certificate_status == :invalid
         # プラグイン未導入の利用者には OCR ツールの不足を ❗ として残さない（spec §5.1）
         still_missing.reject! { OCR_OPTIONAL_TOOLS.include?(it) } unless plugin_installed
@@ -1126,6 +1150,19 @@ module VivlioStarter
         Dir.exist?(bin) ? bin : nil
       end
 
+      # 原稿が ffmpeg をどれだけ要るか（PreProcessCommands::VideoTransformer.ffmpeg_demand）。本の外では :none
+      def ffmpeg_demand
+        return :none unless book_project_dir?
+
+        texts = Dir.glob(File.join(Common::CONTENTS_DIR, '*.md')).map { File.read(it, encoding: 'utf-8') }
+        PreProcessCommands::VideoTransformer.ffmpeg_demand(texts)
+      rescue StandardError
+        :none
+      end
+
+      # ffmpeg と ffprobe（同じ formula に入る）の両方が起動できるか
+      def ffmpeg_ok? = cli_tool_ok?('ffmpeg') && cli_tool_ok?('ffprobe')
+
       # 不足しているツールの表示名マッピングを返します。
       # ※ img2pdfは依存排除されたため削除されています。
       def describe_missing(keys)
@@ -1155,7 +1192,8 @@ module VivlioStarter
           'guesslang' => 'Guesslang (vs lint のコードブロックの言語推定・@vscode/vscode-languagedetection)',
           'kindlepreviewer' => 'Kindle Previewer (kindlepreviewer・targets: kindle 用)',
           KINDLE_PREVIEWER_APP => 'Kindle Previewer（targets: kindle）',
-          ROSETTA => 'Rosetta 2（Kindle Previewer の変換用）'
+          ROSETTA => 'Rosetta 2（Kindle Previewer の変換用）',
+          FFMPEG => 'ffmpeg（動画のポスター画像と .mp4 への変換）'
         }
         keys.uniq.map { |key| label_map[key] || key }
       end

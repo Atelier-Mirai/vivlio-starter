@@ -50,7 +50,10 @@ module VivlioStarter
         # ツール定義。checks は doctor.rb の診断ラベル（missing 判定との突き合わせ用）。
         # brew formula / npm パッケージ名の正典はこの表であり、--fix のインストール処理も
         # brew_install_packages 経由でここを参照する（doctor.rb 側と二重管理しない・spec §4-1）。
-        Tool = Data.define(:label, :kind, :package, :checks) do
+        # optional は、入っているときだけ更新するツール（入っていなければ計画に載せず、再診断で入れない）
+        Tool = Data.define(:label, :kind, :package, :checks, :optional) do
+          def initialize(optional: false, **) = super
+
           # brew の導入記録との突き合わせ。node はバージョン付き別名（node@22 等）で
           # 導入されていることがあるため前方一致相当で拾う
           def matches_formula?(name)
@@ -103,6 +106,8 @@ module VivlioStarter
           Tool.new(label: 'mecab', kind: :brew, package: 'mecab', checks: %w[mecab]),
           Tool.new(label: 'mecab-ipadic', kind: :brew, package: 'mecab-ipadic', checks: %w[mecab]),
           Tool.new(label: 'inkscape', kind: :cask, package: 'inkscape', checks: %w[inkscape]),
+          # 動画のある本だけが使う（video-spec.md §5.2）。入れるのは vs doctor --fix で、原稿に動画があるときだけ
+          Tool.new(label: 'ffmpeg', kind: :brew, package: 'ffmpeg', checks: %w[ffmpeg], optional: true),
           # Enhanced Mode プラグイン（gem 名は provider.rb / doctor.rb と同値。導入済みの場合のみ更新対象）
           Tool.new(label: 'vivlio-starter-pdf', kind: :gem, package: 'vivlio-starter-pdf', checks: []),
           # 本体の依存なので常に入っている。本体の下限を上げなくても修正が届くよう、更新対象にする
@@ -328,7 +333,7 @@ module VivlioStarter
           elsif installed_name
             PlanEntry.new(label: tool.label, kind: tool.kind, package: installed_name,
                           current: versions[installed_name], latest: nil, action: :current, note: nil)
-          else
+          elsif !tool.optional
             PlanEntry.new(label: tool.label, kind: tool.kind, package: tool.package,
                           current: nil, latest: nil, action: :missing, note: nil)
           end

@@ -27,6 +27,7 @@ require_relative 'stylesheets'
 require_relative 'opf'
 require_relative 'fixed_package'
 require_relative 'fixed_fonts'
+require_relative 'size_report'
 require_relative '../fixed_pages/page_set'
 require_relative '../page_spreads'
 require_relative '../vivliostyle_config_writer'
@@ -40,10 +41,10 @@ module VivlioStarter
         PAGE_IMAGE_MAX_EDGE = Epub::Workspace::EPUB_IMAGE_MAX_EDGE
         SPREAD_IMAGE_MAX_EDGE = PAGE_IMAGE_MAX_EDGE * 2
         WEBP_QUALITY = 85
+        # EPUB が大きすぎるときの、絵の直し方（動画が無いとき。Epub::SizeReport）
+        IMAGE_SIZE_HINT = '→ images/ の絵の画素数を減らすか、PNG の絵を JPEG にしてください（EPUB の絵は長辺 2048px に縮めて入れます）'
         # WebP にした絵の置き場（パッケージの中）
         PAGE_IMAGES_DIR = 'images/pages'
-        # クリーン EPUB の大きさの上限（Kobo の上限。§4.2・v2-architecture-spec.md §4.5）
-        SIZE_LIMIT_BYTES = 100 * 1024 * 1024
 
         module_function
 
@@ -96,6 +97,10 @@ module VivlioStarter
         # 階層で素材を指す。生成キャッシュの中のもの（theme-images/）だけがパッケージの直下に来る
         def source_path(package_path)
           return File.join(Common.cache_dir, package_path) if package_path.start_with?('theme-images/')
+
+          # 組むときに作った動画とポスター画像（ffmpeg の変換と切り出し）は html/ の下にある（PreProcessCommands::VideoAssets）
+          generated = File.join(Common::BUILD_HTML_DIR, package_path)
+          return generated if !File.exist?(package_path) && File.exist?(generated)
 
           package_path
         end
@@ -263,15 +268,11 @@ module VivlioStarter
           end
         end
 
-        # 大きさを示し、Kobo の上限を超えたら 🟡（§4.2）
+        # 大きさを示し、Kobo の上限を超えたら 🟡（§4.2・video-spec.md §6.2。動画があれば大きい順に示す）
         def report_size(output, page_count)
-          size = File.size(output)
-          megabytes = format('%.1f', size / 1024.0 / 1024.0)
+          megabytes = format('%.1f', File.size(output) / 1024.0 / 1024.0)
           Common.log_success("[generate epub] 固定レイアウトの EPUB を作りました: #{output}（#{page_count} ページ・#{megabytes} MB）")
-          return if size < SIZE_LIMIT_BYTES
-
-          Common.log_warn("EPUB の大きさが #{megabytes} MB です（Kobo は 100 MB までの本を受け付けます）",
-                          detail: '→ images/ の絵の画素数を減らすか、PNG の絵を JPEG にしてください（EPUB の絵は長辺 2048px に縮めて入れます）')
+          Epub::SizeReport.report(output, image_hint: IMAGE_SIZE_HINT)
         end
       end
     end
