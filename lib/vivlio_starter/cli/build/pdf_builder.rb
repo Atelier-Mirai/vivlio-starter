@@ -11,6 +11,7 @@ require_relative 'derived_svg'
 require_relative 'gaiji'
 require_relative 'video_replacement'
 require_relative '../pre_process/qr_transformer'
+require_relative '../pre_process/book_settings_css'
 require_relative 'outline_extractor'
 require_relative 'pdf_page_map_extractor'
 require_relative 'vivliostyle_config_writer'
@@ -213,15 +214,25 @@ module VivlioStarter
         # pdf/ へ写る（@qr:URL と同じ置き場）
         def replace_videos_for_pdf!
           qr = PreProcessCommands::QrTransformer.method(:write_svg)
+          text_width_mm = video_text_width_mm
           Dir.glob(File.join(Common::BUILD_PDF_DIR, '*.html')).each do |path|
             html = File.read(path, encoding: 'utf-8')
             next unless html.include?('vs-video')
 
             doc = PostProcessCommands::HtmlParser.parse_html_document(html)
-            next if VideoReplacement.for_pdf!(doc, qr:).zero?
+            next if VideoReplacement.for_pdf!(doc, qr:, text_width_mm:).zero?
 
             PostProcessCommands::HtmlParser.save_html_document(path, doc)
           end
+        end
+
+        # 版面の幅（mm）。動画のポスター画像の紙面での大きさを見積もり、QR を重ねるか下に出すかを決める
+        # （VideoReplacement.for_pdf!）。読めなければ nil で、どの動画にも重ねる
+        def video_text_width_mm
+          settings = PreProcessCommands::BookSettingsCss
+          settings.text_area_width_mm(settings.build_page_cfg(Common::CONFIG))
+        rescue StandardError
+          nil
         end
 
         # 1 つの pre.line-numbers の中身を行ブロックへ組み直す。失敗時は変更せず false。

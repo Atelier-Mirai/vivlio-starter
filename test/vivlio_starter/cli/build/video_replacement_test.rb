@@ -6,7 +6,8 @@
 # テスト対象:
 #   Build::VideoReplacement（video-spec.md §4.1）
 #   - PDF（閲覧用・入稿用）: <video> をポスター画像へ。url= があれば a.vs-video-link で包み、
-#     QR コード（img.vs-video-qr）をリンクの中に置く（CSS が右下に重ねる）
+#     QR コード（img.vs-video-qr）をリンクの中に置く（CSS が右下に重ねる）。小さいポスター画像では
+#     リンクの後に置く（CSS がポスター画像の下に出す）
 #   - Kindle: ポスター画像と、字のリンク「▶ 動画を見る」。画像はリンクにしない
 #   - キャプションと図の属性はそのまま
 # ================================================================
@@ -52,6 +53,34 @@ module VivlioStarter
         assert_equal %w[vs-video-poster vs-video-qr], figure.css('a.vs-video-link > img').map { it['class'] }
         qr = figure.at_css('a.vs-video-link > img.vs-video-qr')
         assert_equal ['images/qr/abc.svg', 'https://example.com/v?a=1&b=2'], [qr['src'], qr['alt']]
+      end
+
+      # 白い四角（23mm 角）がポスター画像の面積の 4 分の 1 を超えるときは、QR をリンクの後（ポスター画像の下）に
+      # 置く。版面 162mm の本で、1280×720 のポスター画像を幅 80%・50% なら重ね、30% なら下に出す
+      def test_should_move_qr_code_below_a_small_poster
+        placements = ['80%', '50%', '30%', '50mm', '640px', nil].map do |width|
+          html = width ? FIGURE.sub('style="width: 80%"', %(style="width: #{width}")) : FIGURE.sub(' style="width: 80%"', '')
+          doc = parse(html)
+          Build::VideoReplacement.for_pdf!(doc, qr: ->(_) { 'images/qr/abc.svg' }, text_width_mm: 162.0)
+          doc.at_css('a.vs-video-link > img.vs-video-qr') ? :over : :below
+        end
+
+        assert_equal %i[over over below below over over], placements,
+                     '50mm 幅は 28mm 高で白い四角が 4 割を覆う。640px は約 169mm で、版面の幅まで縮む'
+        doc = parse(FIGURE.sub('style="width: 80%"', 'style="width: 30%"'))
+        Build::VideoReplacement.for_pdf!(doc, qr: ->(_) { 'images/qr/abc.svg' }, text_width_mm: 162.0)
+        assert_equal %w[a img figcaption], doc.at_css('figure').element_children.map(&:name)
+      end
+
+      def test_should_overlay_qr_code_when_the_poster_size_is_unknown
+        sizes = [FIGURE.sub(/ width="1280" height="720"/, ''), FIGURE.sub('style="width: 80%"', 'style="width: 10em"')]
+        placements = sizes.map do |html|
+          doc = parse(html)
+          Build::VideoReplacement.for_pdf!(doc, qr: ->(_) { 'images/qr/abc.svg' }, text_width_mm: 162.0)
+          doc.at_css('a.vs-video-link > img.vs-video-qr') ? :over : :below
+        end
+
+        assert_equal %i[over over], placements, '画素の大きさが無い・mm に直せない幅（em）は重ねる'
       end
 
       def test_should_add_no_qr_code_without_url_or_when_it_cannot_be_made

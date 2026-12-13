@@ -179,12 +179,15 @@ figure.vs-video[style*="width"] a.vs-video-link {
   width: 100%;
 }
 
-/* PDF（閲覧用・入稿用）の QR コード。url= の動画へ案内する（video-spec.md §4.1・§12）。ポスター画像の
-   右下に、白い地をつけて重ねる。画面で読む閲覧用 PDF はポスター画像を押せばリンクで飛べ、紙に刷る
-   入稿用 PDF は QR で動画へ行ける。二つの PDF は同じ紙面になる。
+/* PDF（閲覧用・入稿用）の QR コード。url= の動画へ案内する（video-spec.md §4.1・§12）。画面で読む
+   閲覧用 PDF はポスター画像を押せばリンクで飛べ、紙に刷る入稿用 PDF は QR で動画へ行ける。
+   二つの PDF は同じ紙面になる。url= の無い動画は a で包まれず、QR も付かない。
+   - ふつうは、ポスター画像の右下に白い地をつけて重ねる（QR がリンクの中にある）。
+   - ポスター画像が小さく、QR が絵の大半を覆うときは、ポスター画像の下に置く（QR がリンクの後に
+     ある）。どちらにするかは vs が紙面での大きさから決める（Build::VideoReplacement.for_pdf!）。
    QR の画像は周りに余白を持たないので、白い地（padding）で読み取りに要る余白（4 マスほど）をとる。
-   url= の無い動画は a で包まれず、QR も付かない。
-   寸法と位置は物理方向で書く（縦書きの本でも、QR はポスター画像の右下に置く） */
+   18mm 角に余白 2.5mm で、白い四角は 23mm 角（VideoReplacement::QR_BADGE_MM と合わせる）。
+   重ねる位置は物理方向で書く（縦書きの本でも、QR はポスター画像の右下に置く） */
 figure.vs-video a.vs-video-link {
   position: relative;
   display: block;
@@ -193,14 +196,22 @@ figure.vs-video a.vs-video-link {
 }
 
 figure.vs-video img.vs-video-qr {
-  position: absolute;
-  right: 2mm;
-  bottom: 2mm;
   width: 18mm;
   height: auto;
   padding: 2.5mm;
   background: white;
   border: none;
+}
+
+figure.vs-video a.vs-video-link > img.vs-video-qr {
+  position: absolute;
+  right: 2mm;
+  bottom: 2mm;
+}
+
+figure.vs-video > img.vs-video-qr {
+  display: block;
+  margin-inline: auto;
 }
 
 /* Kindle の字のリンク「▶ 動画を見る」。キャプションと同じく中央に置く */
