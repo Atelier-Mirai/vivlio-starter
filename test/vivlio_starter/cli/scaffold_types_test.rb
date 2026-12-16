@@ -57,6 +57,7 @@ module VivlioStarter
 
         assert files.key?('contents/11-chumon.md')
         refute files.key?('contents/11-workflow.md'), '技術書の原稿の見本は外す'
+        refute(files.each_key.any? { it.start_with?('videos/') }, '技術書の動画の見本は外す')
         refute(files.each_key.any? { it.start_with?('themes/standard/') }, 'ほかの種類のテーマは外す')
         assert files.key?('themes/novel/theme.yml')
         assert_equal File.join(File.dirname(SOURCE), ScaffoldTypes::TYPES_DIR, 'novel', 'config', 'book.yml'),
@@ -73,6 +74,26 @@ module VivlioStarter
         assert files.key?('covers/templates/frontcover_sq210.png')
         assert files.key?('templates/page.md')
         assert_equal ['picture-book'], files.each_key.filter_map { it.split('/')[1] if it.start_with?('themes/') }.uniq
+      end
+
+      # 本書の動画の見本（videos/23-figures/）は技術書の見本なので、差分を持つ種類には写さない
+      def test_should_not_copy_the_techbook_video_sample_to_the_other_types
+        Dir.mktmpdir do |dir|
+          scaffold = File.join(dir, 'project_scaffold')
+          overlay = File.join(dir, ScaffoldTypes::TYPES_DIR, 'picture_book')
+          { File.join(scaffold, 'videos/23-figures/book-pages.mp4') => 'mp4',
+            File.join(scaffold, 'config/page_presets.yml') => "{}\n",
+            File.join(overlay, 'contents/10-hiru.md') => "@page image=hiru.jpg\n" }.each do |path, body|
+            FileUtils.mkdir_p(File.dirname(path))
+            File.write(path, body)
+          end
+
+          assert ScaffoldTypes.files(:techbook, scaffold_source: scaffold).key?('videos/23-figures/book-pages.mp4')
+          files = ScaffoldTypes.files(:picture_book, scaffold_source: scaffold)
+
+          refute files.key?('videos/23-figures/book-pages.mp4')
+          assert files.key?('contents/10-hiru.md')
+        end
       end
 
       # 小説の本の vs upgrade は、技術書の雛形の book.yml のキー（index_glossary など）を足さない

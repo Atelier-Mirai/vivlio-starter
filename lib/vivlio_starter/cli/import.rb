@@ -53,7 +53,7 @@ module VivlioStarter
       ].freeze
 
       # 取り込みで作り直す、移行先のディレクトリ
-      CLEANUP_DIRS = %w[contents images codes].freeze
+      CLEANUP_DIRS = %w[contents images videos codes].freeze
 
       # 判型が読めないときの版面幅（mm）。B5 標準相当
       DEFAULT_TEXT_WIDTH_MM = 137.0

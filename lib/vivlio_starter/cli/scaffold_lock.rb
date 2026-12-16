@@ -36,7 +36,7 @@ module VivlioStarter
 
       # 著者データ領域（§1.3）: ハッシュ判定以前に一律で upgrade 対象外。
       # ディレクトリは最上位名で判定する。
-      AUTHOR_DATA_DIRS = %w[contents images covers codes data].freeze
+      AUTHOR_DATA_DIRS = %w[contents images videos covers codes data].freeze
 
       # 著者データ領域の中にある同梱素材。著者が編集する前提のファイルではないので雛形が管理し、
       # 新しく足した表紙のデザイン（covers/bundled/floral.svg など）も vs upgrade で既存の本へ届ける。

@@ -233,7 +233,7 @@
 | # | 論点 | 決める時点 | 判断の軸 |
 | :--- | :--- | :--- | :--- |
 | 1 | `@page video=…`（ページいっぱいの動画） | 済み（2026-12-12） | §2.3（作る。`@spread video=` は作らない） |
-| 2 | 動画の見本を雛形に足すか、別の見本の本にするか | S10-5 | 雛形は `vs new` で著者の手元に写るので、大きさ（`v2-migration-plan.md` §2.4 の 11） |
+| 2 | 動画の見本を雛形に足すか、別の見本の本にするか | 済み（2026-12-16） | 本書の 23 章に 1 本（約 500 KB）載せる（§15.1。gem の大きさは `v2-migration-plan.md` §2.4 の 11 の範囲） |
 | 3 | 図番号・置き場・記法の名前・絵本の QR の置き場 | 済み（2026-12-12） | §2.4 |
 | 4 | リフローの EPUB を Vivliostyle CLI が梱包するとき、`.mp4` を同梱するか | 済み（2026-12-12） | 既定では拾わない。`copyAsset.includeFileExtensions` に `mp4` を足し、OPF の `application/mp4` を `video/mp4` に直す（§10） |
 | 5 | HEVC の指摘を 🟡 にするか（§0 は 💡） | 済み（2026-12-12） | 🟡 にする（§6.1） |
@@ -436,3 +436,21 @@ S10-1 の 🔴・🟡 の文面をユーザーに見せた際に、次の 5 点�
 ### 14.4 残り
 
 - S10-5（見本・記法の章への記述・r7）。
+
+## 15. S10-5 の記録（2026-12-16）
+
+### 15.1 見本の置き場（§8 の 2）
+
+**本書の 23 章「画像と図版」に、実例として 1 本載せる（案 A。2026-12-16 ユーザー決定）。** 本書の原稿は標準の雛形になるので、`vs new` した著者は、自分の本の中で書き方と出力を見比べられる。
+
+- 動画は `videos/23-figures/book-pages.mp4`（本書の見開きを 6 回めくる 10 秒・1280×720・H.264・紙をめくる音の AAC・約 500 KB）、ポスター画像は `images/23-figures/book-pages.jpg`（最初のこま）。`scripts/make_sample_video.rb` が本書の閲覧用 PDF から作る。音を入れたのは、音声のある動画の再生を確かめるため（§10 の残り）。
+- `poster=` を書き、H.264 の `.mp4` にしてあるので、ffmpeg の無い著者の手元でも 🔴 にならずに組める。`url=` は GitHub の master の動画の場所（`https://github.com/Atelier-Mirai/vivlio-starter/blob/master/videos/23-figures/book-pages.mp4`）。2.0 を master に入れるまで、QR の先は開けない。
+- 雛形に `videos/` が入るので、次を直した: `copy_to_scaffold.rb` の `DIRS` に `videos`・`ScaffoldLock::AUTHOR_DATA_DIRS` に `videos`（`vs upgrade` は著者の動画に触れない）・`ScaffoldTypes::SAMPLE_DIRS` に `videos`（小説と絵本の雛形には写さない）・`ImportCommands::CLEANUP_DIRS` に `videos`（`vs import` は見本の動画も片付ける）。
+
+### 15.2 本書への記述
+
+- 23 章に節「動画」（`@video`）: 置き方・`poster=` と `url=`（出力先ごとの見え方の表）・ffmpeg による変換と切り出し・EPUB の大きさ（100 MB の 🟡 と、1 分あたりの大きさの実測）。章リードに動画を足した。
+- 90 章の早見表「画像・図」に 2 行、51 章「診断の対象」に ffmpeg の 1 段落。
+- 絵本の `@page video=` は、本書に絵本の章ができる S11b で書く。
+- 1 分あたりの大きさは、手元の 2 本で測った（画面の録画 1440×1574: 8.4 MB → 0.7 MB、動きのある映像 1280×720: 37.3 MB → 9.9 MB。§6.2 の命令で縮めた後）。
+- 本書の閲覧用 PDF は 280 → 285 ページ。EPUBCheck はクリーン EPUB・Kindle 用 EPUB ともエラー・警告 0。KPF の変換の記録はエラー 0・注意 30（r6 と同じ）。

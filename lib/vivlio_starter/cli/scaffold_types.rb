@@ -34,7 +34,7 @@ module VivlioStarter
       TYPES_DIR = 'project_scaffold_types'
 
       # 差分を持つ種類の本には写さない、共通の雛形の著者のデータの見本
-      SAMPLE_DIRS = %w[contents images codes data].freeze
+      SAMPLE_DIRS = %w[contents images videos codes data].freeze
 
       BOOK_RELATIVE = File.join('config', 'book.yml')
 

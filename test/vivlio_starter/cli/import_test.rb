@@ -248,6 +248,23 @@ module VivlioStarter
       # ================================================================
       # 番号の無い原稿の名前（改善案 #231）
       # ================================================================
+      # 雛形の見本（原稿・画像・動画・コード）を片付け、空の入れ物を用意する
+      def test_should_clear_the_scaffold_samples_including_videos
+        Dir.mktmpdir('import_test') do |dir|
+          Dir.chdir(dir) do
+            FileUtils.mkdir_p(%w[contents images/23-figures videos/23-figures codes])
+            File.write('contents/23-figures.md', "# 画像と図版\n")
+            File.write('images/23-figures/book-pages.jpg', 'jpg')
+            File.write('videos/23-figures/book-pages.mp4', 'mp4')
+
+            ImportCommands.cleanup_existing_directories!
+
+            %w[contents images videos codes].each { assert_empty Dir.children(it), "#{it}/ は空にする" }
+          end
+        end
+      end
+
+      # ================================================================
       # 原稿・catalog.yml・画像のフォルダを、番号を付けた同じ名前にそろえる
       def test_should_number_chapters_in_contents_catalog_and_images
         Dir.mktmpdir('import_test') do |dir|
