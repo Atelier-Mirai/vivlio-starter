@@ -173,9 +173,9 @@
 ### 5.2 ffmpeg と ffprobe
 
 - **必須にしない。** 要るのは「`poster=` の無い動画がある本」だけ（ffmpeg）と、符号化と縦横比の検査（ffprobe。無ければ検査を飛ばす）。ffprobe は ffmpeg に同梱される（Homebrew の `ffmpeg`）。
-- **`vs doctor` は、原稿に動画が 1 本でもある本でだけ ffmpeg を見る**（`notation-implementation-guide.md` §5.6 の 4 か所。Kindle Previewer を `targets` に `kindle` のある本でだけ入れるのと同じ扱い。2026-12-12 ユーザーと決めた）。
-  - 動画がある本: ffmpeg があれば ✅。無ければ `vs doctor --fix` が入れる（`poster=` を全部書いた本でも入れる。ffprobe で符号化と縦横比を検査できるため）。`poster=` の無い動画があって ffmpeg が無いときは、`vs build` と同じく 🔴 にして `vs doctor --fix` を案内する。`poster=` を全部書いた本で無いときは 🟡 で、検査を飛ばすことと `vs doctor --fix` を示す。
-  - 動画の無い本: ffmpeg について何も出さず、`--fix` も入れない（Homebrew の ffmpeg は依存が多く、入れるのに時間がかかる。動画を使わない著者の `--fix` を重くしない）。ffmpeg を入れたい著者は、原稿に動画を書いてから `vs doctor --fix` を走らせればよい。
+- **`vs doctor` は、ffmpeg が無いと組めない本でだけ ffmpeg を見る**（`notation-implementation-guide.md` §5.6 の 4 か所。Kindle Previewer を `targets` に `kindle` のある本でだけ入れるのと同じ扱い。2026-12-12 ユーザーと決め、2026-12-16 に「動画が 1 本でもある本」から絞った。§15.3）。
+  - ポスター画像を書いていない動画か `.mp4` でない動画がある本: ffmpeg があれば ✅。無ければ `vs build` と同じく 🔴 にして不足に数え、`vs doctor --fix` が入れる。
+  - 動画の無い本と、どれも `poster=` のある `.mp4` の本: ffmpeg について何も出さず、`--fix` も入れない（Homebrew の ffmpeg は依存が多く、入れるのに時間がかかる。動画を使わない著者の `--fix` を重くしない）。ffmpeg が無くても組め、H.264 かとポスター画像との縦横比の検査を飛ばすだけ。ffmpeg を入れたい著者は `brew install ffmpeg` で入れればよい。
   - `ToolUpgrader::TOOLS` に足し、`vs upgrade` は入っているときだけ更新する。
 - ffmpeg があれば、`.mp4` でない入れ物と H.264 でない符号化の動画を、H.264 の `.mp4` に変換する（§11。2026-12-13 に「書き出す道具は作らない」を改めた）。圧縮は作らない（§6.2 の文面で ffmpeg の命令の例を示す）。
 
@@ -412,7 +412,7 @@ S10-1 の 🔴・🟡 の文面をユーザーに見せた際に、次の 5 点�
 - **絵本のページいっぱいの動画の、ページとの縦横比**（S10-3 の 🟡）: ポスター画像を書いていない動画は、ffprobe で測った動画の画素数で見る（見出しの「ポスター画像 W×Hpx」は「動画 W×Hpx」になる）。
 - **EPUB の大きさ**（`Epub::SizeReport`）: §6.2 の文面。絵本の既存の 🟡（picture-book-spec.md §4.2）を同じ部品にまとめ、見出しを §6.2 の「EPUB が 100 MB を超えました（132.4 MB。Kobo の上限は 100 MB です）」にそろえた。動画があれば大きい順に 5 本と ffmpeg の縮め方、無ければ絵本は絵の直し方、リフローの本は何も出さない（動画の無い本の出力を変えない。§4.2）。変換した動画は、著者が置いた元のファイルの名前で示す。動画ごとの大きさは `--log` で出す。中身の一覧は `zipinfo` で読む。
 - **梱包**: リフローのクリーン EPUB は `html/videos/` も `videos/` へ写す（`Epub::Workspace.localize_assets!`）。固定レイアウトの EPUB は、本のルートに無い素材を `html/` の下から探す（`FixedFlow.source_path`）。切り出したポスター画像は、PDF の写しと EPUB の同梱が `html/images/` から拾う。
-- **`vs doctor`**: 原稿（`contents/*.md`）を `VideoTransformer.ffmpeg_demand` で読み、`:none`（動画が無い）なら何も出さない。`:required`（ポスター画像を書いていない動画か `.mp4` でない動画がある）で無ければ「🔴 ffmpeg: 見つかりません（…）」として不足に数える。`:optional`（どれも `poster=` のある `.mp4`）で無ければ「🟡 ffmpeg が入っていないので、動画の符号化と、ポスター画像との縦横比を検査しません → vs doctor --fix で入れてください」。`--fix` は Homebrew の `ffmpeg` を入れる（formula は `ToolUpgrader::TOOLS`）。絵本の `@page video=` も数える。
+- **`vs doctor`**: 原稿（`contents/*.md`）を `VideoTransformer.ffmpeg_required?` で読み、ポスター画像を書いていない動画か `.mp4` でない動画があるときだけ見る。無ければ「🔴 ffmpeg: 見つかりません（…）」として不足に数える。それ以外の本では何も出さない（2026-12-16 に、どれも `poster=` のある `.mp4` の本の 🟡 をやめた。§15.3）。`--fix` は Homebrew の `ffmpeg` を入れる（formula は `ToolUpgrader::TOOLS`）。絵本の `@page video=` も数える。
 - **`vs upgrade`**: `ToolUpgrader::TOOLS` に `ffmpeg` を `optional: true` で足した。入っていれば他の formula と同じく更新し、入っていなければ計画に載せない（「未導入」にしない）。
 
 ### 14.2 確かめ
@@ -454,3 +454,9 @@ S10-1 の 🔴・🟡 の文面をユーザーに見せた際に、次の 5 点�
 - 絵本の `@page video=` は、本書に絵本の章ができる S11b で書く。
 - 1 分あたりの大きさは、手元の 2 本で測った（画面の録画 1440×1574: 8.4 MB → 0.7 MB、動きのある映像 1280×720: 37.3 MB → 9.9 MB。§6.2 の命令で縮めた後）。
 - 本書の閲覧用 PDF は 280 → 285 ページ。EPUBCheck はクリーン EPUB・Kindle 用 EPUB ともエラー・警告 0。KPF の変換の記録はエラー 0・注意 30（r6 と同じ）。
+
+### 15.3 `vs doctor` の ffmpeg を、無いと組めない本に絞る（2026-12-16 ユーザー了承）
+
+- 本書に見本の動画が入り、`vs new` した雛形の本にも動画がある。それまでの §5.2 では、ffmpeg の無い著者の `vs doctor` に「🟡 ffmpeg が入っていないので、動画の符号化と、ポスター画像との縦横比を検査しません」が出ていた。自分で書いていない動画についての 🟡 で、著者には直すことがない。`vs doctor --fix` も、要らない ffmpeg を入れていた。
+- そこで、ffmpeg を見るのは、ポスター画像を書いていない動画か `.mp4` でない動画がある本（無いと 🔴 で組めない本）だけにした。どれも `poster=` のある `.mp4` の本では、ffmpeg があってもなくても何も出さず、`--fix` も入れない。
+- `VideoTransformer.ffmpeg_demand`（`:none`・`:optional`・`:required`）は、`:optional` の使い道が無くなったので `ffmpeg_required?`（真偽）にした。

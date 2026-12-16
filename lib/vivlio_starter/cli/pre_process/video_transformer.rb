@@ -197,14 +197,12 @@ module VivlioStarter
           MarkdownUtils.restore_code_spans(replaced.join, spans)
         end
 
-        # 原稿が ffmpeg をどれだけ要るか（video-spec.md §5.2。vs doctor が本を組まずに見る）。
-        #   :required … ポスター画像を書いていない動画か、.mp4 でない動画がある（無ければ組めない）
-        #   :optional … 動画はあるが、どれも poster= のある .mp4（無ければ符号化と縦横比を検査しない）
-        #   :none     … 動画が無い（ffmpeg について何も言わない）
+        # 原稿が ffmpeg 無しでは組めないか（video-spec.md §5.2。vs doctor が本を組まずに見る）。
+        # ポスター画像を書いていない動画か、.mp4 でない動画があれば true。動画の無い本と、どれも poster= のある
+        # .mp4 の本は false（ffmpeg が無くても組める。H.264 かとポスター画像との縦横比の検査を飛ばすだけ）。
         # 絵本のページいっぱいの動画（@page video=…）も数える
         # @param texts [Array<String>] 原稿の全文の並び
-        # @return [Symbol]
-        def ffmpeg_demand(texts)
+        def ffmpeg_required?(texts)
           videos = texts.flat_map do |text|
             pages = text.scan(PAGE_VIDEO_LINE).flatten.filter_map do |attrs|
               values = read_attributes(attrs)[:values]
@@ -212,10 +210,7 @@ module VivlioStarter
             end
             scan(text).reject(&:remote?).map { [it.src, it.poster] } + pages
           end
-          return :none if videos.empty?
-
-          needs = videos.any? { |src, poster| !poster || !File.extname(src).casecmp?(".#{VIDEO_EXTENSION}") }
-          needs ? :required : :optional
+          videos.any? { |src, poster| !poster || !File.extname(src).casecmp?(".#{VIDEO_EXTENSION}") }
         end
 
         # 組める動画か。.mp4 でない入れ物と、ポスター画像の切り出しには ffmpeg が要る

@@ -242,13 +242,13 @@ class VideoTransformerTest < Minitest::Test
     assert_equal '1366×768', VT.ratio_label(1366, 768)
   end
 
-  def test_should_tell_how_much_a_book_needs_ffmpeg
-    assert_equal :none, VT.ffmpeg_demand(["本文だけ\n", "![絵](a.png)\n![Web](https://example.com/a.mp4)\n"])
-    assert_equal :optional, VT.ffmpeg_demand(["![a](a.mp4){poster=a.jpg}\n",
-                                              "@page video=b.mp4 poster=b.jpg alt=\"b\"\n"])
-    assert_equal :required, VT.ffmpeg_demand(["![a](a.mp4)\n"]), 'ポスター画像を書いていない'
-    assert_equal :required, VT.ffmpeg_demand(["![a](a.mov){poster=a.jpg}\n"]), '.mp4 でない'
-    assert_equal :required, VT.ffmpeg_demand(["@page video=b.mp4 alt=\"b\"\n"]), '絵本のページいっぱいの動画'
+  def test_should_tell_whether_a_book_needs_ffmpeg_to_build
+    refute VT.ffmpeg_required?(["本文だけ\n", "![絵](a.png)\n![Web](https://example.com/a.mp4)\n"]), '動画が無い'
+    refute VT.ffmpeg_required?(["![a](a.mp4){poster=a.jpg}\n", "@page video=b.mp4 poster=b.jpg alt=\"b\"\n"]),
+           'どれも poster= のある .mp4'
+    assert VT.ffmpeg_required?(["![a](a.mp4)\n"]), 'ポスター画像を書いていない'
+    assert VT.ffmpeg_required?(["![a](a.mov){poster=a.jpg}\n"]), '.mp4 でない'
+    assert VT.ffmpeg_required?(["@page video=b.mp4 alt=\"b\"\n"]), '絵本のページいっぱいの動画'
   end
 
   private

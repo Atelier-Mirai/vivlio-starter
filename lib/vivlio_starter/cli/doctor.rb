@@ -336,21 +336,15 @@ module VivlioStarter
           end
         end
 
-        # ffmpeg（動画）は、原稿に動画がある本でだけ見る（video-spec.md §5.2）。動画の無い本では何も出さず、
-        # --fix も入れない（Homebrew の ffmpeg は依存が多い）。ポスター画像を書いていない動画か .mp4 でない動画が
-        # あれば、無いと組めないので不足に数える。どれも poster= のある .mp4 なら、検査を飛ばすことを 🟡 で示す
-        video_demand = ffmpeg_demand
-        unless video_demand == :none
+        # ffmpeg（動画）は、ffmpeg が無いと組めない本でだけ見る（video-spec.md §5.2）。ポスター画像を書いていない
+        # 動画か .mp4 でない動画があれば、無いとき不足に数える。動画の無い本と、どれも poster= のある .mp4 の本では
+        # 何も出さず、--fix も入れない（Homebrew の ffmpeg は依存が多い。vs new した雛形の本にも見本の動画がある）
+        if ffmpeg_required?
           if ffmpeg_ok?
             report_ok('✅ ffmpeg: OK', options)
-          elsif video_demand == :required
+          else
             Common.log_error('ffmpeg: 見つかりません（ポスター画像を書いていない動画か、.mp4 でない動画があります）')
             missing << FFMPEG
-          elsif options[:fix] && is_macos
-            missing << FFMPEG
-          else
-            Common.log_warn('ffmpeg が入っていないので、動画の符号化と、ポスター画像との縦横比を検査しません',
-                            detail: '→ vs doctor --fix で入れてください')
           end
         end
         
@@ -1150,14 +1144,14 @@ module VivlioStarter
         Dir.exist?(bin) ? bin : nil
       end
 
-      # 原稿が ffmpeg をどれだけ要るか（PreProcessCommands::VideoTransformer.ffmpeg_demand）。本の外では :none
-      def ffmpeg_demand
-        return :none unless book_project_dir?
+      # 原稿が ffmpeg 無しでは組めないか（PreProcessCommands::VideoTransformer.ffmpeg_required?）。本の外では false
+      def ffmpeg_required?
+        return false unless book_project_dir?
 
         texts = Dir.glob(File.join(Common::CONTENTS_DIR, '*.md')).map { File.read(it, encoding: 'utf-8') }
-        PreProcessCommands::VideoTransformer.ffmpeg_demand(texts)
+        PreProcessCommands::VideoTransformer.ffmpeg_required?(texts)
       rescue StandardError
-        :none
+        false
       end
 
       # ffmpeg と ffprobe（同じ formula に入る）の両方が起動できるか

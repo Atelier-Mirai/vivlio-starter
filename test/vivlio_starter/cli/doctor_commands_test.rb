@@ -414,24 +414,23 @@ module VivlioStarter
         end
       end
 
-      # ffmpeg は原稿に動画がある本でだけ見る（video-spec.md §5.2）。動画の無い本では何も言わない。
-      # ポスター画像を書いていない動画か .mp4 でない動画があれば不足に数え、どれも poster= のある .mp4 なら 🟡
-      def test_should_diagnose_ffmpeg_only_for_a_book_with_videos
-        results = %i[none required optional].to_h do |demand|
+      # ffmpeg は、無いと組めない本（ポスター画像を書いていない動画か .mp4 でない動画がある本）でだけ見る
+      # （video-spec.md §5.2）。動画の無い本と、どれも poster= のある .mp4 の本（vs new した雛形の本）では何も言わない
+      def test_should_diagnose_ffmpeg_only_for_a_book_that_needs_it_to_build
+        results = [true, false].to_h do |required|
           errors = []
           warns = []
           with_host_os('linux') do
             with_stubs(ocr_test_stubs(errors:, warns:, plugin_installed: false) +
-                       [[DoctorCommands, :ffmpeg_demand, demand], [DoctorCommands, :ffmpeg_ok?, false]]) do
+                       [[DoctorCommands, :ffmpeg_required?, required], [DoctorCommands, :ffmpeg_ok?, false]]) do
               capture_io { DoctorCommands.execute_doctor(options_context) }
             end
           end
-          [demand, (errors + warns).grep(/ffmpeg/)]
+          [required, (errors + warns).grep(/ffmpeg/)]
         end
 
-        assert_empty results[:none], '動画の無い本では ffmpeg について何も出さない'
-        assert_equal ['ffmpeg: 見つかりません（ポスター画像を書いていない動画か、.mp4 でない動画があります）'], results[:required]
-        assert_equal ['ffmpeg が入っていないので、動画の符号化と、ポスター画像との縦横比を検査しません'], results[:optional]
+        assert_equal ['ffmpeg: 見つかりません（ポスター画像を書いていない動画か、.mp4 でない動画があります）'], results[true]
+        assert_empty results[false], 'ffmpeg が無くても組める本では ffmpeg について何も出さない'
       end
       
       # 中断ビルド等で壊れた Vivliostyle Chrome（残骸 zip・Framework 欠落）を
