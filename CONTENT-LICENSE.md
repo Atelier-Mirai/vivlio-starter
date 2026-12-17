@@ -1,6 +1,6 @@
 Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International (CC BY-NC-SA 4.0)
 
-本書籍の本文・画像・図版・イラスト等のコンテンツ（`contents/`・`images/` 配下、および生成物のうち本文由来の部分）は、
+本書籍の本文・画像・図版・イラスト・動画等のコンテンツ（`contents/`・`images/`・`videos/` 配下、および生成物のうち本文由来の部分）は、
 「表示—非営利—継承 4.0 国際」の条件で提供します。
 
 【同梱の素材】

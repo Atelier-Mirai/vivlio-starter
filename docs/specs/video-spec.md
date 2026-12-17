@@ -445,7 +445,7 @@ S10-1 の 🔴・🟡 の文面をユーザーに見せた際に、次の 5 点�
 
 - 動画は `videos/23-figures/haruka-mirai.mp4`（『遙香と未來のRPGプログラミング入門』（アトリヱ未來）の表紙の絵から作った 10 秒・800×1120 の縦長・H.264・AAC・約 1.5 MB）、ポスター画像は `images/23-figures/haruka-mirai.jpg`（最初のこま。表紙の絵と同じ構図）。2026-12-17 にユーザーの提案で差し替えた（最初は本書の見開きを 6 回めくる動画を `scripts/make_sample_video.rb` で作っていた。その台本は消した）。
   - 元のファイル（7.1 MB・5.4 Mbps・埋め込みの表紙画像と「Signature」の印つき）を、§6.2 の命令と同じ crf 28 で縮め、印と埋め込みの画像を外した。目で見て違いは分からない。
-  - 動画は MIT で配ってよい（2026-12-17 ユーザー決定。haruka_mirai の表紙の絵は「お願い」の形で配っているが、この動画は gem と同じ MIT にする）。
+  - 動画は、ほかの原稿・画像と同じ CC BY-NC-SA 4.0 で配る（2026-12-17 ユーザー決定）。`CONTENT-LICENSE.md` と README の対象に `videos/` を足した。非営利の条件は、haruka_mirai の表紙の絵の「お願い」（売る・グッズにするのは遠慮してほしい）とも合う。
   - 人物は左が遙香・右が未來（剣を掲げる）。題と代替テキストに名字は書かない（haruka_mirai の決まり）。書名に空白を入れないので、その段落は `<!-- no-lint -->` にした。
 - `poster=` を書き、H.264 の `.mp4` にしてあるので、ffmpeg の無い著者の手元でも 🔴 にならずに組める。`url=` はその本のサポートページ（`https://atelier-mirai.net/support/haruka-mirai/`。2026-12-17 ユーザー決定）。同じ動画ではないので、23 章の `url=` の説明を「同じ動画か、その動画を紹介するページ」に広げた。
 - 雛形に `videos/` が入るので、次を直した: `copy_to_scaffold.rb` の `DIRS` に `videos`・`ScaffoldLock::AUTHOR_DATA_DIRS` に `videos`（`vs upgrade` は著者の動画に触れない）・`ScaffoldTypes::SAMPLE_DIRS` に `videos`（小説と絵本の雛形には写さない）・`ImportCommands::CLEANUP_DIRS` に `videos`（`vs import` は見本の動画も片付ける）。
