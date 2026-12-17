@@ -278,6 +278,10 @@ $ cp *.png *.bak
 
 ![](image.png){flip=horizontal}
 
+動画を置く（置き場は `videos/<章>/`。ポスター画像と、Web 上の同じ動画の URL を添えます）:
+
+![動画の説明](video.mp4){poster=poster.jpg url=https://example.com/videos/sample}
+
 写真をグリッドで並べる:
 
 :::{.pictures}

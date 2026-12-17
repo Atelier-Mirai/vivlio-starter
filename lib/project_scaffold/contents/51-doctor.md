@@ -24,6 +24,8 @@ Vivlio Starter で本を作るには、組版や画像処理などに使う外�
 
 `vs doctor` は、PDF を組む Vivliostyle をはじめ、PDF の加工・画像の変換・文章の校正・索引・数式・図に使う外部ツールと、Google Fonts 用の SSL 証明書を調べます。ツールごとの用途とインストール方法は、@ch-install の章の @pageref:install-tools にまとめてあります。
 
+原稿の動画（@ch-figures の章の @pageref:video）に、ポスター画像を書いていないものか `.mp4` でないものがある本では、ポスター画像の切り出しと `.mp4` への変換に使う ffmpeg も調べます。動画のない本と、どの動画もポスター画像を書いた `.mp4` の本では調べず、`vs doctor --fix` でも入れません。
+
 ### Node.js の版
 
 Node.js が Vivliostyle の求める版より古いと、ツールの一覧の後に次の警告が表示されます。`vs upgrade` を実行すると、Vivliostyle CLI と一緒に更新されます。

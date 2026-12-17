@@ -254,8 +254,8 @@ module VivlioStarter
           Dir.chdir(dir) do
             FileUtils.mkdir_p(%w[contents images/23-figures videos/23-figures codes])
             File.write('contents/23-figures.md', "# 画像と図版\n")
-            File.write('images/23-figures/book-pages.jpg', 'jpg')
-            File.write('videos/23-figures/book-pages.mp4', 'mp4')
+            File.write('images/23-figures/haruka-mirai.jpg', 'jpg')
+            File.write('videos/23-figures/haruka-mirai.mp4', 'mp4')
 
             ImportCommands.cleanup_existing_directories!
 

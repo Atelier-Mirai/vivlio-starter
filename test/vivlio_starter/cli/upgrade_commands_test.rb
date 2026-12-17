@@ -270,15 +270,15 @@ module VivlioStarter
           write('.', 'contents/10-sample.md', "# 著者の原稿\n")
           write(scaffold, 'config/index_glossary_terms.yml', "terms:\n- term: sample\n")
           write('.', 'config/index_glossary_terms.yml', "terms:\n- term: 著者の用語\n")
-          write(scaffold, 'videos/23-figures/book-pages.mp4', "見本の動画\n")
-          write('.', 'videos/23-figures/book-pages.mp4', "著者が差し替えた動画\n")
+          write(scaffold, 'videos/23-figures/haruka-mirai.mp4', "見本の動画\n")
+          write('.', 'videos/23-figures/haruka-mirai.mp4', "著者が差し替えた動画\n")
           write_lock
 
           capture_io { run_upgrade(scaffold, yes: true) }
 
           assert_equal "# 著者の原稿\n", File.read('contents/10-sample.md')
           assert_includes File.read('config/index_glossary_terms.yml'), '著者の用語', '著者辞書は上書きされてはならない'
-          assert_equal "著者が差し替えた動画\n", File.read('videos/23-figures/book-pages.mp4'), '動画は画像と同じく著者のデータ'
+          assert_equal "著者が差し替えた動画\n", File.read('videos/23-figures/haruka-mirai.mp4'), '動画は画像と同じく著者のデータ'
           assert_empty Dir.glob('.vs-backup/upgrade/**/*'), '著者データは退避（＝上書き）対象にならないべき'
         end
       end

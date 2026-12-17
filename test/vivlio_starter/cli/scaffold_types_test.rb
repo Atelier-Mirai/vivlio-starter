@@ -81,17 +81,17 @@ module VivlioStarter
         Dir.mktmpdir do |dir|
           scaffold = File.join(dir, 'project_scaffold')
           overlay = File.join(dir, ScaffoldTypes::TYPES_DIR, 'picture_book')
-          { File.join(scaffold, 'videos/23-figures/book-pages.mp4') => 'mp4',
+          { File.join(scaffold, 'videos/23-figures/haruka-mirai.mp4') => 'mp4',
             File.join(scaffold, 'config/page_presets.yml') => "{}\n",
             File.join(overlay, 'contents/10-hiru.md') => "@page image=hiru.jpg\n" }.each do |path, body|
             FileUtils.mkdir_p(File.dirname(path))
             File.write(path, body)
           end
 
-          assert ScaffoldTypes.files(:techbook, scaffold_source: scaffold).key?('videos/23-figures/book-pages.mp4')
+          assert ScaffoldTypes.files(:techbook, scaffold_source: scaffold).key?('videos/23-figures/haruka-mirai.mp4')
           files = ScaffoldTypes.files(:picture_book, scaffold_source: scaffold)
 
-          refute files.key?('videos/23-figures/book-pages.mp4')
+          refute files.key?('videos/23-figures/haruka-mirai.mp4')
           assert files.key?('contents/10-hiru.md')
         end
       end

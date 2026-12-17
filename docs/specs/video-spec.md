@@ -443,8 +443,11 @@ S10-1 の 🔴・🟡 の文面をユーザーに見せた際に、次の 5 点�
 
 **本書の 23 章「画像と図版」に、実例として 1 本載せる（案 A。2026-12-16 ユーザー決定）。** 本書の原稿は標準の雛形になるので、`vs new` した著者は、自分の本の中で書き方と出力を見比べられる。
 
-- 動画は `videos/23-figures/book-pages.mp4`（本書の見開きを 6 回めくる 10 秒・1280×720・H.264・紙をめくる音の AAC・約 500 KB）、ポスター画像は `images/23-figures/book-pages.jpg`（最初のこま）。`scripts/make_sample_video.rb` が本書の閲覧用 PDF から作る。音を入れたのは、音声のある動画の再生を確かめるため（§10 の残り）。
-- `poster=` を書き、H.264 の `.mp4` にしてあるので、ffmpeg の無い著者の手元でも 🔴 にならずに組める。`url=` は GitHub の master の動画の場所（`https://github.com/Atelier-Mirai/vivlio-starter/blob/master/videos/23-figures/book-pages.mp4`）。2.0 を master に入れるまで、QR の先は開けない。
+- 動画は `videos/23-figures/haruka-mirai.mp4`（『遙香と未來のRPGプログラミング入門』（アトリヱ未來）の表紙の絵から作った 10 秒・800×1120 の縦長・H.264・AAC・約 1.5 MB）、ポスター画像は `images/23-figures/haruka-mirai.jpg`（最初のこま。表紙の絵と同じ構図）。2026-12-17 にユーザーの提案で差し替えた（最初は本書の見開きを 6 回めくる動画を `scripts/make_sample_video.rb` で作っていた。その台本は消した）。
+  - 元のファイル（7.1 MB・5.4 Mbps・埋め込みの表紙画像と「Signature」の印つき）を、§6.2 の命令と同じ crf 28 で縮め、印と埋め込みの画像を外した。目で見て違いは分からない。
+  - 動画は MIT で配ってよい（2026-12-17 ユーザー決定。haruka_mirai の表紙の絵は「お願い」の形で配っているが、この動画は gem と同じ MIT にする）。
+  - 人物は左が遙香・右が未來（剣を掲げる）。題と代替テキストに名字は書かない（haruka_mirai の決まり）。書名に空白を入れないので、その段落は `<!-- no-lint -->` にした。
+- `poster=` を書き、H.264 の `.mp4` にしてあるので、ffmpeg の無い著者の手元でも 🔴 にならずに組める。`url=` はその本のサポートページ（`https://atelier-mirai.net/support/haruka-mirai/`。2026-12-17 ユーザー決定）。同じ動画ではないので、23 章の `url=` の説明を「同じ動画か、その動画を紹介するページ」に広げた。
 - 雛形に `videos/` が入るので、次を直した: `copy_to_scaffold.rb` の `DIRS` に `videos`・`ScaffoldLock::AUTHOR_DATA_DIRS` に `videos`（`vs upgrade` は著者の動画に触れない）・`ScaffoldTypes::SAMPLE_DIRS` に `videos`（小説と絵本の雛形には写さない）・`ImportCommands::CLEANUP_DIRS` に `videos`（`vs import` は見本の動画も片付ける）。
 
 ### 15.2 本書への記述

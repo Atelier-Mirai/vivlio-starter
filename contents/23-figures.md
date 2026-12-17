@@ -587,16 +587,19 @@ EPUB の本には、動画を入れられます。読者は電子書籍のリー
 画像と同じ記法で、拡張子が `.mp4` のファイルを書きます。キャプションと番号も、画像と同じく直前の行の `** タイトル @ラベルID **` で付けます。
 
 ```markdown
-** 本書のページをめくる @book-pages **
-![本書の見開きを 6 回めくる](book-pages.mp4){poster=book-pages.jpg width=70% align=center url=https://github.com/Atelier-Mirai/vivlio-starter/blob/master/videos/23-figures/book-pages.mp4}
+** 遙香と未來の冒険の始まり @haruka-mirai **
+![草原に立つ、魔法使いの遙香と剣士の未來。足もとに水色のスライム。後半で未來が剣を掲げる](haruka-mirai.mp4){poster=haruka-mirai.jpg width=45% align=center url=https://atelier-mirai.net/support/haruka-mirai/}
 ```
 
 :::{.output}
-** 本書のページをめくる @book-pages **
-![本書の見開きを 6 回めくる](book-pages.mp4){poster=book-pages.jpg width=70% align=center url=https://github.com/Atelier-Mirai/vivlio-starter/blob/master/videos/23-figures/book-pages.mp4}
+** 遙香と未來の冒険の始まり @haruka-mirai **
+![草原に立つ、魔法使いの遙香と剣士の未來。足もとに水色のスライム。後半で未來が剣を掲げる](haruka-mirai.mp4){poster=haruka-mirai.jpg width=45% align=center url=https://atelier-mirai.net/support/haruka-mirai/}
 :::
 
-番号は図とは別に、@book-pages のように「動画」として数えます。本文に `@book-pages` と書くと、その番号へのリンクになります。
+<!-- no-lint -->
+この動画は、『遙香と未來のRPGプログラミング入門』（アトリヱ未來）の表紙の絵から作りました。二人は、@ch-extensions の章の会話文と挿絵（@pageref:spot-illustration）の記入例に出てくる遙香と未來です。PDF の QR は、その本のサポートページへつながります。
+
+番号は図とは別に、@haruka-mirai のように「動画」として数えます。本文に `@haruka-mirai` と書くと、その番号へのリンクになります。
 
 - 動画は章ごとに `videos/<章のファイル名>/` へ置き、原稿にはファイル名だけを書きます（`23-figures.md` なら `videos/23-figures/`）。ほかの章の動画は `videos/11-workflow/clip.mp4` と書きます。`vs create` は `videos/` のディレクトリを作らないので、動画を使う章のぶんだけ作ってください。
 - `[ ]` の中は代替テキストです。紙面には出ず、画面の読み上げと、動画を再生できないリーダーで使われます。
@@ -605,7 +608,7 @@ EPUB の本には、動画を入れられます。読者は電子書籍のリー
 
 ### `poster=` と `url=` — ポスター画像と Web 上の動画
 
-`poster=` にはポスター画像を書きます。画像と同じく `images/<章のファイル名>/` から探します。`url=` には、YouTube などの Web 上に置いた同じ動画の場所を書きます。`url=example.com/…` のようにドメイン名から書いた値は、`https://` を補って読みます。
+`poster=` にはポスター画像を書きます。画像と同じく `images/<章のファイル名>/` から探します。`url=` には、YouTube などの Web 上に置いた同じ動画か、その動画を紹介するページの場所を書きます。`url=example.com/…` のようにドメイン名から書いた値は、`https://` を補って読みます。
 
 出力先ごとの見え方は次のとおりです。
 
