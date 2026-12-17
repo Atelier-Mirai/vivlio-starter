@@ -175,34 +175,48 @@ class VideoTransformerTest < Minitest::Test
       %w[videos/12-tutorial/a.mp4 videos/12-tutorial/b.mov videos/12-tutorial/hevc.mp4
          images/12-tutorial/b.jpg images/12-tutorial/hevc.jpg].each { File.write(it, it) }
       sizes = []
-      out = VT.transform(<<~MD, chapter: '12-tutorial', image_size: ->(path) { sizes << path; [1920, 1080] }, tools:)
+      first_infos = []
+      markdown = <<~MD
         ![ポスターなし](a.mp4)
 
         ![古い形](b.mov){poster=b.jpg}
 
         ![HEVC](hevc.mp4){poster=hevc.jpg}
       MD
+      out = Common.stub(:log_info, ->(message) { first_infos << message }) do
+        VT.transform(markdown, chapter: '12-tutorial', image_size: ->(path) { sizes << path; [1920, 1080] }, tools:)
+      end
       posters = out.scan(/poster="([^"]+)"/).flatten
       srcs = out.scan(/<video src="([^"]+)"/).flatten
 
-      assert_match %r{\Aimages/video/12-tutorial/\h{16}\.jpg\z}, posters[0], '切り出したポスター画像は html/ からの相対'
+      assert_match %r{\Aimages/12-tutorial/a-\h{16}\.jpg\z}, posters[0], '切り出したポスター画像は html/ からの相対'
       assert_equal %w[../../../../images/12-tutorial/b.jpg ../../../../images/12-tutorial/hevc.jpg], posters[1, 2]
       assert_equal '../../../../videos/12-tutorial/a.mp4', srcs[0], 'H.264 の .mp4 はそのまま'
-      assert_match %r{\Avideos/converted/12-tutorial/b-\h{16}\.mp4\z}, srcs[1]
-      assert_match %r{\Avideos/converted/12-tutorial/hevc-\h{16}\.mp4\z}, srcs[2]
+      assert_match %r{\Avideos/12-tutorial/b-\h{16}\.mp4\z}, srcs[1]
+      assert_match %r{\Avideos/12-tutorial/hevc-\h{16}\.mp4\z}, srcs[2]
       assert_path_exists File.join(Common::BUILD_HTML_DIR, posters[0])
       assert_path_exists File.join(Common::BUILD_HTML_DIR, srcs[1])
       assert_equal File.join(Common::BUILD_HTML_DIR, posters[0]), sizes[0], '大きさは切り出したポスター画像で測る'
       assert_equal %w[videos/12-tutorial/a.mp4], tools.extracted
       assert_equal %w[videos/12-tutorial/b.mov videos/12-tutorial/hevc.mp4], tools.converted
+      assert_equal ['[video] videos/12-tutorial/a.mp4 のポスター画像は最初のこまです（ほかの絵にするなら poster= を書いてください）',
+                    '[video] videos/12-tutorial/b.mov を H.264 の .mp4 に変換しています…',
+                    '[video] videos/12-tutorial/hevc.mp4 を H.264 の .mp4 に変換しています…'],
+                   first_infos.grep(/\A\[video\]/), '変換するビルドでは「変換しています…」の 1 行だけ'
 
       FileUtils.rm_rf(Common::BUILD_HTML_DIR)
-      VT.transform("![ポスターなし](a.mp4)\n\n![古い形](b.mov){poster=b.jpg}\n", chapter: '12-tutorial',
-                   image_size: ->(_) { nil }, tools:)
+      infos = []
+      Common.stub(:log_info, ->(message) { infos << message }) do
+        VT.transform("![ポスターなし](a.mp4)\n\n![古い形](b.mov){poster=b.jpg}\n", chapter: '12-tutorial',
+                     image_size: ->(_) { nil }, tools:)
+      end
 
       assert_equal 1, tools.extracted.size, 'キャッシュにあれば、組み直しても切り出さない'
       assert_equal 2, tools.converted.size, 'キャッシュにあれば、組み直しても変換しない'
       assert_path_exists File.join(Common::BUILD_HTML_DIR, posters[0]), 'キャッシュからワークスペースへ写す'
+      assert_equal ['[video] videos/12-tutorial/a.mp4 のポスター画像は最初のこまです（ほかの絵にするなら poster= を書いてください）',
+                    '[video] videos/12-tutorial/b.mov は、前に変換した .mp4 を本に入れます'],
+                   infos.grep(/\A\[video\]/), '変換しないビルドでは、動画 1 本につき 1 行'
     end
   end
 

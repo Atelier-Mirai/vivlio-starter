@@ -7,13 +7,16 @@
 #   動画 1 本の、契約 HTML に書く動画とポスター画像の場所を決める（video-spec.md §5.1・§11 の 1）。
 #
 #   - 動画: .mp4 で H.264 なら、著者のファイル（videos/<章>/clip.mp4）をそのまま指す。.mp4 でない入れ物と
-#     H.264 でない符号化は、ffmpeg で H.264 の .mp4 に変換したもの（videos/converted/<章>/clip-<キー>.mp4）を指す
+#     H.264 でない符号化は、ffmpeg で H.264 の .mp4 に変換したもの（videos/<章>/clip-<キー>.mp4）を指す
 #   - ポスター画像: poster= を書いた動画はその画像（images/<章>/clip.jpg）。書いていない動画は、ffmpeg で
-#     切り出した最初のこま（images/video/<章>/<キー>.jpg）
+#     切り出した最初のこま（images/<章>/clip-<キー>.jpg）
 #
 #   作ったものは生成資産のキャッシュ（GeneratedAssetCache の video-poster・video-mp4）に置き、ワークスペースの
 #   html/ の下へ写す。参照は数式の画像と同じく html/ からの相対で、asset_prefix を付けない。PDF の写しは
 #   html/images/ を、EPUB の梱包は html/images/ と html/videos/ を拾う。
+#
+#   置き場は著者のファイルと同じ <章>/ の下にする（EPUB の中で、同じ章の動画と画像が一か所にまとまる）。
+#   名前の後ろのキー（16 字）で、著者の clip.mp4・clip.jpg とぶつからない（video-spec.md §14.3 の 6）。
 #
 # キー（notation-implementation-guide.md §5.2）:
 #   ['v1', 元の動画の SHA-256, ffmpeg の版] の SHA-256 の先頭 16 字。元の動画を差し替えたときと、ffmpeg を
@@ -38,9 +41,6 @@ module VivlioStarter
 
         POSTER_KIND = 'video-poster'
         MP4_KIND = 'video-mp4'
-        # html/ からの置き場（images/video/<章>/・videos/converted/<章>/）
-        POSTER_DIR = File.join(Common::IMAGES_DIR, 'video')
-        MP4_DIR = File.join(Common::VIDEOS_DIR, 'converted')
         KEY_SCHEMA = 'v1'
         # そのまま本に入れる符号化
         PLAYABLE_CODEC = 'h264'
@@ -88,28 +88,32 @@ module VivlioStarter
           @digests[[File.expand_path(path), stat.size, stat.mtime]] ||= Digest::SHA256.file(path).hexdigest
         end
 
-        # @return [String] html/ からの参照（videos/converted/<章>/clip-<キー>.mp4）
+        # 変換するときは「変換しています…」、前のビルドで変換したものを使うときは「前に変換した」を、
+        # 動画 1 本につき 1 行だけ出す（--log。video-spec.md §14.3 の 5）
+        # @return [String] html/ からの参照（videos/<章>/clip-<キー>.mp4）
         def converted(path, chapter, tools)
           raise Error, "ffmpeg が無いので、#{path} を .mp4 に変換できません" unless tools.available?
 
           name = "#{File.basename(path, '.*')}-#{key(path, tools)}.mp4"
-          dir = File.join(MP4_DIR, chapter)
+          dir = File.join(Common::VIDEOS_DIR, chapter)
+          converting = false
           made = GeneratedAssetCache.fetch(MP4_KIND, [name], out_dir: File.join(Common::BUILD_HTML_DIR, dir)) do |cache|
+            converting = true
             Common.log_info("[video] #{path} を H.264 の .mp4 に変換しています…")
             tools.convert(path, File.join(cache, name))
           end
           raise Error, "ffmpeg で #{path} を .mp4 に変換できませんでした" unless made
 
-          Common.log_info("[video] #{path} は、H.264 の .mp4 に変換したものを本に入れます")
+          Common.log_info("[video] #{path} は、前に変換した .mp4 を本に入れます") unless converting
           File.join(dir, name)
         end
 
-        # @return [String] html/ からの参照（images/video/<章>/<キー>.jpg）
+        # @return [String] html/ からの参照（images/<章>/clip-<キー>.jpg）
         def extracted_poster(path, chapter, tools)
           raise Error, "ffmpeg が無いので、#{path} のポスター画像を作れません" unless tools.available?
 
-          name = "#{key(path, tools)}.jpg"
-          dir = File.join(POSTER_DIR, chapter)
+          name = "#{File.basename(path, '.*')}-#{key(path, tools)}.jpg"
+          dir = File.join(Common::IMAGES_DIR, chapter)
           made = GeneratedAssetCache.fetch(POSTER_KIND, [name], out_dir: File.join(Common::BUILD_HTML_DIR, dir)) do |cache|
             tools.extract_poster(path, File.join(cache, name))
           end

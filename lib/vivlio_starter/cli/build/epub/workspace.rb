@@ -78,7 +78,7 @@ module VivlioStarter
           # 動画はクリーン EPUB にだけ同梱する（Kindle は <video> をポスター画像へ置き換える。video-spec.md §4.1）。
           # 組んでいない章の動画は、画像と同じく sweep_unreferenced_assets! が外す
           copy_asset_tree!(Common::VIDEOS_DIR, dir, flavor:) { it.match?(/\.mp4\z/i) } if flavor == :epub
-          # ffmpeg で .mp4 に変換した動画（html/videos/converted/<章>/。PreProcessCommands::VideoAssets）も同じ置き場へ
+          # ffmpeg で .mp4 に変換した動画（html/videos/<章>/。PreProcessCommands::VideoAssets）も同じ置き場へ
           if flavor == :epub
             copy_asset_tree!(File.join(Common::BUILD_HTML_DIR, Common::VIDEOS_DIR), dir, dest_root: Common::VIDEOS_DIR, flavor:) do
               it.match?(/\.mp4\z/i)

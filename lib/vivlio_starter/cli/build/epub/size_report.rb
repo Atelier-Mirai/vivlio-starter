@@ -23,8 +23,8 @@ module VivlioStarter
           LISTED_VIDEOS = 5
           # パッケージの中の動画（EPUB/videos/… と videos/…）
           VIDEO_ENTRY = %r{(?:\A|/)(#{Common::VIDEOS_DIR}/.+\.mp4)\z}io
-          # ffmpeg で変換した動画（PreProcessCommands::VideoAssets の videos/converted/<章>/clip-<キー>.mp4）
-          CONVERTED_ENTRY = %r{\A#{Common::VIDEOS_DIR}/converted/(?<chapter>[^/]+)/(?<stem>.+)-\h{16}\.mp4\z}o
+          # ffmpeg で変換した動画（PreProcessCommands::VideoAssets の videos/<章>/clip-<キー>.mp4）
+          CONVERTED_ENTRY = %r{\A#{Common::VIDEOS_DIR}/(?<chapter>[^/]+)/(?<stem>.+)-\h{16}\.mp4\z}o
 
           # @param path [String] クリーン EPUB
           # @param image_hint [String, nil] 動画が無いときの直し方（固定レイアウトの本の絵）。nil なら動画が無いと何も出さない
@@ -56,8 +56,11 @@ module VivlioStarter
           end
 
           # 変換した動画は、著者が置いた元のファイル（videos/<章>/clip.mov）の名前で示す。同じ名前の .mp4 も
-          # あれば、変換の元になりやすい .mp4 でないほうを選ぶ
+          # あれば、変換の元になりやすい .mp4 でないほうを選ぶ。変換した動画は著者の動画と同じ videos/<章>/ に
+          # 入るので、著者が置いたファイルがあればその名前のまま示す
           def author_name(entry)
+            return entry if File.exist?(entry)
+
             match = entry.match(CONVERTED_ENTRY) or return entry
 
             sources = Dir.glob(File.join(Common::VIDEOS_DIR, match[:chapter], "#{match[:stem]}.*"))

@@ -132,7 +132,7 @@
 
 - **代わりの表示（`p.vs-video-fallback`）は契約 HTML に入れる。** `<video>` を再生できないリーダーが中身を見せる。EPUB で別に書き足さずに済み、PDF と Kindle は `<video>` ごと置き換えるので、中身が二重に出ない。`url=` が無ければ `<a>` を書かない。
 - `width`・`height` は、ポスター画像の画素の大きさを書く（動画の大きさを読むには ffprobe が要るが、ポスター画像はいつもある）。書かないと、リーダーが動画の情報を読むまでの間、`<video>` の枠が 300×150 になる。
-- `src` と `poster` は、画像と同じく本のルートからの相対（`asset_prefix` つき）。ffmpeg で切り出したポスター画像だけは、数式の画像と同じく消費者のディレクトリからの相対（`images/video/<章>/<キー>.jpg`。§5）。
+- `src` と `poster` は、画像と同じく本のルートからの相対（`asset_prefix` つき）。ffmpeg で切り出したポスター画像だけは、数式の画像と同じく消費者のディレクトリからの相対（`images/<章>/clip-<キー>.jpg`。§5。2026-12-17 に §14.3 の 6 で改めた）。
 - **固定レイアウトのページいっぱいの動画（`@page video=`）は、絵の枠を使う。** `<div class="vs-page-art"><video class="vs-page-video" …></video></div>`。`fit=contain`（`.vs-fit-contain`）・見開きでない 1 枚のページ・入稿用の塗り足し（`--vs-bleed`）は、絵の規則（`base/fixed.css`）をそのまま使う。ページの中に置く動画は、上の `figure.vs-video` に、文字の箱と同じ位置のクラス（`align=` から）と `style` の `--vs-x`・`--vs-y`・`--vs-width` を付ける（§2.3・§9。`figcaption` は付けない）。
 - `HtmlContract` に載せるもの: `vs-video`（済み）・`vs-video-fallback`・`vs-page-video`。PDF・Kindle の置き換えで現れる `vs-video-poster`・`vs-video-link`・`vs-video-qr`（§4）も載せる（テーマが紙面の見た目を書けるように）。
 
@@ -166,7 +166,7 @@
 2. **書いていない動画は、ffmpeg で最初のこまを切り出す**（生成資産型。`notation-implementation-guide.md` §5）。
    - 命令: `ffmpeg -ss 0 -i <動画> -frames:v 1 -q:v 2 <キャッシュ>/<キー>.jpg`。大きさは動画の画素のまま。
    - キャッシュ: `GeneratedAssetCache` の種類 `video-poster`（`.cache/vs/video-poster/`）。キーは `['v1', 動画のファイルの SHA-256, ffmpeg の版].join('|')` の SHA-256 の先頭 16 字。動画を差し替えれば作り直す。
-   - 置き場と参照: `html/images/video/<章>/<キー>.jpg` へ写し、契約 HTML は `images/video/<章>/<キー>.jpg` と書く（数式の画像と同じく `asset_prefix` なし）。`html/images/` の下なので、PDF の写しと EPUB の同梱は今の仕組みで拾う。
+   - 置き場と参照: `html/images/<章>/clip-<キー>.jpg` へ写し、契約 HTML は `images/<章>/clip-<キー>.jpg` と書く（数式の画像と同じく `asset_prefix` なし）。`html/images/` の下なので、PDF の写しと EPUB の同梱は今の仕組みで拾う。
    - 最初のこまが黒い・白い動画では、紙面のポスター画像も黒い・白い。🟡 にはしない（色で判定すると誤る）。切り出したことは `--log` で 1 行出し、別のこまにしたい著者には `poster=` を書く道を示す。
 3. **`poster=` も ffmpeg も無ければ 🔴**（§6）。
 
@@ -402,8 +402,8 @@ S10-1 の 🔴・🟡 の文面をユーザーに見せた際に、次の 5 点�
 
 - **`PreProcessCommands::VideoTools`**（`video_tools.rb`）: ffmpeg・ffprobe を呼ぶ低い層。`available?`（ffmpeg と ffprobe の両方が起動できるか）・`version`・`probe`（符号化と、回転の情報を当てた後の幅と高さ）・`extract_poster`・`convert`。ビルドの中では `VideoTools.current` を共有する。テストは同じ形の偽物（`test/vivlio_starter/support/fake_video_tools.rb`）を渡す。
 - **`PreProcessCommands::VideoAssets`**（`video_assets.rb`）: 動画 1 本の、契約 HTML に書く動画とポスター画像の場所を決める。
-  - 動画: `.mp4` で H.264 なら著者のファイル（`asset_prefix` 付き）。`.mp4` でない入れ物と H.264 でない符号化は、変換したもの（`videos/converted/<章>/clip-<キー>.mp4`）。ffprobe で読めない `.mp4` は変換しない（🔴 で止めている）。
-  - ポスター画像: `poster=` があればその画像。無ければ切り出したもの（`images/video/<章>/<キー>.jpg`。§5.1 のとおり）。
+  - 動画: `.mp4` で H.264 なら著者のファイル（`asset_prefix` 付き）。`.mp4` でない入れ物と H.264 でない符号化は、変換したもの（`videos/<章>/clip-<キー>.mp4`）。ffprobe で読めない `.mp4` は変換しない（🔴 で止めている）。
+  - ポスター画像: `poster=` があればその画像。無ければ切り出したもの（`images/<章>/clip-<キー>.jpg`。§5.1 のとおり）。
   - 生成資産のキャッシュは `video-mp4` と `video-poster`。キーは `['v1', 元の動画の SHA-256, ffmpeg の版]`。動画の SHA-256 は、大きさと時刻が同じあいだは同じプロセスの中で読み直さない。作れなかったときは `VideoAssets::Error` を上げてビルドを止める（組む前の 🔴 の後に動画が壊れたか、ffmpeg が途中で失敗したときだけ）。
   - リフローの図（`VideoTransformer.video_html`）と絵本のページ（`FixedPages::Renderer` の `video_tag`）が同じものを通る。
 - **変換の命令**: §6.1 の例に `-vf scale=trunc(iw/2)*2:trunc(ih/2)*2` を足した（yuv420p の H.264 は奇数の画素数を受け付けず、変換が失敗する）。回転の情報のある動画は、ffmpeg が既定で向きを直して切り出し・変換する（縦に撮った 640×360・90 度の動画で、ポスター画像が 360×640 になることを確かめた）。
@@ -424,14 +424,16 @@ S10-1 の 🔴・🟡 の文面をユーザーに見せた際に、次の 5 点�
   - 絵本の写しで、ページの中の `.mov`（ポスター画像なし）と、ページいっぱいの HEVC（ポスター画像なし・`fit=contain`）を組んだ。どちらも変換と切り出しが働き、PDF の紙面とクリーン EPUB に出る。EPUBCheck はクリーン EPUB・Kindle の EPUB ともエラー・警告 0。
 - `rake test` が通る。
 
-### 14.3 仕様に無かったので決めたこと（了承待ち）
+### 14.3 仕様に無かったので決めたこと（2026-12-17 ユーザー了承。5・6 は問いを受けて改めた）
 
 1. ffmpeg の無い著者への `.mp4` でない動画の 🔴 の 2 行目は、ffmpeg の命令でなく「→ または、動画の編集アプリで .mp4（H.264）に書き出し、![…](clip.mp4) にしてください」にした。ffmpeg の無い著者には打てない命令だったため。
 2. ffprobe で読めない動画を 🔴 にした（見出しと直し方は §6.1 の表）。組む途中で変換が失敗してビルドが止まるより、組む前に場所を示して止めるほうがよい。
 3. 変換に偶数の画素数にそろえる `scale` を足した（§14.1）。
 4. EPUB の大きさの 🟡 の見出しを、絵本でも §6.2 の文面にそろえた（「EPUB の大きさが X MB です（Kobo は 100 MB までの本を受け付けます）」から改めた）。
-5. `--log` の文面: 「[video] videos/12-video/clip.mov を H.264 の .mp4 に変換しています…」（変換するときだけ）・「… は、H.264 の .mp4 に変換したものを本に入れます」・「… のポスター画像は最初のこまです（ほかの絵にするなら poster= を書いてください）」・「[EPUB] 動画 videos/…（48.2 MB）」。
-6. 変換した動画の置き場の名前 `videos/converted/<章>/clip-<キー>.mp4`（ポスター画像の `images/video/<章>/` は §5.1 のとおり）。
+5. `--log` の文面。`--log` は S10 で作ったものでなく、前からある経過の表示（既定は 🟡・🔴 だけ）で、動画ではそこに行を足す。
+   - 変換する動画 1 本につき、次のどちらか 1 行: 変換するときは「[video] videos/12-video/clip.mov を H.264 の .mp4 に変換しています…」、前のビルドで変換したものを使うときは「[video] videos/12-video/clip.mov は、前に変換した .mp4 を本に入れます」。最初は「変換しています…」と「変換したものを本に入れます」を両方出していたが、初めて変換するビルドで 2 行が重なるので、1 行にまとめた（2026-12-17 ユーザー了承）。
+   - 「… のポスター画像は最初のこまです（ほかの絵にするなら poster= を書いてください）」と「[EPUB] 動画 videos/…（48.2 MB）」は残す（別の絵にする道と、縮める動画を示すため）。
+6. 変換した動画とポスター画像の置き場は、著者のファイルと同じ `<章>/` の下にする: `videos/<章>/clip-<キー>.mp4`・`images/<章>/clip-<キー>.jpg`（2026-12-17 ユーザー了承）。最初は `videos/converted/<章>/`・`images/video/<章>/<キー>.jpg` と分けていたが、分けたのは著者の動画と区別するためだけだった。著者の `videos/` には書き込まない（置くのはビルドの作業場所 `.cache/vs/build/html/` と EPUB の中）。名前の後ろのキー（16 字）で、著者の `clip.mp4`・`clip.jpg` とはぶつからない。EPUB の大きさの一覧（`Epub::SizeReport`）は、変換した動画を元のファイルの名前で示し、著者の置いたファイルがあればその名前のまま示す。
 
 ### 14.4 残り
 
