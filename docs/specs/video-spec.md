@@ -463,3 +463,9 @@ S10-1 の 🔴・🟡 の文面をユーザーに見せた際に、次の 5 点�
 - 本書に見本の動画が入り、`vs new` した雛形の本にも動画がある。それまでの §5.2 では、ffmpeg の無い著者の `vs doctor` に「🟡 ffmpeg が入っていないので、動画の符号化と、ポスター画像との縦横比を検査しません」が出ていた。自分で書いていない動画についての 🟡 で、著者には直すことがない。`vs doctor --fix` も、要らない ffmpeg を入れていた。
 - そこで、ffmpeg を見るのは、ポスター画像を書いていない動画か `.mp4` でない動画がある本（無いと 🔴 で組めない本）だけにした。どれも `poster=` のある `.mp4` の本では、ffmpeg があってもなくても何も出さず、`--fix` も入れない。
 - `VideoTransformer.ffmpeg_demand`（`:none`・`:optional`・`:required`）は、`:optional` の使い道が無くなったので `ffmpeg_required?`（真偽）にした。
+
+### 15.4 確かめと基準 r7（2026-12-17）
+
+- `rake test`（5071 件）と `test:release` の 6 段（standard・layout・targets・notation・manual・package）が `525735a5` で通った。
+- 基準 r7 を `525735a5` で組んだ（`v2-migration-plan.md` §3.2。r6 と同じ 9 本で、動画の見本は B1 の 23 章に入ったので本は足さない）。9 本とも 🔴 0、🟡 は B4 の 7 件だけ（r6 と同じ）。EPUBCheck は全 EPUB でエラー・警告 0。B1・P1 の二度組みは PDF・EPUB・Kindle の中間生成物とも差 0。
+- r6 との差は、23 章の節「動画」とそれで送られたページ・「無い」を「ない」にそろえた原稿と CSS のコメント・組んだ日・動画の CSS（N1・P1 の EPUB の CSS だけで、紙面は変わらない）・道具の版（ImageMagick 7.1.2-37 で N1 の表紙の JPEG の 257 画素）。B4・N1・P1 の PDF は差 0。記録は基準のディレクトリの `VERSIONS.md`。
